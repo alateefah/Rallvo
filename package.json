@@ -9,11 +9,18 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @rallvo/database generate",
+    "db:status": "pnpm --filter @rallvo/database migrate:status"
   },
   "devDependencies": {
     "prettier": "^3.4.2",
     "turbo": "^2.3.3",
     "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=26.0.0 <27"
   }
 }

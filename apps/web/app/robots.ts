@@ -1,9 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { getSiteUrl, isIndexable } from '@/lib/site-env';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://rallvo.com';
+  if (!isIndexable()) {
+    return { rules: { userAgent: '*', disallow: '/' } };
+  }
   return {
     rules: { userAgent: '*', allow: '/' },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${getSiteUrl()}/sitemap.xml`,
   };
 }

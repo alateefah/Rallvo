@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowIcon, PinIcon, UsersIcon } from '@/components/icons';
 import { Brand } from '@/components/brand';
+import { PricingSection } from '@/components/pricing-section';
 
 const faqs = [
   [
@@ -32,6 +33,7 @@ export default function HomePage() {
           <Link href="#how">How it works</Link>
           <Link href="#families">For families</Link>
           <Link href="#partners">For partners</Link>
+          <Link href="#pricing">Pricing</Link>
         </div>
         <Link
           href="/demo"
@@ -44,7 +46,7 @@ export default function HomePage() {
       <section className="hero-grid border-y border-ink/5">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 md:px-8 md:py-24 lg:grid-cols-[1.05fr_.95fr]">
           <div className="fade-up max-w-2xl">
-            <p className="eyebrow mb-5 text-coral">Stay close. Stay in the moment.</p>
+            <p className="eyebrow mb-5 text-coral-ink">Stay close. Stay in the moment.</p>
             <h1 className="text-5xl font-bold leading-[0.98] tracking-[-0.055em] md:text-7xl">
               Better experiences,
               <br />
@@ -57,7 +59,7 @@ export default function HomePage() {
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/demo"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-coral px-6 py-3.5 font-bold text-white shadow-soft transition hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-coral-ink px-6 py-3.5 font-bold text-white shadow-soft transition hover:-translate-y-0.5"
               >
                 Explore the demo <ArrowIcon className="h-5 w-5" />
               </Link>
@@ -89,13 +91,13 @@ export default function HomePage() {
                     </div>
                     <div>
                       <p className="font-bold">Ellie</p>
-                      <p className="text-sm text-ink/60">With Aunt Maya</p>
+                      <p className="text-sm text-ink/75">With Aunt Maya</p>
                     </div>
                     <span className="ml-auto rounded-full bg-teal/10 px-2.5 py-1 text-xs font-bold text-teal">
                       Confirmed
                     </span>
                   </div>
-                  <div className="mt-4 flex items-center gap-2 border-t border-ink/10 pt-3 text-xs text-ink/60">
+                  <div className="mt-4 flex items-center gap-2 border-t border-ink/10 pt-3 text-xs text-ink/75">
                     <PinIcon className="h-4 w-4 text-coral" /> Pool deck • 2 min ago
                   </div>
                 </div>
@@ -118,7 +120,7 @@ export default function HomePage() {
       <section id="problem" className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
         <div className="grid gap-12 lg:grid-cols-2">
           <div>
-            <p className="eyebrow text-coral">The coordination gap</p>
+            <p className="eyebrow text-coral-ink">The coordination gap</p>
             <h2 className="mt-4 max-w-lg text-4xl font-bold leading-tight tracking-tight md:text-5xl">
               A busy group should feel easy to move through.
             </h2>
@@ -144,7 +146,7 @@ export default function HomePage() {
             ].map(([title, copy]) => (
               <div key={title} className="rounded-2xl border border-ink/10 bg-white p-6">
                 <h3 className="font-bold">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-ink/65">{copy}</p>
+                <p className="mt-2 text-sm leading-6 text-ink/75">{copy}</p>
               </div>
             ))}
           </div>
@@ -153,7 +155,7 @@ export default function HomePage() {
 
       <section id="how" className="bg-ink text-white">
         <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
-          <p className="eyebrow text-coral">How Rallvo works</p>
+          <p className="eyebrow text-coral-light">How Rallvo works</p>
           <h2 className="mt-4 max-w-xl text-4xl font-bold tracking-tight md:text-5xl">
             Simple updates. Shared context.
           </h2>
@@ -176,7 +178,7 @@ export default function HomePage() {
               ],
             ].map(([number, title, copy]) => (
               <div key={number} className="rounded-3xl border border-white/10 bg-white/[0.055] p-7">
-                <span className="text-sm font-bold text-coral">{number}</span>
+                <span className="text-sm font-bold text-coral-light">{number}</span>
                 <h3 className="mt-8 text-xl font-bold">{title}</h3>
                 <p className="mt-3 leading-7 text-white/65">{copy}</p>
               </div>
@@ -189,7 +191,7 @@ export default function HomePage() {
         <div className="overflow-hidden rounded-[2rem] bg-sand">
           <div className="grid items-center md:grid-cols-2">
             <div className="p-8 md:p-12">
-              <p className="eyebrow text-coral">Interactive preview</p>
+              <p className="eyebrow text-coral-deep">Interactive preview</p>
               <h2 className="mt-4 text-4xl font-bold tracking-tight">
                 See the group view in action.
               </h2>
@@ -206,7 +208,7 @@ export default function HomePage() {
             </div>
             <div className="min-h-72 bg-[radial-gradient(circle_at_70%_30%,#fff_0,#fff_2%,#ddefea_2%,#ddefea_38%,#bcdad3_39%,#bcdad3_55%,#ef7658_56%,#ef7658_57%,#f1e8d5_58%)] p-8">
               <div className="mx-auto max-w-xs rounded-3xl border border-ink/10 bg-white p-5 shadow-soft">
-                <p className="text-xs font-bold text-ink/50">Fictional outing</p>
+                <p className="text-xs font-bold text-ink/75">Fictional outing</p>
                 <div className="mt-4 space-y-3">
                   {['Ellie', 'Theo', 'Mia'].map((name, i) => (
                     <div key={name} className="flex items-center gap-3 rounded-xl bg-cream p-3">
@@ -229,7 +231,7 @@ export default function HomePage() {
       <section id="families" className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
         <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr]">
           <div>
-            <p className="eyebrow text-coral">For families</p>
+            <p className="eyebrow text-coral-ink">For families</p>
             <h2 className="mt-4 text-4xl font-bold tracking-tight">
               Make coordination feel lighter.
             </h2>
@@ -238,21 +240,21 @@ export default function HomePage() {
             <div className="rounded-2xl border border-ink/10 p-6">
               <UsersIcon className="h-7 w-7 text-teal" />
               <h3 className="mt-5 font-bold">A shared group view</h3>
-              <p className="mt-2 text-sm leading-6 text-ink/65">
+              <p className="mt-2 text-sm leading-6 text-ink/75">
                 Everyone understands the same current context.
               </p>
             </div>
             <div className="rounded-2xl border border-ink/10 p-6">
               <PinIcon className="h-7 w-7 text-teal" />
               <h3 className="mt-5 font-bold">Clear location states</h3>
-              <p className="mt-2 text-sm leading-6 text-ink/65">
+              <p className="mt-2 text-sm leading-6 text-ink/75">
                 Separate confirmed accompaniment from a last sighting.
               </p>
             </div>
             <div className="rounded-2xl border border-ink/10 p-6">
               <ArrowIcon className="h-7 w-7 text-teal" />
               <h3 className="mt-5 font-bold">No child devices</h3>
-              <p className="mt-2 text-sm leading-6 text-ink/65">
+              <p className="mt-2 text-sm leading-6 text-ink/75">
                 Adults provide updates; children do not need accounts or phones.
               </p>
             </div>
@@ -263,7 +265,7 @@ export default function HomePage() {
       <section id="partners" className="border-y border-ink/10 bg-[#F5F7F2]">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2">
           <div>
-            <p className="eyebrow text-coral">For resorts & attractions</p>
+            <p className="eyebrow text-coral-ink">For resorts & attractions</p>
             <h2 className="mt-4 max-w-lg text-4xl font-bold tracking-tight md:text-5xl">
               Add a clearer layer of guest coordination.
             </h2>
@@ -298,11 +300,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
-        <div className="rounded-[2rem] bg-coral px-7 py-12 text-white md:px-12 md:py-16">
+      <PricingSection />
+
+      <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
+        <div className="rounded-[2rem] bg-coral px-7 py-12 text-ink md:px-12 md:py-16">
           <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
             <div>
-              <p className="eyebrow text-ink/70">Early access</p>
+              <p className="eyebrow text-ink">Early access</p>
               <h2 className="mt-4 max-w-xl text-4xl font-bold tracking-tight md:text-5xl">
                 Help shape a more connected trip.
               </h2>
@@ -320,7 +324,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
         <div className="grid gap-10 lg:grid-cols-[.55fr_1.45fr]">
           <div>
-            <p className="eyebrow text-coral">FAQ</p>
+            <p className="eyebrow text-coral-ink">FAQ</p>
             <h2 className="mt-4 text-4xl font-bold">Questions, answered.</h2>
           </div>
           <div className="divide-y divide-ink/10 border-y border-ink/10">
@@ -328,9 +332,14 @@ export default function HomePage() {
               <details key={question} className="group py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold">
                   {question}
-                  <span className="text-coral transition group-open:rotate-45">+</span>
+                  <span
+                    className="text-coral-ink transition group-open:rotate-45"
+                    aria-hidden="true"
+                  >
+                    +
+                  </span>
                 </summary>
-                <p className="max-w-2xl pt-3 leading-7 text-ink/65">{answer}</p>
+                <p className="max-w-2xl pt-3 leading-7 text-ink/75">{answer}</p>
               </details>
             ))}
           </div>
@@ -351,7 +360,7 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-          <div className="mt-10 border-t border-white/10 pt-6 text-xs text-white/45">
+          <div className="mt-10 border-t border-white/10 pt-6 text-xs text-white/70">
             © {new Date().getFullYear()} Rallvo. All rights reserved.
           </div>
         </div>

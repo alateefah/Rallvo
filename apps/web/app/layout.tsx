@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { getSiteUrl, isIndexable } from '@/lib/site-env';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://rallvo.com'),
+  metadataBase: new URL(getSiteUrl()),
+  // Staging, previews and local builds must never appear in search results.
+  robots: isIndexable() ? undefined : { index: false, follow: false },
   title: {
     default: 'Rallvo — Better experiences, together',
     template: '%s | Rallvo',
