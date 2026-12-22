@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/.turbo
+.git
+# Never bake environment files or secrets into an image.
+**/.env
+**/.env.*
+!**/.env.example

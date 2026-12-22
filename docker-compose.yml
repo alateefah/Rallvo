@@ -1,0 +1,31 @@
+# Local development services only. Not used for any deployed environment.
+#
+#   pnpm db:up     start PostgreSQL in the background
+#   pnpm db:down   stop it (data is kept in the `rallvo-postgres-data` volume)
+#
+# The host port defaults to 5433 so it does not clash with a PostgreSQL already
+# installed on the machine (which normally listens on 5432). Override with
+# POSTGRES_PORT in a root `.env` (see `.env.example`).
+name: rallvo
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rallvo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rallvo}
+      POSTGRES_DB: ${POSTGRES_DB:-rallvo}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - rallvo-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  rallvo-postgres-data:
