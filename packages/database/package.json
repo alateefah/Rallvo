@@ -5,7 +5,11 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "validate": "prisma validate"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1"
