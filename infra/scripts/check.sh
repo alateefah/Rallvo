@@ -75,6 +75,9 @@ fi
 echo "== migrate-result.sh =="
 bash infra/scripts/migrate-result.test.sh || fail=1
 
+echo "== build-database-url.sh =="
+bash infra/scripts/build-database-url.test.sh || fail=1
+
 if [ "$fail" -ne 0 ]; then
   echo "check.sh: FAILED"
   exit 1

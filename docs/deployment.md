@@ -1,16 +1,16 @@
 # Deployment and environments
 
-How Rallvo is meant to be deployed. **Nothing here is provisioned yet.** Each external step needs the
+How Rallvo is meant to be deployed. **Production is not provisioned yet.** Staging is built with Terraform; the founder runbook is [`infra/README.md`](../infra/README.md). Each external step needs the
 founder's approval before anyone performs it. The release procedure itself is kept outside the repo, in
 `repos/backlog/rallvo/RELEASE_PROCESS.md`.
 
 ## Who deploys what
 
-| Part       | Host               | Deploys when                                                                      |
-| ---------- | ------------------ | --------------------------------------------------------------------------------- |
-| `apps/web` | Vercel             | A push to `staging` or `main` that changes the web app or a package it depends on |
-| `apps/api` | AWS (container)    | A push to `staging` or `main` that changes the API or a package it depends on     |
-| Database   | AWS RDS PostgreSQL | Migrations run as a step of the API deploy, never from a laptop                   |
+| Part       | Host                                 | Deploys when                                                                      |
+| ---------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `apps/web` | Vercel                               | A push to `staging` or `main` that changes the web app or a package it depends on |
+| `apps/api` | AWS ECS Fargate (staging: us-east-1) | A push to `staging` or `main` that changes the API or a package it depends on     |
+| Database   | AWS RDS PostgreSQL                   | Migrations run as a step of the API deploy, never from a laptop                   |
 
 **Why the API is not on Vercel.** Vercel can run a NestJS app as serverless functions. Rallvo still
 keeps the API on AWS because it needs private network access to the database, and later long-lived
@@ -166,7 +166,9 @@ Leave the Install, Build and Output Directory overrides off (_Settings → Build
 directory is already `apps/web`, so an override such as `apps/web/.next` points Vercel at
 `apps/web/apps/web/.next` and the deployment fails.
 
-## AWS readiness (not provisioned)
+## AWS readiness (staging built with Terraform; production not provisioned)
+
+Staging runs on ECS Fargate in us-east-1 (account `rallvo-staging`), defined in `infra/` and set up by following [`infra/README.md`](../infra/README.md). DNS stays in Vercel: Terraform prints the records and the founder adds them there. The rest of this section is the general shape both environments follow; where `infra/` differs (for example staging's budget alerts at 80% and 100%, the ECR lifecycle keeping the last 20 images, and deletion protection on the staging database too), `infra/` is the source of truth.
 
 A minimal, low-cost shape to approve before anything is created:
 
