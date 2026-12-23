@@ -1,0 +1,170 @@
+name: Deploy API (staging)
+
+# Builds the API and migrate images, runs the database migration as a one-off ECS task, and only
+# then rolls the service to the new image.
+#
+# Migrations MUST be backwards-compatible with the API version still running (expand, then
+# contract; see docs/deployment.md): the old tasks keep serving while the migration runs and
+# until the new tasks are healthy.
+#
+# Setup (founder, GitHub environment "staging"): the variables AWS_DEPLOY_ROLE_ARN,
+# STAGING_SUBNET_IDS (comma-separated) and STAGING_TASK_SG_ID, from the Terraform outputs.
+# They are variables, not secrets: none of them is sensitive.
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.npmrc'
+      - '.dockerignore'
+      - 'infra/db/**'
+      - 'apps/api/Dockerfile'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api-staging
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER: rallvo-staging
+  SERVICE: rallvo-api
+  APP_FAMILY: rallvo-api-staging
+  MIGRATE_FAMILY: rallvo-api-migrate-staging
+  ECR_REPOSITORY: rallvo-api
+  LOG_GROUP: /rallvo/staging/api
+  LOG_STREAM_PREFIX: migrate/migrate
+  SHA: ${{ github.sha }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04-arm
+    if: github.ref == 'refs/heads/staging'
+    environment: staging
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # ECR tags are immutable, so a re-run of the same commit reuses the images already pushed.
+      - name: Build and push images (linux/arm64)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+          build_push() {
+            local target="$1" tag="$2"
+            local ref="${REGISTRY}/${ECR_REPOSITORY}:${tag}"
+            if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+              echo "$ref already exists; not rebuilding"
+              return
+            fi
+            docker buildx build --platform linux/arm64 --target "$target" \
+              -f apps/api/Dockerfile -t "$ref" --push .
+          }
+          build_push runtime "${SHA}"
+          build_push migrate "${SHA}-migrate"
+
+      # Starts from the latest revision of the family (so Terraform changes are included), keeps
+      # only registrable fields, and swaps the image.
+      - name: Register migrate task definition
+        id: migrate_td
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/rallvo-api:${{ github.sha }}-migrate
+        run: |
+          set -euo pipefail
+          aws ecs describe-task-definition --task-definition "$MIGRATE_FAMILY" --query taskDefinition --output json \
+            | jq --arg image "$IMAGE" '
+                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                    .registeredAt, .registeredBy, .deregisteredAt)
+                | .containerDefinitions[0].image = $image' > migrate-td.json
+          arn="$(aws ecs register-task-definition --cli-input-json file://migrate-td.json \
+            --query taskDefinition.taskDefinitionArn --output text)"
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      - name: Run database migration
+        env:
+          TASK_DEFINITION: ${{ steps.migrate_td.outputs.arn }}
+          SUBNET_IDS: ${{ vars.STAGING_SUBNET_IDS }}
+          TASK_SG_ID: ${{ vars.STAGING_TASK_SG_ID }}
+        run: |
+          set -euo pipefail
+          # One-off task on on-demand Fargate (explicit; the app service runs on Spot).
+          aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$TASK_DEFINITION" \
+            --capacity-provider-strategy capacityProvider=FARGATE,weight=1 \
+            --count 1 \
+            --network-configuration "awsvpcConfiguration={subnets=[${SUBNET_IDS}],securityGroups=[${TASK_SG_ID}],assignPublicIp=ENABLED}" \
+            --output json > run-task.json
+
+          task_arn="$(jq -r '.tasks[0].taskArn // empty' run-task.json)"
+          echo '{"tasks":[],"failures":[]}' > describe-tasks.json
+          if [ -n "$task_arn" ]; then
+            echo "migration task: $task_arn"
+            # Poll every 15 s for up to 20 minutes.
+            for _ in $(seq 1 80); do
+              aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task_arn" --output json > describe-tasks.json
+              [ "$(jq -r '.tasks[0].lastStatus // ""' describe-tasks.json)" = "STOPPED" ] && break
+              sleep 15
+            done
+          fi
+
+          # Fails (exit 1) unless exactly one task stopped with container exit code 0.
+          if ! bash infra/scripts/migrate-result.sh run-task.json describe-tasks.json; then
+            if [ -n "$task_arn" ]; then
+              stream="${LOG_STREAM_PREFIX}/${task_arn##*/}"
+              echo "::group::Migration logs ($LOG_GROUP $stream)"
+              aws logs get-log-events --log-group-name "$LOG_GROUP" --log-stream-name "$stream" \
+                --query 'events[].message' --output text | tr '\t' '\n' || echo "(could not read the log stream)"
+              echo "::endgroup::"
+            fi
+            exit 1
+          fi
+
+      - name: Register app task definition
+        id: app_td
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/rallvo-api:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          aws ecs describe-task-definition --task-definition "$APP_FAMILY" --query taskDefinition --output json \
+            | jq --arg image "$IMAGE" --arg release "$SHA" '
+                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                    .registeredAt, .registeredBy, .deregisteredAt)
+                | .containerDefinitions[0].image = $image
+                | .containerDefinitions[0].environment =
+                    ((.containerDefinitions[0].environment // [])
+                     | map(select(.name != "SENTRY_RELEASE"))
+                     + [{name: "SENTRY_RELEASE", value: $release}])' > app-td.json
+          arn="$(aws ecs register-task-definition --cli-input-json file://app-td.json \
+            --query taskDefinition.taskDefinitionArn --output text)"
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      - name: Roll the service
+        env:
+          TASK_DEFINITION: ${{ steps.app_td.outputs.arn }}
+        run: |
+          set -euo pipefail
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
+            --task-definition "$TASK_DEFINITION" --output json > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"

@@ -72,6 +72,9 @@ else
   tflint_run infra --recursive --config=/w/infra/.tflint.hcl || fail=1
 fi
 
+echo "== migrate-result.sh =="
+bash infra/scripts/migrate-result.test.sh || fail=1
+
 if [ "$fail" -ne 0 ]; then
   echo "check.sh: FAILED"
   exit 1

@@ -21,7 +21,25 @@ RUN pnpm install --frozen-lockfile \
  # The deployed tree has its own copy of @prisma/client, which is not generated yet. Generate it
  # in place, using the Prisma CLI from the build tree and the schema shipped in the package.
  && cd /out/node_modules/@rallvo/database \
- && /repo/packages/database/node_modules/.bin/prisma generate --schema prisma/schema.prisma
+ && /repo/packages/database/node_modules/.bin/prisma generate --schema prisma/schema.prisma \
+ # Self-contained Prisma CLI for the migrate stage (real files, not symlinks into /repo). Prisma
+ # is a devDependency, so this is a non-prod deploy; then drop the dev tools migrate does not need.
+ && cd /repo \
+ && pnpm --filter @rallvo/database deploy /migrate \
+ && rm -rf /migrate/node_modules/typescript /migrate/node_modules/tsx /migrate/node_modules/.bin/tsc \
+           /migrate/node_modules/.bin/tsserver /migrate/node_modules/.bin/tsx
+
+# One-off migration image: Prisma CLI + migrations, and psql for db/bootstrap.sql.
+# Not the app image: it holds no application code.
+FROM node:26-alpine AS migrate
+RUN apk add --no-cache openssl postgresql17-client
+WORKDIR /migrate
+ENV NODE_ENV=production
+ENV PATH="/migrate/node_modules/.bin:${PATH}"
+COPY --from=build --chown=node:node /migrate ./
+COPY --chown=node:node infra/db/bootstrap.sql ./db/bootstrap.sql
+USER node
+CMD ["prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"]
 
 FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
