@@ -235,13 +235,15 @@ Every module has `variables.tf` (typed, described), `outputs.tf` and `main.tf`. 
     - HTTPS listener (`ELBSecurityPolicy-TLS13-1-2-2021-06`) forwarding to the target group;
     - target group of type `ip`, port 3001, health check path `/health`, matcher `200`;
   - **ECS service** `rallvo-api`:
-    - Fargate, public subnets, `assign_public_ip = true`, the task SG;
+    - **capacity: Fargate Spot** (founder decision 2026-12-23): the cluster gets the capacity providers `FARGATE` and `FARGATE_SPOT`, and the service uses `capacity_provider_strategy { capacity_provider = "FARGATE_SPOT", weight = 1 }` with no `launch_type`. The variable `use_spot` defaults to `true`, and production sets it `false`. One-off migrate and db-bootstrap tasks run on on-demand `FARGATE`, so a migration is never interrupted;
+    - public subnets, `assign_public_ip = true`, the task SG;
     - deployment circuit breaker with rollback on;
     - `lifecycle { ignore_changes = [task_definition, desired_count] }`.
 - Outputs: `alb_dns_name`, `ecr_repository_url`, `cluster_name`, `service_name`, `app_task_family`, `migrate_task_family`, `certificate_validation_records` (list of `{name, type, value}`, from `domain_validation_options`), `log_group_name`.
 
 - [ ] **Step 1: Failing tests:**
   - `run "first_apply_starts_with_zero_tasks"`: `aws_ecs_service.api.desired_count == 0` with the defaults;
+  - `run "service_uses_fargate_spot"`: with the defaults, the service's capacity-provider strategy is exactly `FARGATE_SPOT` with weight 1; with `use_spot = false`, it is `FARGATE`;
   - `run "health_check_is_root_health"`: the target group `health_check[0].path == "/health"` and `matcher == "200"`;
   - `run "service_ignores_task_definition"`: assert the circuit breaker `rollback == true`. Note: `ignore_changes` isn't assertable; the reviewer verifies it by reading.
   - `run "exec_role_reads_only_given_secrets"`: with `secret_env = { DATABASE_URL = "arn:aws:secretsmanager:us-east-1:111111111111:secret:a" }`, `migrate_database_url_secret_arn = "...:secret:m"` and `db_master_secret_arn = "...:secret:root"` and `db_role_secret_arns = { app = "...:secret:ra", migrator = "...:secret:rm" }`, the policy's `GetSecretValue` resources equal exactly those five ARNs;
