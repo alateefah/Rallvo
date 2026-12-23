@@ -1,23 +1,30 @@
 import { expect, test } from '@playwright/test';
 
-test('interactive demo supports a sighting update', async ({ page }) => {
+test('demo plays "Can someone watch Mia?" step by step', async ({ page }) => {
   await page.goto('/demo');
-  await expect(page.getByRole('heading', { name: 'Palm Cove family outing' })).toBeVisible();
-  await expect(page.getByText('Fictional demonstration')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'See how Rallvo works' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Can someone watch Mia?' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 
-  await page.getByRole('button', { name: /Theo/i }).click();
-  await page.getByLabel('Location or context').fill('Resort café');
-  await page.getByRole('button', { name: 'Report last sighting' }).click();
-  await expect(page.getByRole('status')).toContainText('Theo');
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await expect(page.getByTestId('moment')).toContainText('You asked the group');
+  for (let i = 0; i < 4; i += 1) await next.click();
+  await expect(page.getByTestId('status-mia')).toHaveText('With Aunt Maya');
+  await expect(page.getByTestId('timeline')).toContainText("You're no longer with Mia");
 });
 
-test('demo marks an old report as out of date and shows when each report was made', async ({
-  page,
-}) => {
+test('demo switches to the other scenarios', async ({ page }) => {
   await page.goto('/demo');
-  await expect(page.getByTestId('status-theo')).toHaveText(/Out of date · 40 min/);
-  await expect(page.getByTestId('report-theo')).toContainText('Ask for an update');
-  await expect(page.getByTestId('report-ellie')).toHaveText(/Confirmed by Aunt Maya · 2 min ago/);
+  await page.getByRole('tab', { name: 'Where is Ellie?' }).click();
+  await expect(page.getByTestId('status-ellie')).toHaveText(/Out of date · 25 min/);
+  await expect(page.getByTestId('report-ellie')).toContainText('Ask for an update');
+
+  await page.getByRole('tab', { name: 'Anyone sharing a cab?' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('person-Sam')).toHaveText('No reply yet');
 });
 
 test('pricing shows the Group Pass without taking payment', async ({ page }) => {

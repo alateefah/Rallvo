@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Brand } from '@/components/brand';
-import { DemoDashboard } from '@/components/demo-dashboard';
+import { DemoPlayer } from '@/components/demo-player';
 
 export const metadata: Metadata = {
-  title: 'Interactive Demonstration',
-  description: 'Explore a fictional, client-side Rallvo family coordination demonstration.',
+  title: 'How Rallvo works',
+  description:
+    'Three short, fictional stories: asking someone to watch a child, finding out where a child is, and sharing a cab home.',
 };
 
 export default function DemoPage() {
@@ -21,7 +22,7 @@ export default function DemoPage() {
           </Link>
         </div>
       </nav>
-      <DemoDashboard />
+      <DemoPlayer />
     </main>
   );
 }
