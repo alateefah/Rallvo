@@ -1,0 +1,71 @@
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+import { makeOuting } from '@/testing/outing';
+
+const replace = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: jest.fn() }) }));
+
+import OutingsPage from './page';
+
+const fetchMock = jest.fn();
+beforeEach(() => {
+  replace.mockClear();
+  fetchMock.mockReset();
+  process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
+
+const route = (outings: unknown[]) =>
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.endsWith('/auth/me'))
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ organizer: { id: 'o', name: 'Priya', email: 'p@example.test' } }),
+      };
+    return { ok: true, status: 200, json: async () => outings };
+  });
+
+describe('My outings', () => {
+  it('lists outings with status badges and links to each', async () => {
+    route([
+      makeOuting(),
+      makeOuting({
+        id: 'out-2',
+        name: 'Lake day',
+        startsAt: '2020-01-01T10:00:00.000Z',
+        endsAt: '2020-01-01T12:00:00.000Z',
+      }),
+    ]);
+    render(<OutingsPage />);
+    expect(await screen.findByRole('link', { name: /Palm Cove weekend/ })).toHaveAttribute(
+      'href',
+      '/outings/out-1',
+    );
+    expect(screen.getByText('Not paid')).toBeInTheDocument();
+    expect(screen.getByText('Start time passed')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sat 9 Jan, 10:00 AM – Sun 10 Jan, 6:00 PM · Toronto time/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'New outing' })).toHaveAttribute(
+      'href',
+      '/outings/new',
+    );
+    expect(screen.getByText(/Only you can see these outings/)).toBeInTheDocument();
+    expect(await screen.findByText(/Priya/)).toBeInTheDocument();
+  });
+
+  it('shows an empty state', async () => {
+    route([]);
+    render(<OutingsPage />);
+    expect(await screen.findByText(/no outings yet/i)).toBeInTheDocument();
+  });
+
+  it('sends a signed-out visitor to sign in', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    render(<OutingsPage />);
+    await screen.findByRole('heading', { name: 'My outings' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(replace).toHaveBeenCalledWith('/sign-in');
+  });
+});

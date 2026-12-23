@@ -3,12 +3,15 @@ import { getApiUrl } from './organizer-app';
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  /** Which input a validation error is about, e.g. "start" or "end". */
+  readonly field?: string;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, field?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.field = field;
   }
 }
 
@@ -29,7 +32,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   });
 
   if (!response.ok) {
-    let body: { message?: unknown; code?: unknown } = {};
+    let body: { message?: unknown; code?: unknown; field?: unknown } = {};
     try {
       body = (await response.json()) ?? {};
     } catch {
@@ -39,6 +42,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       response.status,
       typeof body.message === 'string' ? body.message : `Request failed (${response.status})`,
       typeof body.code === 'string' ? body.code : undefined,
+      typeof body.field === 'string' ? body.field : undefined,
     );
   }
   if (response.status === 204) return undefined as T;

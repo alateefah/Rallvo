@@ -50,6 +50,14 @@ describe('apiFetch', () => {
     expect(err).toMatchObject({ status: 400, code: 'TOKEN_EXPIRED', message: 'Link expired' });
   });
 
+  it('carries the field of a validation error', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(400, { message: 'm', code: 'too_long', field: 'end' }),
+    );
+    const err = (await apiFetch('/x').catch((e) => e)) as ApiError;
+    expect(err).toMatchObject({ code: 'too_long', field: 'end' });
+  });
+
   it('throws ApiError without code when the body is not JSON', async () => {
     fetchMock.mockResolvedValue({
       ok: false,

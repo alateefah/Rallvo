@@ -83,6 +83,13 @@ lightness, and the stale state adds an icon and a dashed border, so nothing reli
 | Outing not paid           | "Not paid"                              | `mist` / `slate`                                   |
 | Outing paid               | "Paid · starts in …"                    | `teal-tint` / `teal-deep`                          |
 | Checkout open             | "Checkout open"                         | `coral-tint` / `coral-deep`                        |
+| Outing paid, under way    | "Paid · under way"                      | `teal-tint` / `teal-deep`                          |
+| Outing paid, ended        | "Paid · ended"                          | `teal-tint` / `teal-deep`                          |
+| Payment held for checking | "Payment under review"                  | `coral-tint` / `coral-deep`                        |
+| Payment attempt failed    | "Payment didn't go through"             | `coral-deep` text in the payment history           |
+
+Unpaid draft outings can be deleted with a quiet "Delete draft" action on the outing page (after an inline
+confirm step). Paid outings, and ones with an open checkout or a payment under review, cannot.
 
 These labels use the FR-202 wording ("With me now", "I can see them", "Saw them earlier", "No longer
 with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With me now" makes a card

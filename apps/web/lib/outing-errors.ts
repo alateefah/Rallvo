@@ -1,0 +1,108 @@
+import { ApiError } from './api';
+
+/** Where a form error is shown: under one input, or as a message for the whole form. */
+export type FormErrorTarget = 'start' | 'end' | 'timeZone' | 'form';
+export interface FormError {
+  target: FormErrorTarget;
+  message: string;
+}
+
+const NETWORK = "We couldn't reach Rallvo. Check your connection and try again.";
+const SIGNED_OUT = "You've been signed out. Sign in again to continue.";
+const GENERIC = 'Something went wrong. Try again.';
+
+/** Maps an outing create/update failure to plain words. The raw API message is never shown. */
+export function outingFormError(error: unknown): FormError {
+  if (!(error instanceof ApiError)) return { target: 'form', message: NETWORK };
+  if (error.status === 401) return { target: 'form', message: SIGNED_OUT };
+  const on = (fallback: FormErrorTarget): FormErrorTarget =>
+    error.field === 'start' || error.field === 'end' ? error.field : fallback;
+
+  switch (error.code) {
+    case 'invalid_time_zone':
+      return { target: 'timeZone', message: 'Choose a time zone from the list.' };
+    case 'invalid_local_time':
+      return { target: on('start'), message: 'Enter a valid date and time.' };
+    case 'nonexistent_local_time':
+      return {
+        target: on('start'),
+        message: "This time doesn't exist on that date (clocks change). Pick another time.",
+      };
+    case 'end_not_after_start':
+      return { target: 'end', message: 'The end must be after the start. Pick a later end time.' };
+    case 'too_long':
+      return {
+        target: 'end',
+        message: 'An outing can last up to 7 days (168 hours).',
+      };
+    case 'start_too_soon':
+      return {
+        target: 'start',
+        message: 'The start must be at least 5 minutes from now. Pick a later start.',
+      };
+    case 'dates_locked':
+      return {
+        target: 'form',
+        message:
+          "The dates can't change because the pass covers them. Go back to the outing to see its current details.",
+      };
+    case 'field_locked':
+      return {
+        target: 'form',
+        message:
+          "That detail can't be changed now. Go back to the outing to see its current details.",
+      };
+    case 'payment_pending':
+      return {
+        target: 'form',
+        message:
+          "This outing can't be edited while a payment is in progress. Go back to the outing to continue or cancel the checkout.",
+      };
+    case 'too_many_unpaid':
+      return {
+        target: 'form',
+        message:
+          'You have too many unpaid outings coming up. Pay for one, or delete a draft you no longer need, then try again.',
+      };
+    case 'rate_limited':
+      return {
+        target: 'form',
+        message: "You've created several outings in a short time. Wait a while, then try again.",
+      };
+    default:
+      if (error.status === 404) {
+        return { target: 'form', message: "We couldn't find this outing. Go back to My outings." };
+      }
+      return { target: 'form', message: GENERIC };
+  }
+}
+
+/** Maps a checkout failure to plain words with a next step. */
+export function checkoutErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return NETWORK;
+  if (error.status === 401) return SIGNED_OUT;
+  switch (error.code) {
+    case 'start_too_soon':
+      return 'The outing starts too soon to pay for it. Edit the dates to pay.';
+    case 'already_paid':
+      return 'This outing is already paid. Refresh the page to see it.';
+    case 'under_review':
+      return "We're checking a payment for this outing. Email hello@rallvo.com if you need help.";
+    case 'payments_unavailable':
+      return "Payments aren't available right now. Try again in a few minutes.";
+    case 'checkout_in_progress':
+      return 'Your checkout is still being set up. Wait a moment, then try again.';
+    default:
+      return error.status === 404
+        ? "We couldn't find this outing. Go back to My outings."
+        : GENERIC;
+  }
+}
+
+/** Plain message for a failed cancel-checkout call. */
+export function cancelCheckoutErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) return SIGNED_OUT;
+  return error instanceof ApiError
+    ? "We couldn't cancel the checkout. Refresh the page and check the outing's status."
+    : NETWORK;
+}
