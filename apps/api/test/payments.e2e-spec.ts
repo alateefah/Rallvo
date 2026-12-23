@@ -631,6 +631,46 @@ describe('Payments (integration)', () => {
       expect((await payment(s.payment.id)).status).toBe('refunded');
     });
 
+    it('F9: a late pending refund.created does not undo a succeeded refund.updated', async () => {
+      const s = await grantedOuting();
+      knowIntent(s.payment);
+      const refund = (type: 'refund.created' | 'refund.updated', status: 'succeeded' | 'pending') =>
+        fake.event(type, {
+          id: 're_ooo',
+          status,
+          amount: 1499,
+          currency: 'cad',
+          payment_intent: piOf(s.payment),
+        });
+      await hook(refund('refund.updated', 'succeeded')).expect(200);
+      expect((await payment(s.payment.id)).status).toBe('refunded');
+      await hook(refund('refund.created', 'pending')).expect(200);
+      expect((await payment(s.payment.id)).status).toBe('refunded');
+      const rows = await prisma.refund.findMany({ where: { paymentId: s.payment.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: 'succeeded', amountMinor: 1499 });
+    });
+
+    it('F9: refund events arriving before checkout.session.completed settle as refunded, whatever their order', async () => {
+      const s = await setup();
+      knowIntent(s.payment);
+      const refund = (type: 'refund.created' | 'refund.updated', status: 'succeeded' | 'pending') =>
+        fake.event(type, {
+          id: 're_ooo2',
+          status,
+          amount: 1499,
+          currency: 'cad',
+          payment_intent: piOf(s.payment),
+        });
+      await hook(refund('refund.updated', 'succeeded')).expect(200);
+      await hook(refund('refund.created', 'pending')).expect(200);
+      await hook(paidEvent(s.payment)).expect(200);
+      expect(await payment(s.payment.id)).toMatchObject({ status: 'refunded' });
+      expect(
+        await prisma.refund.count({ where: { paymentId: s.payment.id, status: 'succeeded' } }),
+      ).toBe(1);
+    });
+
     it('M2: a partial refund recorded before completed leaves the payment partially_refunded once paid', async () => {
       const s = await setup();
       await hook(refundEvent(s.payment, 500)).expect(200);
@@ -1081,6 +1121,52 @@ describe('Payments (integration)', () => {
       expect(await entitlements(s.outingId)).toBe(1);
     });
 
+    const disputeEvent = (
+      type: 'charge.dispute.created' | 'charge.dispute.closed',
+      p: Payment,
+      status: 'needs_response' | 'lost' | 'won',
+    ) =>
+      fake.event(type, {
+        id: 'dp_x',
+        status,
+        amount: 1499,
+        currency: 'cad',
+        payment_intent: piOf(p),
+      });
+
+    it('F4a: a dispute on an already refunded payment records its status but never reopens a review', async () => {
+      const s = await setup();
+      await s_flag(s);
+      await hook(refundEvent(await payment(s.payment.id), 1499)).expect(200);
+      expect((await outing(s.outingId)).status).toBe('draft');
+      knowIntent(s.payment);
+      await hook(disputeEvent('charge.dispute.created', s.payment, 'needs_response')).expect(200);
+      const p = await payment(s.payment.id);
+      expect(p).toMatchObject({ status: 'refunded', disputeStatus: 'open' });
+      expect(p.reviewReason).toBe('schedule_changed');
+      expect(p.reviewResolvedAt).not.toBeNull();
+      expect((await outing(s.outingId)).status).toBe('draft');
+      await s.checkout().expect(200);
+    });
+
+    it('F4b: a dispute.created that arrives after the dispute closed changes nothing', async () => {
+      const s = await grantedOuting();
+      knowIntent(s.payment);
+      await hook(disputeEvent('charge.dispute.created', s.payment, 'needs_response')).expect(200);
+      const resolvedAt = new Date('2030-06-01T12:30:00Z');
+      await prisma.payment.update({
+        where: { id: s.payment.id },
+        data: { reviewResolvedAt: resolvedAt },
+      });
+      await hook(disputeEvent('charge.dispute.closed', s.payment, 'won')).expect(200);
+      await hook(disputeEvent('charge.dispute.created', s.payment, 'needs_response')).expect(200);
+      expect(await payment(s.payment.id)).toMatchObject({
+        disputeStatus: 'won',
+        reviewReason: 'dispute',
+        reviewResolvedAt: resolvedAt,
+      });
+    });
+
     it('refunding a disputed granted payment records the refund and sets reviewResolvedAt; outing and entitlement unchanged', async () => {
       const s = await grantedOuting();
       knowIntent(s.payment);
@@ -1112,6 +1198,15 @@ describe('Payments (integration)', () => {
       const e = await prisma.entitlement.findUniqueOrThrow({ where: { outingId: s.outingId } });
       expect(e).toMatchObject({ revokedAt: null, suspendedAt: null });
       expect((await outing(s.outingId)).status).toBe('scheduled');
+    });
+
+    it('a fully refunded outing reports hasEntitlement true and isPaid false', async () => {
+      const s = await grantedOuting();
+      await hook(refundEvent(s.payment, 1499)).expect(200);
+      const res = await send('get', `/v1/outings/${s.outingId}`, { cookie: s.org.session }).expect(
+        200,
+      );
+      expect(res.body).toMatchObject({ isPaid: false, hasEntitlement: true });
     });
 
     it('charge.refunded without an embedded list is a trigger only; with one it records the refunds', async () => {

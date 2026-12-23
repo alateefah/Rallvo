@@ -117,9 +117,19 @@ export class CheckoutService {
    * The sweep. Confirms every overdue session with Stripe (never assumes), recovers pending
    * Payments that never got a session id, and retries expiries of competing sessions.
    */
-  async reconcile(now: Date): Promise<void> {
-    await this.reconcilePayments({}, now);
+  async reconcile(now: Date, deadline?: Date): Promise<void> {
+    if (!(await this.reconcilePayments({}, now, deadline))) return;
+    if (this.pastDeadline(deadline)) return this.logDeadline();
     await this.competing.retryPendingExpiries();
+  }
+
+  /** The sweep's lock lasts until `deadline`; work past it would run unprotected. */
+  private pastDeadline(deadline?: Date): boolean {
+    return deadline !== undefined && this.now().getTime() >= deadline.getTime();
+  }
+
+  private logDeadline(): void {
+    this.logger.warn('reconcile.deadline_reached');
   }
 
   private async reconcileOuting(outingId: string, now: Date): Promise<void> {
@@ -133,7 +143,12 @@ export class CheckoutService {
     }
   }
 
-  private async reconcilePayments(scope: { outingId?: string }, now: Date): Promise<void> {
+  /** Returns false when it stopped at the deadline; the next sweep continues from there. */
+  private async reconcilePayments(
+    scope: { outingId?: string },
+    now: Date,
+    deadline?: Date,
+  ): Promise<boolean> {
     const due = await this.prisma.payment.findMany({
       where: {
         ...scope,
@@ -148,6 +163,10 @@ export class CheckoutService {
       },
     });
     for (const payment of due) {
+      if (this.pastDeadline(deadline)) {
+        this.logDeadline();
+        return false;
+      }
       try {
         if (payment.providerCheckoutSessionId) await this.confirmOverdue(payment, now);
         else await this.recoverSessionless(payment, now);
@@ -158,6 +177,7 @@ export class CheckoutService {
         );
       }
     }
+    return true;
   }
 
   private async confirmOverdue(payment: Payment, now: Date): Promise<void> {

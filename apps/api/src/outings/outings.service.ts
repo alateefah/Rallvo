@@ -24,7 +24,10 @@ import {
   tooManyUnpaid,
 } from './outing-exceptions';
 
-const WITH_PAYMENTS = { payments: { orderBy: { createdAt: 'asc' } } } as const;
+const WITH_PAYMENTS = {
+  payments: { orderBy: { createdAt: 'asc' } },
+  entitlement: { select: { id: true } },
+} as const;
 const HOUR_MS = 3_600_000;
 
 @Injectable()

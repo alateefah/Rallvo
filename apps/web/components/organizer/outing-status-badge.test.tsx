@@ -15,7 +15,7 @@ describe('OutingStatusBadge (DESIGN §5)', () => {
   });
 
   it('Paid · starts in …: teal-tint / teal-deep', () => {
-    show({ status: 'scheduled', isPaid: true });
+    show({ status: 'scheduled', isPaid: true, hasEntitlement: true });
     const badge = screen.getByText('Paid · starts in 3 days');
     expect(badge).toHaveClass('bg-teal-tint', 'text-teal-deep');
   });
@@ -34,21 +34,26 @@ describe('OutingStatusBadge (DESIGN §5)', () => {
     const { unmount } = show({ status: 'payment_pending', underReview: true });
     expect(screen.getByText('Payment under review')).toBeInTheDocument();
     unmount();
-    const a = show({ status: 'active', isPaid: true });
+    const a = show({ status: 'active', isPaid: true, hasEntitlement: true });
     expect(screen.getByText('Paid · under way')).toBeInTheDocument();
     a.unmount();
-    show({ status: 'expired', isPaid: true });
+    show({ status: 'expired', isPaid: true, hasEntitlement: true });
     expect(screen.getByText('Paid · ended')).toBeInTheDocument();
   });
 
   it('F1: a held payment is "Payment under review", never "Paid"', () => {
-    show({ status: 'payment_pending', isPaid: true, underReview: true });
+    show({ status: 'payment_pending', isPaid: true, hasEntitlement: true, underReview: true });
     expect(screen.getByText('Payment under review')).toBeInTheDocument();
     expect(screen.queryByText(/^Paid/)).not.toBeInTheDocument();
   });
 
   it('a flagged duplicate on an entitled outing stays Paid', () => {
-    show({ status: 'scheduled', isPaid: true, underReview: true });
+    show({ status: 'scheduled', isPaid: true, hasEntitlement: true, underReview: true });
+    expect(screen.getByText('Paid · starts in 3 days')).toBeInTheDocument();
+  });
+
+  it('a fully refunded outing keeps the Paid badge: the pass remains', () => {
+    show({ status: 'scheduled', isPaid: false, hasEntitlement: true });
     expect(screen.getByText('Paid · starts in 3 days')).toBeInTheDocument();
   });
 });

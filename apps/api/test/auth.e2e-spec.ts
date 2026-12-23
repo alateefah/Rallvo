@@ -228,6 +228,23 @@ describe('Auth (integration)', () => {
     expect(results.map((r) => r.status).sort()).toEqual([200, 400, 400]);
   });
 
+  it('F6: two links for one new email verified at once both sign in, with one organizer', async () => {
+    const email = freshEmail();
+    const first = await signIn(email);
+    const second = await signIn(email);
+    const results = await Promise.all([
+      send('post', '/v1/auth/verify', { body: { token: first, name: 'Tab One' } }),
+      send('post', '/v1/auth/verify', { body: { token: second, name: 'Tab Two' } }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    for (const r of results) expect(setCookies(r).join(';')).toContain('rallvo_session=');
+    const rows = await prisma.organizer.findMany({ where: { email } });
+    expect(rows).toHaveLength(1);
+    expect(['Tab One', 'Tab Two']).toContain(rows[0]?.name);
+    expect(rows[0]?.emailVerifiedAt).not.toBeNull();
+    expect(await prisma.session.count({ where: { organizerId: rows[0]?.id } })).toBe(2);
+  });
+
   it('token and session are stored only as hashes', async () => {
     const { email, token, session } = await signedIn();
     const tokens = await prisma.signInToken.findMany({ where: { email } });

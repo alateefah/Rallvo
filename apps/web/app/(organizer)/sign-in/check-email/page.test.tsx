@@ -44,4 +44,25 @@ describe('check-email page', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'a@example.test' });
     expect(await screen.findByRole('status')).toHaveTextContent(/new link/i);
   });
+
+  it.each([
+    [429, /too many sign-in requests/i],
+    [503, /couldn't send the email just now/i],
+    [500, /something went wrong/i],
+  ])('Resend shows an error and no "on its way" note on %i', async (status, text) => {
+    sessionStorage.setItem('rallvo.signin.email', 'a@example.test');
+    fetchMock.mockResolvedValue({ ok: false, status, json: async () => ({}) });
+    render(<CheckEmailPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.queryByText('A new link is on its way.')).not.toBeInTheDocument();
+  });
+
+  it('Resend shows an error on a network failure', async () => {
+    sessionStorage.setItem('rallvo.signin.email', 'a@example.test');
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<CheckEmailPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
+  });
 });

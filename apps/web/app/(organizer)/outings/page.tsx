@@ -61,7 +61,8 @@ export default function OutingsPage() {
       )}
       {outings?.map((outing) => {
         const range = `${formatRange(outing.startsAt, outing.endsAt, outing.timeZone)} · ${timeZoneLabel(outing.timeZone)}`;
-        const pastUnpaid = !outing.isPaid && new Date(outing.startsAt).getTime() <= now.getTime();
+        const pastUnpaid =
+          !outing.hasEntitlement && new Date(outing.startsAt).getTime() <= now.getTime();
         return (
           <Link key={outing.id} href={`/outings/${outing.id}`} className={`${card} no-underline`}>
             <span className="flex items-start justify-between gap-2">

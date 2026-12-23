@@ -1,4 +1,4 @@
-import { RECONCILE_INTERVAL_MS, ReconcileTimer } from './reconcile.timer';
+import { RECONCILE_INTERVAL_MS, ReconcileTimer, SWEEP_DEADLINE_MARGIN_MS } from './reconcile.timer';
 
 const NOW = new Date('2030-06-01T12:00:00Z');
 
@@ -25,7 +25,7 @@ describe('ReconcileTimer', () => {
     await jest.advanceTimersByTimeAsync(RECONCILE_INTERVAL_MS - 1);
     expect(reconcile).not.toHaveBeenCalled();
     await jest.advanceTimersByTimeAsync(1);
-    expect(reconcile).toHaveBeenCalledWith(NOW);
+    expect(reconcile).toHaveBeenCalledWith(NOW, expect.any(Date));
     await jest.advanceTimersByTimeAsync(RECONCILE_INTERVAL_MS);
     expect(reconcile).toHaveBeenCalledTimes(2);
     timer.onModuleDestroy();
@@ -65,5 +65,12 @@ describe('ReconcileTimer', () => {
     await expect(timer.tick()).resolves.toBeUndefined();
     await timer.tick();
     expect(reconcile).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes a deadline of start + 4 min - 30 s, so work stops while the lock is held', async () => {
+    const { timer, reconcile } = timerWith({ enabled: true });
+    await timer.tick();
+    const deadline = reconcile.mock.calls[0][1] as Date;
+    expect(deadline.getTime()).toBe(NOW.getTime() + 4 * 60_000 - SWEEP_DEADLINE_MARGIN_MS);
   });
 });

@@ -134,7 +134,12 @@ describe('OutingForm: edit', () => {
   it('locks the schedule once paid, and leaves it out of the request', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     const user = userEvent.setup();
-    render(<OutingForm mode="edit" outing={makeOuting({ status: 'scheduled', isPaid: true })} />);
+    render(
+      <OutingForm
+        mode="edit"
+        outing={makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true })}
+      />,
+    );
     for (const label of ['Time zone', 'Starts', 'Ends']) {
       expect(screen.getByLabelText(label)).toBeDisabled();
     }
@@ -151,7 +156,12 @@ describe('OutingForm: edit', () => {
   });
 
   it('also locks the name once the outing has started', () => {
-    render(<OutingForm mode="edit" outing={makeOuting({ status: 'active', isPaid: true })} />);
+    render(
+      <OutingForm
+        mode="edit"
+        outing={makeOuting({ status: 'active', isPaid: true, hasEntitlement: true })}
+      />,
+    );
     expect(screen.getByLabelText('Outing name')).toBeDisabled();
     expect(screen.getByLabelText(/^Destination/)).toBeEnabled();
   });
@@ -212,7 +222,10 @@ describe('OutingForm: fix round 1', () => {
 
   it('F14: locked inputs point at the lock note; the first error gets focus', async () => {
     const { unmount } = render(
-      <OutingForm mode="edit" outing={makeOuting({ status: 'scheduled', isPaid: true })} />,
+      <OutingForm
+        mode="edit"
+        outing={makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true })}
+      />,
     );
     const note = screen.getByText('Locked because the pass covers these dates');
     for (const label of ['Time zone', 'Starts', 'Ends']) {

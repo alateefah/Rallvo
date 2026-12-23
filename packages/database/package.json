@@ -10,7 +10,8 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
     "validate": "prisma validate",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "test": "tsx --test prisma/seed-guard.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1"

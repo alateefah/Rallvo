@@ -15,10 +15,10 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../integrations/stripe/p
 import { PrismaService } from '../prisma/prisma.service';
 import { CompetingSessionsService } from './competing-sessions.service';
 import { classifyEvent } from './domain/classify-event';
-import { toDisputeStatus } from './domain/dispute-status';
+import { isClosedDispute, shouldFlagDispute, toDisputeStatus } from './domain/dispute-status';
 import { fulfillmentProblem } from './domain/fulfillment-checks';
 import { canSettleAsRefunded, canTransition } from './domain/payment-state-machine';
-import { refundStatusFor, succeededRefundTotal } from './domain/refund-totals';
+import { nextRefundStatus, refundStatusFor, succeededRefundTotal } from './domain/refund-totals';
 import type { ApplyResult } from './dto/apply-result.dto';
 import type { EventRef, PaidInput, Settled, Tx, Work } from './dto/webhook-work.dto';
 import type { ResolvedPayment } from './dto/resolved-event.dto';
@@ -451,16 +451,23 @@ export class WebhookService {
     entries: Array<{ id: string; status: string | null; amount: number }>,
   ): Promise<ApplyResult> {
     for (const e of entries) {
-      await tx.refund.upsert({
-        where: { providerRefundId: e.id },
-        create: {
-          providerRefundId: e.id,
-          paymentId,
-          amountMinor: e.amount,
-          status: e.status ?? 'unknown',
-        },
-        update: { amountMinor: e.amount, status: e.status ?? 'unknown' },
-      });
+      const incoming = e.status ?? 'unknown';
+      const stored = await tx.refund.findUnique({ where: { providerRefundId: e.id } });
+      if (stored) {
+        await tx.refund.update({
+          where: { providerRefundId: e.id },
+          data: { amountMinor: e.amount, status: nextRefundStatus(stored.status, incoming) },
+        });
+      } else {
+        await tx.refund.create({
+          data: {
+            providerRefundId: e.id,
+            paymentId,
+            amountMinor: e.amount,
+            status: incoming,
+          },
+        });
+      }
     }
     const payment = await tx.payment.findUniqueOrThrow({
       where: { id: paymentId },
@@ -498,9 +505,12 @@ export class WebhookService {
     if (data.status === 'unknown')
       this.logger.warn(`dispute.unknown_status paymentId=${paymentId}`);
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    const flag =
-      data.kind === 'dispute_created' &&
-      (payment.reviewReason === null || payment.reviewResolvedAt !== null);
+    if (data.kind === 'dispute_created' && isClosedDispute(payment.disputeStatus)) {
+      // A late `created` after the dispute closed must not reopen it or its review hold.
+      this.logger.warn(`dispute.stale_created paymentId=${paymentId}`);
+      return { outcome: 'ignored_out_of_order' };
+    }
+    const flag = data.kind === 'dispute_created' && shouldFlagDispute(payment);
     // A dispute never touches the entitlement; removing access is a later decision.
     await tx.payment.update({
       where: { id: paymentId },

@@ -1,6 +1,7 @@
 import { OutingStatus, PrismaClient } from '@prisma/client';
+import { assertSeedAllowed } from './seed-guard';
 
-// Fictional data only. Never run against production.
+// Fictional data only. Runs only against a local database (see seed-guard.ts).
 const ORGANIZERS = [
   { email: 'organizer.one@example.test', name: 'Organizer One' },
   { email: 'organizer.two@example.test', name: 'Organizer Two' },
@@ -17,9 +18,7 @@ const STATUSES: OutingStatus[] = [
 const HOUR_MS = 60 * 60 * 1000;
 
 async function seed(prisma: PrismaClient): Promise<void> {
-  if (process.env.APP_ENV === 'production') {
-    throw new Error('Refusing to seed: APP_ENV is production');
-  }
+  assertSeedAllowed(process.env);
 
   const base = new Date('2030-06-01T09:00:00.000Z');
   const organizerIds: string[] = [];
@@ -51,6 +50,12 @@ async function seed(prisma: PrismaClient): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  try {
+    process.loadEnvFile(); // packages/database/.env, when present, as the Prisma CLI does
+  } catch {
+    // No .env file: DATABASE_URL must already be in the environment.
+  }
+  assertSeedAllowed(process.env);
   const prisma = new PrismaClient();
   try {
     await seed(prisma);

@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { EMAIL_PROVIDER, type EmailProvider } from '../integrations/email/email-provider';
 import { signInEmail } from '../integrations/email/email-templates';
@@ -77,6 +78,7 @@ export class AuthService {
     }
 
     const session = newToken();
+    let created = false;
     const organizer = await this.prisma.$transaction(async (tx) => {
       // Atomic single use: only one concurrent request can flip consumedAt.
       const consumed = await tx.signInToken.updateMany({
@@ -85,11 +87,18 @@ export class AuthService {
       });
       if (consumed.count !== 1) throw new BadRequestException(EXPIRED_LINK_MESSAGE);
 
-      const found =
-        existing ??
-        (await tx.organizer.create({
-          data: { email: token.email, name: name as string, emailVerifiedAt: now },
-        }));
+      let found = existing;
+      if (!found) {
+        // Two tabs can verify two links for one new email. A failed INSERT would abort the whole
+        // transaction, so the loser does nothing on conflict, then signs in as the winner's row
+        // (its own name is ignored; its token is already consumed).
+        const inserted = await tx.$executeRaw`
+          INSERT INTO "Organizer" ("id", "email", "name", "emailVerifiedAt")
+          VALUES (${randomUUID()}, ${token.email}, ${name as string}, ${now})
+          ON CONFLICT ("email") DO NOTHING`;
+        created = inserted === 1;
+        found = await tx.organizer.findUniqueOrThrow({ where: { email: token.email } });
+      }
       if (!found.emailVerifiedAt) {
         await tx.organizer.update({ where: { id: found.id }, data: { emailVerifiedAt: now } });
       }
@@ -105,7 +114,7 @@ export class AuthService {
     });
 
     this.logger.log({
-      event: existing ? 'sign_in' : 'organizer_created',
+      event: created ? 'organizer_created' : 'sign_in',
       organizerId: organizer.id,
     });
     return {

@@ -51,24 +51,28 @@ describe('sign-in page', () => {
     expect(sessionStorage.getItem('rallvo.signin.email')).toBe('a@example.test');
   });
 
-  it.each([400, 404, 429, 500])(
-    'goes to the same screen when the API answers %i',
-    async (status) => {
-      fetchMock.mockResolvedValue({
-        ok: false,
-        status,
-        json: async () => ({ statusCode: status, message: 'nope' }),
-      });
-      await submit('a@example.test');
-      await waitFor(() => expect(push).toHaveBeenCalledWith('/sign-in/check-email'));
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
-  );
+  it.each([
+    [429, /too many sign-in requests/i],
+    [503, /couldn't send the email just now/i],
+    [400, /something went wrong/i],
+    [500, /something went wrong/i],
+  ])('stays on the page with an inline error when the API answers %i', async (status, text) => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status,
+      json: async () => ({ statusCode: status, message: 'nope' }),
+    });
+    await submit('a@example.test');
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(push).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('rallvo.signin.email')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Email me a sign-in link' })).toBeEnabled();
+  });
 
-  it('shows an inline alert only on a network failure', async () => {
+  it('shows an inline alert on a network failure and does not navigate', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await submit('a@example.test');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/connection/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
     expect(push).not.toHaveBeenCalled();
   });
 

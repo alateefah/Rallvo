@@ -55,6 +55,21 @@ describe('My outings', () => {
     expect(await screen.findByText(/Priya/)).toBeInTheDocument();
   });
 
+  it('a refunded outing that kept its pass and has started is not "Not paid"', async () => {
+    route([
+      makeOuting({
+        status: 'active',
+        isPaid: false,
+        hasEntitlement: true,
+        startsAt: '2020-01-01T10:00:00.000Z',
+        endsAt: '2099-01-01T12:00:00.000Z',
+      }),
+    ]);
+    render(<OutingsPage />);
+    expect(await screen.findByText('Paid · under way')).toBeInTheDocument();
+    expect(screen.queryByText(/Not paid/)).not.toBeInTheDocument();
+  });
+
   it('shows an empty state', async () => {
     route([]);
     render(<OutingsPage />);

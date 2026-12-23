@@ -26,7 +26,8 @@ describe('DeleteDraft', () => {
     const { container, rerender } = render(<DeleteDraft outing={makeOuting()} />);
     expect(screen.getByRole('button', { name: 'Delete draft' })).toBeInTheDocument();
     for (const o of [
-      { isPaid: true, status: 'scheduled' as const },
+      { isPaid: true, hasEntitlement: true, status: 'scheduled' as const },
+      { isPaid: false, hasEntitlement: true, status: 'draft' as const },
       { underReview: true, status: 'payment_pending' as const },
       { hasOpenCheckout: true, status: 'payment_pending' as const },
       { status: 'payment_pending' as const },

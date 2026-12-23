@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Prisma } from '@rallvo/database';
 import { PaymentProviderError } from '../integrations/stripe/payment-provider';
 import { CheckoutService } from './checkout.service';
@@ -15,9 +16,15 @@ const p2002 = () =>
   new Prisma.PrismaClientKnownRequestError('x', { code: 'P2002', clientVersion: 'test' });
 
 function build(
-  opts: { findMany?: jest.Mock; automaticTax?: boolean; taxBehavior?: string | null } = {},
+  opts: {
+    findMany?: jest.Mock;
+    automaticTax?: boolean;
+    taxBehavior?: string | null;
+    clock?: () => Date;
+  } = {},
 ) {
   const provider = {
+    retrieveCheckout: jest.fn().mockResolvedValue({ status: 'open' }),
     getPrice: jest.fn().mockResolvedValue({
       unitAmount: 1499,
       currency: 'cad',
@@ -28,6 +35,7 @@ function build(
     }),
     createCheckout: jest.fn().mockResolvedValue({ sessionId: 'cs_1', url: 'https://x.test/c' }),
   };
+  const competing = { retryPendingExpiries: jest.fn() };
   const prisma = {
     payment: { findMany: opts.findMany ?? jest.fn().mockResolvedValue([]), update: jest.fn() },
   };
@@ -42,13 +50,13 @@ function build(
     config as never,
     { getOwned: jest.fn().mockResolvedValue({}) } as never,
     {} as never,
-    { retryPendingExpiries: jest.fn() } as never,
+    competing as never,
     provider as never,
-    () => NOW,
+    opts.clock ?? (() => NOW),
   );
   const begin = jest.fn();
   (service as unknown as { begin: jest.Mock }).begin = begin;
-  return { service, begin, provider };
+  return { service, begin, provider, competing };
 }
 
 describe('CheckoutService.start', () => {
@@ -104,5 +112,45 @@ describe('CheckoutService.start', () => {
     expect(provider.createCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ automaticTax: sent }),
     );
+  });
+});
+
+describe('CheckoutService.reconcile deadline', () => {
+  const due = (id: string) => ({ ...payment, id, checkoutExpiresAt: new Date(NOW.getTime() - 1) });
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warn.mockRestore());
+
+  it('a deadline already past processes nothing and logs it', async () => {
+    const findMany = jest.fn().mockResolvedValue([due('a'), due('b')]);
+    const { service, provider, competing } = build({ findMany });
+    await service.reconcile(NOW, new Date(NOW.getTime() - 1));
+    expect(provider.retrieveCheckout).not.toHaveBeenCalled();
+    expect(competing.retryPendingExpiries).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('reconcile.deadline_reached');
+  });
+
+  it('a deadline that passes mid-sweep stops before the next payment', async () => {
+    let t = NOW.getTime();
+    const findMany = jest.fn().mockResolvedValue([due('a'), due('b'), due('c')]);
+    const { service, provider, competing } = build({ findMany, clock: () => new Date(t) });
+    provider.retrieveCheckout.mockImplementation(async () => {
+      t += 60_000; // each Stripe call takes a minute
+      return { status: 'open' };
+    });
+    await service.reconcile(NOW, new Date(NOW.getTime() + 90_000));
+    expect(provider.retrieveCheckout).toHaveBeenCalledTimes(2);
+    expect(competing.retryPendingExpiries).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('reconcile.deadline_reached');
+  });
+
+  it('with no deadline the whole sweep runs', async () => {
+    const findMany = jest.fn().mockResolvedValue([due('a'), due('b')]);
+    const { service, provider, competing } = build({ findMany });
+    await service.reconcile(NOW);
+    expect(provider.retrieveCheckout).toHaveBeenCalledTimes(2);
+    expect(competing.retryPendingExpiries).toHaveBeenCalledTimes(1);
   });
 });

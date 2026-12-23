@@ -9,3 +9,25 @@ export function toDisputeStatus(status: ProviderDisputeStatus): 'open' | 'won' |
   if (status === 'won' || status === 'warning_closed' || status === 'prevented') return 'won';
   return 'open';
 }
+
+type StoredDisputeStatus = 'none' | 'open' | 'won' | 'lost';
+
+/** Dispute status only moves forward: a closed dispute never reopens. */
+export function isClosedDispute(stored: StoredDisputeStatus): boolean {
+  return stored === 'won' || stored === 'lost';
+}
+
+/**
+ * A dispute opens a review hold only on money still held: a refunded, failed or expired payment
+ * has nothing left to review, and no refund would ever clear the flag. An unresolved hold
+ * already on the payment stays as it is.
+ */
+export function shouldFlagDispute(payment: {
+  status: string;
+  reviewReason: string | null;
+  reviewResolvedAt: Date | null;
+}): boolean {
+  const heldMoney = payment.status === 'paid' || payment.status === 'partially_refunded';
+  const unresolvedHold = payment.reviewReason !== null && payment.reviewResolvedAt === null;
+  return heldMoney && !unresolvedHold;
+}

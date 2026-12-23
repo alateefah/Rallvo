@@ -37,7 +37,10 @@ export function DeleteDraft({ outing }: { outing: OutingResponse }) {
   }, [confirming]);
 
   const deletable =
-    outing.status === 'draft' && !outing.isPaid && !outing.underReview && !outing.hasOpenCheckout;
+    outing.status === 'draft' &&
+    !outing.hasEntitlement &&
+    !outing.underReview &&
+    !outing.hasOpenCheckout;
   if (!deletable) return null;
 
   function keep() {

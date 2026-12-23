@@ -36,7 +36,14 @@ describe('outing page', () => {
   });
 
   it('F1: a held payment shows under review, not paid, and no Edit link', async () => {
-    ok(makeOuting({ status: 'payment_pending', isPaid: true, underReview: true }));
+    ok(
+      makeOuting({
+        status: 'payment_pending',
+        isPaid: true,
+        hasEntitlement: true,
+        underReview: true,
+      }),
+    );
     render(<OutingPage />);
     expect(
       await screen.findByText("We're checking a payment for this outing."),
@@ -51,7 +58,7 @@ describe('outing page', () => {
     const first = render(<OutingPage />);
     expect(await screen.findByRole('button', { name: 'Delete draft' })).toBeInTheDocument();
     first.unmount();
-    ok(makeOuting({ status: 'scheduled', isPaid: true }));
+    ok(makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true }));
     render(<OutingPage />);
     await screen.findByText(/Group Pass active/);
     expect(screen.queryByRole('button', { name: 'Delete draft' })).not.toBeInTheDocument();

@@ -45,6 +45,14 @@ describe('toOutingResponse', () => {
     expect(paid('failed')).toBe(false);
   });
 
+  it('hasEntitlement follows the entitlement row, not the payment status', () => {
+    const refunded = payment({ status: 'refunded' });
+    const res = toOutingResponse(base({ payments: [refunded], entitlement: { id: 'e1' } }), NOW);
+    expect(res.hasEntitlement).toBe(true);
+    expect(res.isPaid).toBe(false);
+    expect(toOutingResponse(base({ payments: [refunded] }), NOW).hasEntitlement).toBe(false);
+  });
+
   it('underReview is an unresolved review reason only', () => {
     const flag = (over: object) =>
       toOutingResponse(base({ payments: [payment(over)] }), NOW).underReview;

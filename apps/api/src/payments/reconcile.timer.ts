@@ -9,6 +9,8 @@ export const RECONCILE_INTERVAL_MS = 5 * 60_000;
 export const RECONCILE_LOCK_KEY = 872_141_903;
 /** The sweep can wait on several Stripe calls, so the lock-holding transaction gets a long timeout. */
 const SWEEP_TIMEOUT_MS = 4 * 60_000;
+/** The sweep stops this long before the transaction (and so the lock) can expire. */
+export const SWEEP_DEADLINE_MARGIN_MS = 30_000;
 
 /**
  * Runs `CheckoutService.reconcile` every 5 minutes, one instance at a time. Off unless
@@ -51,7 +53,11 @@ export class ReconcileTimer implements OnModuleInit, OnModuleDestroy {
             Array<{ locked: boolean }>
           >`SELECT pg_try_advisory_xact_lock(${RECONCILE_LOCK_KEY}::bigint) AS locked`;
           if (rows[0]?.locked !== true) return;
-          await this.checkout.reconcile(this.now());
+          // Past the transaction timeout the lock is gone but the work could still be running,
+          // so the sweep stops early and the next tick continues.
+          const start = this.now();
+          const deadline = new Date(start.getTime() + SWEEP_TIMEOUT_MS - SWEEP_DEADLINE_MARGIN_MS);
+          await this.checkout.reconcile(start, deadline);
         },
         { timeout: SWEEP_TIMEOUT_MS, maxWait: 5_000 },
       );

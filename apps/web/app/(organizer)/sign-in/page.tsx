@@ -6,7 +6,12 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EMAIL_PATTERN, rememberSignInEmail, requestSignInLink } from '@/lib/signin-email';
+import {
+  EMAIL_PATTERN,
+  rememberSignInEmail,
+  requestSignInLink,
+  signInErrorMessage,
+} from '@/lib/signin-email';
 
 export default function SignInPage() {
   const router = useRouter();
@@ -25,8 +30,8 @@ export default function SignInPage() {
     setPending(true);
     try {
       await requestSignInLink(trimmed);
-    } catch {
-      setError("We couldn't reach Rallvo. Check your connection and try again.");
+    } catch (e) {
+      setError(signInErrorMessage(e));
       setPending(false);
       return;
     }

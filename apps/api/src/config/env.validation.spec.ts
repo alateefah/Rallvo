@@ -92,7 +92,12 @@ describe('validateEnv', () => {
 
     it('accepts a fully configured organizer app in staging', () => {
       expect(() =>
-        validateEnv({ APP_ENV: 'staging', ORGANIZER_APP_ENABLED: 'true', ...stripeOk }),
+        validateEnv({
+          APP_ENV: 'staging',
+          ORGANIZER_APP_ENABLED: 'true',
+          TRUST_PROXY: '1',
+          ...stripeOk,
+        }),
       ).not.toThrow();
     });
 
@@ -219,6 +224,25 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ OUTING_CREATES_PER_HOUR: 'x' })).toThrow(
         /OUTING_CREATES_PER_HOUR/,
       );
+    });
+
+    it('F5: staging with the organizer app on requires TRUST_PROXY, any explicit value', () => {
+      const staging = {
+        APP_ENV: 'staging',
+        ORGANIZER_APP_ENABLED: 'true',
+        STRIPE_SECRET_KEY: 'sk_test_example',
+        STRIPE_WEBHOOK_SECRET: 'whsec_example',
+        STRIPE_PRICE_GROUP_PASS: 'price_example',
+        EMAIL_FROM: 'Rallvo <noreply@example.test>',
+        SMTP_URL: 'smtp://mail.example.test:25',
+      };
+      expect(() => validateEnv(staging)).toThrow(/TRUST_PROXY must be set/);
+      expect(() => validateEnv({ ...staging, TRUST_PROXY: '' })).toThrow(/TRUST_PROXY must be set/);
+      expect(() => validateEnv({ ...staging, TRUST_PROXY: '1' })).not.toThrow();
+      expect(() => validateEnv({ ...staging, TRUST_PROXY: 'false' })).not.toThrow();
+      // Not required locally, or when the organizer app is off.
+      expect(() => validateEnv({ ...staging, APP_ENV: 'local' })).not.toThrow();
+      expect(() => validateEnv({ ...staging, ORGANIZER_APP_ENABLED: 'false' })).not.toThrow();
     });
 
     it('never echoes a Stripe key in the error', () => {

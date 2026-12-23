@@ -8,6 +8,8 @@ export interface OutingRecord extends OutingStatusInput {
   timeZone: string;
   destination: string | null;
   venueContact: string | null;
+  /** The Entitlement row, if one exists. It outlives a refund. */
+  entitlement?: { id: string } | null;
   payments: Array<PaymentFlagInput & { id: string; createdAt: Date }>;
 }
 
@@ -22,6 +24,7 @@ export function toOutingResponse(outing: OutingRecord, now: Date): OutingRespons
     venueContact: outing.venueContact,
     status: computeOutingStatus(outing, now),
     isPaid: isPaid(outing.payments),
+    hasEntitlement: !!outing.entitlement,
     hasOpenCheckout: hasOpenCheckout(outing.payments, now),
     underReview: underReview(outing.payments),
     payments: outing.payments.map((p) => ({

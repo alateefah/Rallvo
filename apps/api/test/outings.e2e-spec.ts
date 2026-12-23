@@ -174,6 +174,7 @@ describe('Outings (integration)', () => {
       venueContact: '555',
       status: 'draft',
       isPaid: false,
+      hasEntitlement: false,
       hasOpenCheckout: false,
       underReview: false,
       payments: [],

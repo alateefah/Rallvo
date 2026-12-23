@@ -15,7 +15,12 @@ const respond = (isPaid: boolean) =>
   fetchMock.mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => makeOuting({ isPaid, status: isPaid ? 'scheduled' : 'payment_pending' }),
+    json: async () =>
+      makeOuting({
+        isPaid,
+        hasEntitlement: isPaid,
+        status: isPaid ? 'scheduled' : 'payment_pending',
+      }),
   });
 
 beforeEach(() => {
@@ -33,6 +38,19 @@ const tick = (ms: number) =>
   });
 
 describe('checkout success page', () => {
+  it('a fully refunded outing is still entitled: confirmed, and the poll stops', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => makeOuting({ isPaid: false, hasEntitlement: true, status: 'scheduled' }),
+    });
+    render(<SuccessPage />);
+    await tick(0);
+    expect(screen.getByRole('heading', { name: 'Payment confirmed' })).toBeInTheDocument();
+    await tick(10_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('is confirmed on the first poll when already paid, and stops polling', async () => {
     respond(true);
     render(<SuccessPage />);
@@ -85,7 +103,13 @@ describe('checkout success page', () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => makeOuting({ isPaid: true, underReview: true, status: 'payment_pending' }),
+      json: async () =>
+        makeOuting({
+          isPaid: true,
+          hasEntitlement: true,
+          underReview: true,
+          status: 'payment_pending',
+        }),
     });
     render(<SuccessPage />);
     await tick(0);

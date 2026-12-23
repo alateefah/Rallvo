@@ -129,7 +129,21 @@ describe('PayCard', () => {
 
   it('paid: shows when the pass is active, no pay button', () => {
     render(
-      <PayCard outing={makeOuting({ status: 'scheduled', isPaid: true })} onChanged={onChanged} />,
+      <PayCard
+        outing={makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true })}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.getByText(/Paid · Group Pass active from Sat 9 Jan/)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('fully refunded: the pass remains, so no Pay button', () => {
+    render(
+      <PayCard
+        outing={makeOuting({ status: 'scheduled', isPaid: false, hasEntitlement: true })}
+        onChanged={onChanged}
+      />,
     );
     expect(screen.getByText(/Paid · Group Pass active from Sat 9 Jan/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -166,7 +180,12 @@ describe('PayCard', () => {
   it('F1: a held payment is never shown as paid', () => {
     render(
       <PayCard
-        outing={makeOuting({ status: 'payment_pending', isPaid: true, underReview: true })}
+        outing={makeOuting({
+          status: 'payment_pending',
+          isPaid: true,
+          hasEntitlement: true,
+          underReview: true,
+        })}
         onChanged={onChanged}
       />,
     );
@@ -195,7 +214,10 @@ describe('PayCard', () => {
 
   it('F6: an active outing no longer says the name is editable', () => {
     render(
-      <PayCard outing={makeOuting({ status: 'active', isPaid: true })} onChanged={onChanged} />,
+      <PayCard
+        outing={makeOuting({ status: 'active', isPaid: true, hasEntitlement: true })}
+        onChanged={onChanged}
+      />,
     );
     expect(screen.getByText(/change the destination and venue contact/)).toBeInTheDocument();
     expect(screen.queryByText(/name, destination/i)).not.toBeInTheDocument();

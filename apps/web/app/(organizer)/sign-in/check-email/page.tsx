@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { recallSignInEmail, requestSignInLink } from '@/lib/signin-email';
+import { recallSignInEmail, requestSignInLink, signInErrorMessage } from '@/lib/signin-email';
 
 export default function CheckEmailPage() {
   const [email, setEmail] = useState<string | null>(null);
@@ -23,11 +23,8 @@ export default function CheckEmailPage() {
     try {
       await requestSignInLink(email);
       setNotice({ kind: 'status', text: 'A new link is on its way.' });
-    } catch {
-      setNotice({
-        kind: 'alert',
-        text: "We couldn't reach Rallvo. Check your connection and try again.",
-      });
+    } catch (e) {
+      setNotice({ kind: 'alert', text: signInErrorMessage(e) });
     }
     setPending(false);
   }

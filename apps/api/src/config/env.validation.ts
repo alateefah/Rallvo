@@ -162,6 +162,10 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
   }
 
   const trustProxy = env.TRUST_PROXY;
+  if (organizerOn && appEnv !== 'local' && !isSet(trustProxy)) {
+    // Behind a load balancer every client would otherwise share one IP: one rate-limit bucket.
+    problems.push('TRUST_PROXY must be set explicitly on staging and production');
+  }
   if (isSet(trustProxy) && trustProxy !== 'false' && !/^\d+$/.test(String(trustProxy))) {
     problems.push('TRUST_PROXY must be false or a number of proxy hops');
   }

@@ -33,14 +33,21 @@ describe('edit outing page', () => {
   });
 
   it('F7: a review hold has its own wording, with nothing to continue or cancel', async () => {
-    ok(makeOuting({ status: 'payment_pending', isPaid: true, underReview: true }));
+    ok(
+      makeOuting({
+        status: 'payment_pending',
+        isPaid: true,
+        hasEntitlement: true,
+        underReview: true,
+      }),
+    );
     render(<EditOutingPage />);
     const note = await screen.findByText(/We're checking a payment for this outing/);
     expect(note).not.toHaveTextContent(/cancel the checkout/);
   });
 
   it('F15: an ended outing cannot be edited', async () => {
-    ok(makeOuting({ status: 'expired', isPaid: true }));
+    ok(makeOuting({ status: 'expired', isPaid: true, hasEntitlement: true }));
     render(<EditOutingPage />);
     expect(await screen.findByText(/has ended/)).toBeInTheDocument();
   });

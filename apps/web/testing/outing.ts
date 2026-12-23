@@ -12,6 +12,7 @@ export function makeOuting(overrides: Partial<OutingResponse> = {}): OutingRespo
     venueContact: 'Front desk, ext. 0',
     status: 'draft',
     isPaid: false,
+    hasEntitlement: false,
     hasOpenCheckout: false,
     underReview: false,
     payments: [],

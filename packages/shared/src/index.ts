@@ -56,6 +56,8 @@ export interface OutingResponse {
   venueContact: string | null;
   status: OutingDisplayStatus;
   isPaid: boolean;
+  /** An Entitlement row exists for the outing. True even after a full refund. */
+  hasEntitlement: boolean;
   hasOpenCheckout: boolean;
   underReview: boolean;
   payments: OutingPaymentItem[];

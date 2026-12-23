@@ -1,4 +1,4 @@
-import { refundStatusFor, succeededRefundTotal } from './refund-totals';
+import { nextRefundStatus, refundStatusFor, succeededRefundTotal } from './refund-totals';
 
 describe('succeededRefundTotal', () => {
   it('counts only succeeded refunds', () => {
@@ -34,5 +34,22 @@ describe('refundStatusFor', () => {
   it('never calls anything refunded when the charged amount is unknown or zero', () => {
     expect(refundStatusFor(null, 500)).toBeNull();
     expect(refundStatusFor(0, 0)).toBeNull();
+  });
+});
+
+describe('nextRefundStatus', () => {
+  it('never moves a final status back to a non-final one', () => {
+    for (const stored of ['succeeded', 'failed', 'canceled']) {
+      for (const incoming of ['pending', 'requires_action', 'unknown']) {
+        expect(nextRefundStatus(stored, incoming)).toBe(stored);
+      }
+    }
+  });
+  it('allows final to final, and any move out of a non-final status', () => {
+    expect(nextRefundStatus('succeeded', 'failed')).toBe('failed');
+    expect(nextRefundStatus('failed', 'succeeded')).toBe('succeeded');
+    expect(nextRefundStatus('pending', 'succeeded')).toBe('succeeded');
+    expect(nextRefundStatus('pending', 'requires_action')).toBe('requires_action');
+    expect(nextRefundStatus(null, 'pending')).toBe('pending');
   });
 });

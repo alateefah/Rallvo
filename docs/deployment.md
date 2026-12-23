@@ -66,13 +66,32 @@ Set per environment in that environment's secret store, never in the repository.
 | `EMAIL_FROM`              | a sender on `example.test`             | a verified sender identity             | a verified sender identity                |
 | `SMTP_URL`                | Mailpit, `smtp://localhost:1025`       | unset                                  | unset                                     |
 | AWS credentials for SES   | none                                   | the task role (no keys in environment) | the task role (no keys in environment)    |
+| `TRUST_PROXY`             | `false` (or `1` behind a local proxy)  | `1` (required)                         | `1` (required)                            |
 | `SENTRY_DSN`              | empty                                  | the staging project DSN                | the production project DSN (required)     |
 
-Rules the API enforces at start-up: `PAYMENTS_PROVIDER=fake` and `EMAIL_PROVIDER=fake` need `APP_ENV=local`; a live Stripe key needs `APP_ENV=production` and `PAYMENTS_LIVE_ENABLED=true`; `ORGANIZER_APP_ENABLED=true` is refused when `APP_ENV=production`; with the flag on, the Stripe keys (unless `fake`), `EMAIL_FROM` and `SMTP_URL` (for `smtp`) must be set. The fake checkout routes (`/v1/test-only/fake-checkout/...`) also answer 404 unless `APP_ENV=local` and `PAYMENTS_PROVIDER=fake`.
+Rules the API enforces at start-up: `PAYMENTS_PROVIDER=fake` and `EMAIL_PROVIDER=fake` need `APP_ENV=local`; a live Stripe key needs `APP_ENV=production` and `PAYMENTS_LIVE_ENABLED=true`; `ORGANIZER_APP_ENABLED=true` is refused when `APP_ENV=production`; with the flag on, the Stripe keys (unless `fake`), `EMAIL_FROM` and `SMTP_URL` (for `smtp`) must be set. With the organizer app on, `TRUST_PROXY` must be set explicitly on staging and production, or the API refuses to start: behind the load balancer every visitor would otherwise share the balancer's IP, and so one rate-limit bucket. `1` means one trusted proxy hop (the load balancer); count the hops in front of the API if that changes. The fake checkout routes (`/v1/test-only/fake-checkout/...`) also answer 404 unless `APP_ENV=local` and `PAYMENTS_PROVIDER=fake`.
 
 SES is set up in AWS by the founder: verify the sender identity, request production access, and give the API task role permission to send from that identity only. Nothing in this repository creates AWS resources.
 
-Stripe webhook endpoint: `POST <API URL>/v1/payments/stripe/webhook`, signed with the endpoint's `STRIPE_WEBHOOK_SECRET`. It is the only route exempt from the Origin check.
+### Stripe setup (staging: test mode)
+
+**Webhook endpoint.** In the Stripe dashboard (test mode) add an endpoint with the URL `<API URL>/v1/payments/stripe/webhook` and select exactly these events. Its signing secret goes in `STRIPE_WEBHOOK_SECRET`. The route is the only one exempt from the Origin check.
+
+| Event                                             | Used for                                        |
+| ------------------------------------------------- | ----------------------------------------------- |
+| `checkout.session.completed`                      | the payment succeeded; grants the Group Pass    |
+| `checkout.session.async_payment_succeeded`        | a delayed payment method succeeded              |
+| `checkout.session.async_payment_failed`           | a delayed payment method failed                 |
+| `checkout.session.expired`                        | the checkout closed unpaid                      |
+| `refund.created`, `refund.updated`                | refunds, partial and full                       |
+| `charge.refunded`                                 | a refund trigger; re-reads the charge's refunds |
+| `charge.dispute.created`, `charge.dispute.closed` | a dispute opens a review hold, and later closes |
+
+The code ignores every other event type, so adding more is harmless but pointless.
+
+**Price.** Create one Product (Rallvo Group Pass) with one Price: **one-time**, currency **CAD**, unit amount **1499** (C$14.99), `tax_behavior: exclusive`. Put its id (`price_...`) in `STRIPE_PRICE_GROUP_PASS`. The API checks the Price at checkout and refuses one that is inclusive, unspecified, inactive, recurring or in another currency.
+
+**Reconcile sweep and the database connection.** Every 5 minutes one API instance runs a sweep that confirms overdue checkouts with Stripe. It holds a transaction-scoped advisory lock for the whole sweep, so one pooled database connection stays busy for up to 4 minutes at a time. That is a known, accepted cost; leave room for it when sizing the pool. The sweep stops at 3.5 minutes (`reconcile.deadline_reached` in the logs) so it never works without the lock; the next tick continues.
 
 Web (Vercel): `ORGANIZER_APP_ENABLED` (server-only) turns the organizer routes on; `NEXT_PUBLIC_ORGANIZER_APP_ENABLED` is the matching browser hint; `NEXT_PUBLIC_API_URL` is the API's base URL without `/v1`.
 

@@ -5,7 +5,7 @@ import { isEntitled, isHeldForReview } from '@/lib/outing-state';
 
 type BadgeInput = Pick<
   OutingResponse,
-  'status' | 'isPaid' | 'hasOpenCheckout' | 'underReview' | 'startsAt'
+  'status' | 'hasEntitlement' | 'hasOpenCheckout' | 'underReview' | 'startsAt'
 >;
 
 /** One label and one colour per state, from docs/DESIGN.md §5. */
