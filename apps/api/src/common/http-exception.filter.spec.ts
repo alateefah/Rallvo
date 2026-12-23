@@ -7,18 +7,31 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { captureServerError } from '../observability/capture-server-error';
 import { HttpExceptionFilter } from './http-exception.filter';
+
+jest.mock('../observability/capture-server-error');
 
 function hostFor(json: jest.Mock, url = '/x'): ArgumentsHost {
   const response = { status: jest.fn().mockReturnValue({ json }) };
-  const request = { method: 'GET', url, originalUrl: url, path: url.split('?')[0] };
+  const request = {
+    method: 'GET',
+    url,
+    originalUrl: url,
+    path: url.split('?')[0],
+    route: { path: '/x' },
+    params: {},
+  };
   return {
     switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }),
   } as unknown as ArgumentsHost;
 }
 
 describe('HttpExceptionFilter', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.mocked(captureServerError).mockClear();
+  });
 
   it('logs unexpected errors and returns a generic 500', () => {
     const logSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
@@ -27,8 +40,8 @@ describe('HttpExceptionFilter', () => {
     new HttpExceptionFilter().catch(new Error('boom'), hostFor(json));
 
     expect(logSpy).toHaveBeenCalledWith(
+      { detail: expect.stringContaining('Error: boom') },
       'Server error 500 on GET /x',
-      expect.stringContaining('Error: boom'),
     );
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500, message: 'Internal server error' }),
@@ -45,8 +58,14 @@ describe('HttpExceptionFilter', () => {
       hostFor(json),
     );
 
-    expect(logSpy).toHaveBeenCalledWith('Server error 500 on GET /x', expect.any(String));
-    expect(logSpy).toHaveBeenCalledWith('Server error 503 on GET /x', expect.any(String));
+    expect(logSpy).toHaveBeenCalledWith(
+      { detail: expect.any(String) },
+      'Server error 500 on GET /x',
+    );
+    expect(logSpy).toHaveBeenCalledWith(
+      { detail: expect.any(String) },
+      'Server error 503 on GET /x',
+    );
     expect(json).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ statusCode: 500, message: 'Internal server error' }),
@@ -105,7 +124,7 @@ describe('HttpExceptionFilter', () => {
 
     new HttpExceptionFilter().catch({ code: 'E_DB', retryable: false }, hostFor(jest.fn()));
 
-    const detail = String(logSpy.mock.calls[0]?.[1]);
+    const detail = String((logSpy.mock.calls[0]?.[0] as { detail?: unknown })?.detail);
     expect(detail).toContain('E_DB');
     expect(detail).not.toContain('[object Object]');
   });
@@ -186,6 +205,55 @@ describe('HttpExceptionFilter', () => {
 
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Cannot GET /x', path: '/x' }),
+    );
+  });
+
+  it('reports every server error to Sentry, including 5xx HTTP exceptions', () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const crash = new Error('boom');
+    const unavailable = new ServiceUnavailableException('redis down');
+
+    new HttpExceptionFilter().catch(crash, hostFor(jest.fn()));
+    new HttpExceptionFilter().catch(unavailable, hostFor(jest.fn()));
+
+    expect(captureServerError).toHaveBeenCalledWith(crash);
+    expect(captureServerError).toHaveBeenCalledWith(unavailable);
+  });
+
+  it('never reports client errors (4xx) to Sentry', () => {
+    new HttpExceptionFilter().catch(new NotFoundException('missing'), hostFor(jest.fn()));
+    new HttpExceptionFilter().catch(new BadRequestException(['bad']), hostFor(jest.fn()));
+
+    expect(captureServerError).not.toHaveBeenCalled();
+  });
+
+  it('sends Sentry a copy with route and query values redacted, like the log line', () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json: jest.fn() }) }),
+        getRequest: () => ({
+          method: 'GET',
+          url: '/v1/outings/parent%40example.com?token=supersecret123',
+          originalUrl: '/v1/outings/parent%40example.com?token=supersecret123',
+          path: '/v1/outings/parent%40example.com',
+          route: { path: '/v1/outings/:id' },
+          params: { id: 'parent@example.com' },
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    new HttpExceptionFilter().catch(
+      new Error('lookup failed for parent@example.com token=supersecret123'),
+      host,
+    );
+
+    const sent = jest.mocked(captureServerError).mock.calls[0]?.[0] as Error;
+    expect(sent.message).toBe('lookup failed for [redacted] [redacted]');
+    expect(`${sent.message} ${sent.stack}`).not.toMatch(/example\.com|supersecret/);
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect.anything(),
+      'Server error 500 on GET /v1/outings/:id',
     );
   });
 });

@@ -9,6 +9,9 @@ import {
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'node:http';
 import { inspect } from 'node:util';
+import { routeOf } from '../logging/logger-options';
+import { captureServerError } from '../observability/capture-server-error';
+import { redactError } from '../observability/redact-error';
 import { buildQueryRedactor } from './redact-query';
 
 const GENERIC_SERVER_ERROR = 'Internal server error';
@@ -38,7 +41,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // the path, and logged errors have query pairs and sensitive values redacted.
     const rawUrl = request.originalUrl ?? request.url;
     const path = request.path ?? rawUrl.split('?')[0];
-    const redactor = buildQueryRedactor(rawUrl, path);
+    const paramValues = Object.values(request.params ?? {}).filter(
+      (value): value is string => typeof value === 'string',
+    );
+    const redactor = buildQueryRedactor(rawUrl, path, paramValues);
 
     const status =
       exception instanceof HttpException
@@ -50,16 +56,25 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       const detail =
         exception instanceof Error ? (exception.stack ?? exception.message) : inspect(exception);
+      // Detail goes in a field: pino drops a second string argument that has no
+      // stack-trace shape, which would lose the cause of a thrown non-Error.
       this.logger.error(
-        `Server error ${status} on ${request.method} ${path}`,
-        redactor.redactForLog(detail),
+        { detail: redactor.redactForLog(detail) },
+        // The route pattern, never the path: path values can be emails or names.
+        `Server error ${status} on ${request.method} ${routeOf(request)}`,
       );
+      // Sentry's own Nest hooks skip every HttpException, 5xx ones included, so
+      // the filter reports server errors itself, redacted like the log line.
+      // 4xx are the client's mistakes and are not reported.
+      captureServerError(redactError(exception, redactor.redactForLog));
     }
 
     response.status(status).json({
       statusCode: status,
       message: this.clientMessage(exception, status, redactor.replaceUrl),
       path,
+      // Set by the logging middleware; lets a user's error report be matched to its log line.
+      requestId: (request as Request & { id?: unknown }).id,
       timestamp: new Date().toISOString(),
     });
   }

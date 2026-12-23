@@ -35,22 +35,37 @@ export interface QueryRedactor {
   redactForLog(text: string): string;
 }
 
-export function buildQueryRedactor(rawUrl: string, path: string): QueryRedactor {
-  const queryStart = rawUrl.indexOf('?');
-  if (queryStart < 0) return { replaceUrl: (t) => t, redactForLog: (t) => t };
-
-  const urls = [rawUrl, safeDecode(rawUrl)];
-  const pairs: string[] = [];
+/**
+ * @param paramValues the request's route parameter values (`req.params`). Error
+ *   messages built from them, such as "no outing for <id>", get them redacted in
+ *   logs and Sentry too, since a path value can be an email or a name.
+ */
+export function buildQueryRedactor(
+  rawUrl: string,
+  path: string,
+  paramValues: readonly string[] = [],
+): QueryRedactor {
   const sensitiveValues: string[] = [];
-  for (const pair of rawUrl.slice(queryStart + 1).split('&')) {
-    const equals = pair.indexOf('=');
-    if (equals < 0 || equals === pair.length - 1) continue;
-    pairs.push(pair, safeDecode(pair));
-    const key = safeDecode(pair.slice(0, equals));
-    const rawValue = pair.slice(equals + 1);
-    if (SENSITIVE_KEY.test(key)) {
-      for (const form of [rawValue, safeDecode(rawValue)]) {
-        if (form.length >= MIN_BARE_VALUE_LENGTH) sensitiveValues.push(form);
+  for (const value of paramValues) {
+    for (const form of [value, safeDecode(value), encodeURIComponent(value)]) {
+      if (form.length >= MIN_BARE_VALUE_LENGTH) sensitiveValues.push(form);
+    }
+  }
+
+  const queryStart = rawUrl.indexOf('?');
+  const urls = queryStart < 0 ? [] : [rawUrl, safeDecode(rawUrl)];
+  const pairs: string[] = [];
+  if (queryStart >= 0) {
+    for (const pair of rawUrl.slice(queryStart + 1).split('&')) {
+      const equals = pair.indexOf('=');
+      if (equals < 0 || equals === pair.length - 1) continue;
+      pairs.push(pair, safeDecode(pair));
+      const key = safeDecode(pair.slice(0, equals));
+      const rawValue = pair.slice(equals + 1);
+      if (SENSITIVE_KEY.test(key)) {
+        for (const form of [rawValue, safeDecode(rawValue)]) {
+          if (form.length >= MIN_BARE_VALUE_LENGTH) sensitiveValues.push(form);
+        }
       }
     }
   }
