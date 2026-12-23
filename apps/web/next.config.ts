@@ -1,7 +1,7 @@
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import { securityHeaders } from './lib/security-headers';
-import { assertApiUrlConfigured } from './lib/organizer-app';
+import { assertApiUrlConfigured, getApiUrl } from './lib/organizer-app';
 import { assertSiteEnvConsistent, getSiteEnv, isIndexable } from './lib/site-env';
 
 assertSiteEnvConsistent();
@@ -17,6 +17,17 @@ const nextConfig: NextConfig = {
   // Resolved once here, where VERCEL_ENV is visible, then inlined into all three
   // runtimes, so browser errors are tagged staging/production like server ones.
   env: { NEXT_PUBLIC_SENTRY_ENVIRONMENT: siteEnv },
+  // Local runs only: the API's fake checkout page is served through this origin, so the browser's
+  // Origin on its form POST matches the API's FRONTEND_URL (the API's own Origin check stays on).
+  async rewrites() {
+    if (siteEnv !== 'local') return [];
+    return [
+      {
+        source: '/test-only/fake-checkout/:sessionId',
+        destination: `${getApiUrl()}/v1/test-only/fake-checkout/:sessionId`,
+      },
+    ];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders({ indexable }) }];
   },

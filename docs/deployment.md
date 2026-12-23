@@ -45,6 +45,37 @@ so Lambda is not used.
 | Search indexing | Off                           | Off (`noindex`, robots disallow)      | On                                      |
 | Access          | Developer                     | Restricted (see below)                | Public site; app access needs auth      |
 
+### Environment variables (API)
+
+Set per environment in that environment's secret store, never in the repository. Values below are placeholders.
+
+| Variable                  | Local                                  | Staging                                | Production                                |
+| ------------------------- | -------------------------------------- | -------------------------------------- | ----------------------------------------- |
+| `APP_ENV`                 | `local`                                | `staging`                              | `production`                              |
+| `NODE_ENV`                | any                                    | `production`                           | `production`                              |
+| `ORGANIZER_APP_ENABLED`   | `true` to try the organizer app        | `true`                                 | unset or `false` (the API refuses `true`) |
+| `FRONTEND_URL`, `WEB_URL` | the local web origin                   | the staging web origin                 | the production web origin                 |
+| `DATABASE_URL`            | local Docker database                  | its own database                       | its own database                          |
+| `PAYMENTS_PROVIDER`       | `fake` or `stripe`                     | `stripe` (`fake` is refused)           | `stripe`                                  |
+| `STRIPE_SECRET_KEY`       | test key, or unset with `fake`         | test-mode key                          | live key, only after explicit approval    |
+| `STRIPE_WEBHOOK_SECRET`   | from `stripe listen`, or unset         | signing secret of the staging endpoint | signing secret of the production endpoint |
+| `STRIPE_PRICE_GROUP_PASS` | any value with `fake`, else test price | test-mode Price ID                     | live Price ID                             |
+| `PAYMENTS_LIVE_ENABLED`   | `false`                                | `false`                                | `true` only with a live key               |
+| `STRIPE_AUTOMATIC_TAX`    | `false`                                | `false`                                | `true` once registered to collect tax     |
+| `EMAIL_PROVIDER`          | `smtp` (Mailpit) or `fake`             | `ses`                                  | `ses`                                     |
+| `EMAIL_FROM`              | a sender on `example.test`             | a verified sender identity             | a verified sender identity                |
+| `SMTP_URL`                | Mailpit, `smtp://localhost:1025`       | unset                                  | unset                                     |
+| AWS credentials for SES   | none                                   | the task role (no keys in environment) | the task role (no keys in environment)    |
+| `SENTRY_DSN`              | empty                                  | the staging project DSN                | the production project DSN (required)     |
+
+Rules the API enforces at start-up: `PAYMENTS_PROVIDER=fake` and `EMAIL_PROVIDER=fake` need `APP_ENV=local`; a live Stripe key needs `APP_ENV=production` and `PAYMENTS_LIVE_ENABLED=true`; `ORGANIZER_APP_ENABLED=true` is refused when `APP_ENV=production`; with the flag on, the Stripe keys (unless `fake`), `EMAIL_FROM` and `SMTP_URL` (for `smtp`) must be set. The fake checkout routes (`/v1/test-only/fake-checkout/...`) also answer 404 unless `APP_ENV=local` and `PAYMENTS_PROVIDER=fake`.
+
+SES is set up in AWS by the founder: verify the sender identity, request production access, and give the API task role permission to send from that identity only. Nothing in this repository creates AWS resources.
+
+Stripe webhook endpoint: `POST <API URL>/v1/payments/stripe/webhook`, signed with the endpoint's `STRIPE_WEBHOOK_SECRET`. It is the only route exempt from the Origin check.
+
+Web (Vercel): `ORGANIZER_APP_ENABLED` (server-only) turns the organizer routes on; `NEXT_PUBLIC_ORGANIZER_APP_ENABLED` is the matching browser hint; `NEXT_PUBLIC_API_URL` is the API's base URL without `/v1`.
+
 ### Keeping staging away from production
 
 - **Separate AWS accounts** for staging and production are recommended (AWS Organizations, no extra cost).
@@ -52,8 +83,8 @@ so Lambda is not used.
   Failing that, use at least separate VPCs, security groups and IAM roles.
 - Each environment's secrets live only in that environment's secret store. No production value is ever
   set in staging, Vercel Preview or a `.env` file.
-- Stripe: the API must refuse to start outside production with a live key (`sk_live_…` or `rk_live_…`).
-  This check is part of the payments work. It is not built yet.
+- Stripe: the API refuses to start outside production with a live key (`sk_live_…` or `rk_live_…`), and
+  a live key also needs `PAYMENTS_LIVE_ENABLED=true`.
 
 ## GitHub
 

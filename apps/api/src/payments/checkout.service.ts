@@ -14,6 +14,7 @@ import { isPaid, underReview } from '../outings/domain/payment-flags';
 import { OutingsService } from '../outings/outings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompetingSessionsService } from './competing-sessions.service';
+import { checkoutReturnUrls } from './domain/checkout-return-urls';
 import { isDefiniteFailure } from './domain/provider-failure';
 import { isExpectedPrice } from './domain/price-check';
 import type { BegunCheckout } from './dto/begun-checkout.dto';
@@ -331,8 +332,7 @@ export class CheckoutService {
       paymentId: payment.id,
       outingId: payment.outingId,
       appEnv: this.config.getOrThrow<string>('appEnv'),
-      successUrl: `${web}/outings/${payment.outingId}/checkout/success`,
-      cancelUrl: `${web}/outings/${payment.outingId}/checkout/cancelled`,
+      ...checkoutReturnUrls(web, payment.outingId),
       expiresAt:
         payment.checkoutExpiresAt ?? new Date(payment.createdAt.getTime() + CHECKOUT_TTL_MS),
       idempotencyKey: `checkout:${payment.id}`,

@@ -8,6 +8,7 @@ import type {
   SessionLookup,
 } from './dto/checkout-session.dto';
 import type { CreateCheckoutInput } from './dto/create-checkout.dto';
+import type { FakeProviderOptions } from './dto/fake-provider-options.dto';
 import type {
   FakeCalls,
   FakeEventObjects,
@@ -74,6 +75,8 @@ export class FakePaymentProvider implements PaymentProvider {
   private sessionCount = 0;
   private eventCount = 0;
 
+  constructor(private readonly options: FakeProviderOptions = {}) {}
+
   calls<K extends keyof FakeCalls>(method: K): FakeCalls[K] {
     return this.recorded[method];
   }
@@ -119,8 +122,10 @@ export class FakePaymentProvider implements PaymentProvider {
       }
       return replay.session;
     }
-    const sessionId = `cs_test_fake_${++this.sessionCount}`;
-    const session = { sessionId, url: `https://checkout.stripe.test/c/pay/${sessionId}` };
+    const sessionId = `${this.options.sessionPrefix ?? 'cs_test_fake_'}${++this.sessionCount}`;
+    const url =
+      this.options.checkoutUrl?.(sessionId) ?? `https://checkout.stripe.test/c/pay/${sessionId}`;
+    const session = { sessionId, url };
     this.sessionsByKey.set(input.idempotencyKey, { params, session });
     return session;
   }

@@ -143,4 +143,15 @@ describe('FakePaymentProvider', () => {
     await expect(fake.getChargeCapturedAt('pi_1')).resolves.toBe(when);
     await expect(fake.getChargeCapturedAt('pi_2')).resolves.toBeNull();
   });
+
+  it('can point checkout at a local page and prefix session ids', async () => {
+    const fake = new FakePaymentProvider({
+      checkoutUrl: (id) => `https://web.test/pay/${id}`,
+      sessionPrefix: 'cs_run_',
+    });
+    await expect(fake.createCheckout(input)).resolves.toEqual({
+      sessionId: 'cs_run_1',
+      url: 'https://web.test/pay/cs_run_1',
+    });
+  });
 });

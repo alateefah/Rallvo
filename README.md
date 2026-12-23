@@ -13,10 +13,10 @@ pnpm workspaces + Turborepo. The web app and the API are deployed independently.
 | Path                 | What it is                                                           |
 | -------------------- | -------------------------------------------------------------------- |
 | `apps/web`           | Next.js 15 (App Router) marketing site and interactive `/demo`       |
-| `apps/api`           | NestJS 11 API: config, CORS, validation, error filter, `/health`     |
-| `packages/database`  | Prisma 6 + PostgreSQL package: datasource only, **no models yet**    |
+| `apps/api`           | NestJS 11 API: auth, outings, payments, config, `/health`            |
+| `packages/database`  | Prisma 6 + PostgreSQL package: schema and migrations                 |
 | `packages/shared`    | Shared TypeScript types (currently the demo's status/activity types) |
-| `docker-compose.yml` | Local PostgreSQL for development                                     |
+| `docker-compose.yml` | Local PostgreSQL and Mailpit for development                         |
 | `.github/workflows`  | CI: format check, lint, typecheck, unit/integration tests, build     |
 
 ## Implemented vs placeholder
@@ -27,12 +27,11 @@ pnpm workspaces + Turborepo. The web app and the API are deployed independently.
 - `/demo`: an interactive demo with fictional people. All state lives in the browser; nothing is sent to the API or stored.
 - API foundation: environment config, CORS restricted to `FRONTEND_URL`, global validation pipe, a global error filter that returns a consistent JSON error shape and logs unexpected errors, JSON request logs tagged with a request id, application routes under `/v1`, and `GET /health`. See [docs/architecture.md](docs/architecture.md).
 - Local PostgreSQL via Docker Compose, and Prisma CLI connectivity to it.
+- Organizer app, behind the `ORGANIZER_APP_ENABLED` flag (off by default): passwordless email sign-in, outings, and Group Pass payment through Stripe Checkout. See [Organizer app](#organizer-app-local).
 
 **Placeholder / not built yet**
 
-- No database models, migrations or seed data. `schema.prisma` declares only the datasource, so there is nothing to migrate or seed. The API does not connect to the database.
-- The web app does not call the API yet. Cross-origin access is configured and tested, but no page uses it.
-- No authentication or authorisation, real-time updates, notifications, payments (Stripe), shadcn/ui components, or AWS infrastructure.
+- Invitations, guest access, real-time updates, notifications and AWS infrastructure.
 - Partner and early-access buttons are `mailto:` links.
 
 ## Requirements
@@ -61,16 +60,38 @@ pnpm db:status                   # Prisma connects to the database
 
 Templates hold local, fictional values only. Never commit real secrets.
 
-| File                     | Variable                                            | Purpose                                                                                                                                        |
-| ------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env`                   | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Local database credentials                                                                                                                     |
-| `.env`                   | `POSTGRES_PORT`                                     | Host port for the database (default **5433**, to avoid a local Postgres on 5432)                                                               |
-| `apps/web/.env.local`    | `NEXT_PUBLIC_APP_URL`                               | Public site URL for metadata, robots and sitemap (default `https://rallvo.com`)                                                                |
-| `apps/web/.env.local`    | `NEXT_PUBLIC_SITE_ENV`                              | `production` allows search indexing; anything else (default) sends noindex. On Vercel, unset + production deployment also counts as production |
-| `apps/api/.env`          | `PORT`                                              | API port (default 3001)                                                                                                                        |
-| `apps/api/.env`          | `FRONTEND_URL`                                      | Origin allowed by CORS; must match where the web app runs                                                                                      |
-| `apps/api/.env`          | `DATABASE_URL`                                      | Read into config; not used yet                                                                                                                 |
-| `packages/database/.env` | `DATABASE_URL`                                      | Used by the Prisma CLI                                                                                                                         |
+| File                     | Variable                                                                                              | Purpose                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env`                   | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`                                                   | Local database credentials                                                                                                                     |
+| `.env`                   | `POSTGRES_PORT`                                                                                       | Host port for the database (default **5433**, to avoid a local Postgres on 5432)                                                               |
+| `apps/web/.env.local`    | `NEXT_PUBLIC_APP_URL`                                                                                 | Public site URL for metadata, robots and sitemap (default `https://rallvo.com`)                                                                |
+| `apps/web/.env.local`    | `NEXT_PUBLIC_SITE_ENV`                                                                                | `production` allows search indexing; anything else (default) sends noindex. On Vercel, unset + production deployment also counts as production |
+| `apps/api/.env`          | `PORT`                                                                                                | API port (default 3001)                                                                                                                        |
+| `apps/api/.env`          | `FRONTEND_URL`                                                                                        | Origin allowed by CORS; must match where the web app runs                                                                                      |
+| `apps/api/.env`          | `DATABASE_URL`                                                                                        | PostgreSQL connection string                                                                                                                   |
+| `apps/api/.env`          | `APP_ENV`, `ORGANIZER_APP_ENABLED`, `PAYMENTS_PROVIDER`, `STRIPE_*`, `EMAIL_*`, `SMTP_URL`, `WEB_URL` | Organizer app, payments and email; see [Organizer app](#organizer-app-local) and `apps/api/.env.example`                                       |
+| `packages/database/.env` | `DATABASE_URL`                                                                                        | Used by the Prisma CLI                                                                                                                         |
+
+## Organizer app (local)
+
+The organizer routes (`/sign-in`, `/outings`, checkout) are off by default and answer 404. To try them locally:
+
+1. Start the services: `pnpm db:up` (PostgreSQL and Mailpit), then apply migrations: `pnpm --filter @rallvo/database migrate:deploy`.
+2. In `apps/api/.env` set `ORGANIZER_APP_ENABLED=true`, and either `PAYMENTS_PROVIDER=fake` (no Stripe account needed) or your Stripe test-mode keys. In `apps/web/.env.local` set `ORGANIZER_APP_ENABLED=true` and `NEXT_PUBLIC_ORGANIZER_APP_ENABLED=true`.
+3. Run `pnpm dev`, then open `/sign-in` and enter any address.
+
+**Sign-in email.** Local email goes to Mailpit, not the internet. Open http://localhost:8025, open the newest message and follow the link. Links work once and last 15 minutes. A new organizer is asked for a name, then lands on `/outings`.
+
+**Payments.**
+
+- `PAYMENTS_PROVIDER=fake` works only with `APP_ENV=local` (the API refuses to start otherwise). "Pay with Stripe" then opens a plain test page with three buttons (pay, decline, cancel) and takes no card. Its routes, `/v1/test-only/fake-checkout/...`, answer 404 in any other setup. The page is served through the web app (a local-only rewrite in `apps/web/next.config.ts`), so the browser's Origin matches `FRONTEND_URL`.
+- `PAYMENTS_PROVIDER=stripe` uses Stripe test mode. Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_GROUP_PASS` and `STRIPE_WEBHOOK_SECRET` in `apps/api/.env`, and forward webhooks with the Stripe CLI. Print the signing secret with `stripe listen --print-secret` and use it as `STRIPE_WEBHOOK_SECRET`:
+
+  ```bash
+  stripe listen --forward-to localhost:3001/v1/payments/stripe/webhook
+  ```
+
+- A live key is refused unless `APP_ENV=production` and `PAYMENTS_LIVE_ENABLED=true`. `ORGANIZER_APP_ENABLED=true` is refused in production for now.
 
 ## Development
 
@@ -97,10 +118,11 @@ pnpm db:down        # stop it, keeping data
 docker compose down -v   # stop and delete all local data
 pnpm db:generate    # generate the Prisma client
 pnpm db:status      # check Prisma can reach the database and see migration status
-pnpm --filter @rallvo/database migrate:dev -- --name <name>   # once models exist
+pnpm --filter @rallvo/database migrate:dev -- --name <name>   # create a migration after editing the schema
+pnpm --filter @rallvo/database migrate:deploy                 # apply existing migrations
 ```
 
-There are no models yet, so `migrate:dev` would only create an empty migration. Add models to `packages/database/prisma/schema.prisma` first.
+Models live in `packages/database/prisma/schema.prisma`.
 
 ## Quality checks
 
@@ -114,7 +136,14 @@ pnpm test          # web unit tests + API unit and integration tests
 pnpm build
 ```
 
-Browser tests (Playwright; starts the web dev server if none is running):
+Integration tests need the `rallvo_test` database (see `apps/api/.env.example`):
+
+```bash
+pnpm db:up
+TEST_DATABASE_URL=postgresql://rallvo:rallvo@localhost:5433/rallvo_test pnpm test:integration
+```
+
+Browser tests (Playwright). They start their own API (fake payments, email to Mailpit, no Sentry) and web server, so `pnpm db:up` must be running, migrations applied, and `DATABASE_URL` set in `apps/api/.env`:
 
 ```bash
 pnpm --filter @rallvo/web exec playwright install chromium
@@ -122,7 +151,7 @@ pnpm --filter @rallvo/web test:e2e
 PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e   # if port 3000 is taken
 ```
 
-Playwright reuses a server already running on its port, so make sure that server is Rallvo. E2E tests are not run in CI yet.
+Playwright never reuses a running server, because the servers need the settings in `apps/web/playwright.config.ts`. Free ports 3001 (API; `PLAYWRIGHT_API_PORT` to change) and the web port first. E2E tests are not run in CI yet.
 
 ## Frontend deployment (Vercel)
 
@@ -144,4 +173,4 @@ pnpm --filter @rallvo/api build
 pnpm --filter @rallvo/api start      # node dist/main.js
 ```
 
-Set `PORT` and `FRONTEND_URL` in the target environment. No cloud infrastructure is defined in this repository yet.
+Set `PORT` and `FRONTEND_URL` in the target environment, plus the variables in [docs/deployment.md](docs/deployment.md#environment-variables-api). No cloud infrastructure is defined in this repository yet.

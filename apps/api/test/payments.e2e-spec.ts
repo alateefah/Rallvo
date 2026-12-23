@@ -227,7 +227,9 @@ describe('Payments (integration)', () => {
         currency: 'CAD',
         productCode: 'GROUP_PASS_7D',
         livemode: false,
-        providerCheckoutSessionId: 'cs_test_fake_' + fake.calls('createCheckout').length,
+        providerCheckoutSessionId: expect.stringMatching(
+          new RegExp(`^cs_test_fake_[0-9a-f]{8}_${fake.calls('createCheckout').length}$`),
+        ),
       });
       const row = await outing(s.outingId);
       expect(s.payment.scheduleStartsAt).toEqual(row.startsAt);
@@ -1361,6 +1363,122 @@ describe('Payments (integration)', () => {
           .expect(404);
       } finally {
         await off.close();
+      }
+    });
+  });
+
+  describe('fake checkout (local only)', () => {
+    const fakeCheckout = (
+      method: 'get' | 'post',
+      sessionId: string,
+      opts: { cookie?: string; outcome?: string; origin?: boolean } = {},
+    ) => {
+      const req = send(method, `/v1/test-only/fake-checkout/${sessionId}`, {
+        cookie: opts.cookie,
+        origin: opts.origin,
+      });
+      return opts.outcome === undefined ? req : req.type('form').send({ outcome: opts.outcome });
+    };
+    const sessionOf = (p: Payment) => p.providerCheckoutSessionId as string;
+
+    it('checkout URLs point at the fake page, and the page needs the purchaser', async () => {
+      const s = await setup({ checkout: false });
+      const res = await s.checkout().expect(200);
+      const p = await latestPayment(s.outingId);
+      expect((res.body as { url: string }).url).toBe(
+        `${FRONTEND_URL}/test-only/fake-checkout/${sessionOf(p)}`,
+      );
+      const page = await fakeCheckout('get', sessionOf(p), { cookie: s.org.session }).expect(200);
+      expect(page.headers['content-type']).toContain('text/html');
+      expect(page.headers['referrer-policy']).toBe('same-origin');
+      expect(page.text).toContain('name="outcome" value="paid"');
+    });
+
+    it('paid runs the webhook path: the payment settles and the outing is entitled', async () => {
+      const s = await setup();
+      const res = await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: 'paid',
+      }).expect(303);
+      expect(res.headers.location).toBe(`${FRONTEND_URL}/outings/${s.outingId}/checkout/success`);
+      expect((await payment(s.payment.id)).status).toBe('paid');
+      expect(await entitlements(s.outingId)).toBe(1);
+    });
+
+    it('declined fails the payment and frees the outing', async () => {
+      const s = await setup();
+      await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: 'declined',
+      }).expect(303);
+      expect((await payment(s.payment.id)).status).toBe('failed');
+      expect(await entitlements(s.outingId)).toBe(0);
+      expect((await outing(s.outingId)).status).toBe('draft');
+    });
+
+    it('cancel only redirects to the cancelled page', async () => {
+      const s = await setup();
+      const res = await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: 'cancel',
+      }).expect(303);
+      expect(res.headers.location).toBe(`${FRONTEND_URL}/outings/${s.outingId}/checkout/cancelled`);
+      expect((await payment(s.payment.id)).status).toBe('pending');
+    });
+
+    it("another organizer cannot complete someone else's fake checkout (404)", async () => {
+      const s = await setup();
+      const other = await signedIn();
+      await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: other.session,
+        outcome: 'paid',
+      }).expect(404);
+      await fakeCheckout('get', sessionOf(s.payment), { cookie: other.session }).expect(404);
+      await fakeCheckout('post', 'cs_unknown', { cookie: s.org.session, outcome: 'paid' }).expect(
+        404,
+      );
+      expect((await payment(s.payment.id)).status).toBe('pending');
+      expect(await entitlements(s.outingId)).toBe(0);
+    });
+
+    it('applies the Origin check and validates the outcome', async () => {
+      const s = await setup();
+      await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: 'paid',
+        origin: false,
+      }).expect(403);
+      await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: 'refunded',
+      }).expect(400);
+      await fakeCheckout('post', sessionOf(s.payment), {
+        cookie: s.org.session,
+        outcome: '',
+      }).expect(400);
+      expect((await payment(s.payment.id)).status).toBe('pending');
+    });
+
+    it('fake checkout route is absent unless APP_ENV=local and PAYMENTS_PROVIDER=fake', async () => {
+      const real = await buildApp({
+        PAYMENTS_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'sk_test_placeholder',
+        STRIPE_WEBHOOK_SECRET: 'whsec_placeholder',
+      });
+      try {
+        const res = await request(real.app.getHttpServer())
+          .post('/v1/test-only/fake-checkout/cs_any')
+          .set('Origin', FRONTEND_URL)
+          .set('X-Forwarded-For', freshIp())
+          .type('form')
+          .send({ outcome: 'paid' });
+        expect(res.status).toBe(404);
+        await request(real.app.getHttpServer())
+          .get('/v1/test-only/fake-checkout/cs_any')
+          .set('X-Forwarded-For', freshIp())
+          .expect(404);
+      } finally {
+        await real.close();
       }
     });
   });

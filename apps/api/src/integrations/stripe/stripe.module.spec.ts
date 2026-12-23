@@ -18,7 +18,20 @@ const providerFor = async (config: object) => {
 
 describe('StripeModule', () => {
   it('picks the fake provider', async () => {
-    expect(await providerFor({ paymentsProvider: 'fake' })).toBeInstanceOf(FakePaymentProvider);
+    const provider = await providerFor({ paymentsProvider: 'fake', webUrl: 'https://web.test' });
+    expect(provider).toBeInstanceOf(FakePaymentProvider);
+    const session = await provider.createCheckout({
+      priceId: 'price_x',
+      paymentId: 'p1',
+      outingId: 'o1',
+      appEnv: 'local',
+      successUrl: 'https://web.test/ok',
+      cancelUrl: 'https://web.test/no',
+      expiresAt: new Date(),
+      idempotencyKey: 'k1',
+      automaticTax: false,
+    });
+    expect(session.url).toBe(`https://web.test/test-only/fake-checkout/${session.sessionId}`);
   });
 
   it('picks the stripe provider', async () => {
