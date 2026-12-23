@@ -47,4 +47,23 @@ describe('buildQueryRedactor', () => {
     const { redactForLog } = buildQueryRedactor('/x?code=%E0%A4%A', '/x');
     expect(redactForLog('value %E0%A4%A here')).toBe('value [redacted] here');
   });
+
+  it('redacts route parameter values from logged text, in every encoding', () => {
+    const redactor = buildQueryRedactor(
+      '/v1/outings/parent%40example.com',
+      '/v1/outings/parent%40example.com',
+      ['parent@example.com'],
+    );
+    expect(redactor.redactForLog('no outing for parent@example.com')).toBe(
+      'no outing for [redacted]',
+    );
+    expect(redactor.redactForLog('GET /v1/outings/parent%40example.com')).toBe(
+      'GET /v1/outings/[redacted]',
+    );
+  });
+
+  it('leaves short parameter values alone so ids like "42" do not mangle stacks', () => {
+    const redactor = buildQueryRedactor('/v1/outings/42', '/v1/outings/42', ['42']);
+    expect(redactor.redactForLog('at line 42')).toBe('at line 42');
+  });
 });

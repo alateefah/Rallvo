@@ -1,3 +1,8 @@
+// Keep this package a single file with no relative imports: in local development
+// Node loads it straight from TypeScript source (type stripping), and Node's
+// resolver cannot follow an extensionless `./other` import. Deployed builds use
+// the compiled dist/ (see apps/api/Dockerfile).
+
 /**
  * The Rallvo Group Pass. The website displays this, and the API will charge
  * from it, so the advertised and charged price cannot drift apart.
@@ -17,4 +22,157 @@ export function formatCad(amountMinor: number): string {
     throw new Error(`Invalid amount in minor units: ${amountMinor}`);
   }
   return `C$${(amountMinor / 100).toFixed(2)}`;
+}
+
+// --- Sentry privacy rules -------------------------------------------------
+
+/**
+ * Privacy rules for what Rallvo sends to Sentry, shared by the web app and the API.
+ *
+ * The SDKs are configured to collect no IPs, headers, cookies, bodies or query
+ * strings (`dataCollection`). These scrubbers run on every error, span and log
+ * as a second line of defence, so a default that changes in a future SDK
+ * release, or a value attached by hand, cannot carry tokens or personal details
+ * out of the app.
+ */
+
+export interface ScrubOptions {
+  /**
+   * Keep URL paths (without query strings). The web app keeps them to show which
+   * page failed; the API drops them, because spans and errors already carry the
+   * route pattern (`GET /v1/outings/:id`) without the path's values.
+   */
+  keepPath: boolean;
+}
+
+/** Removes the query string and fragment from a URL or path. */
+export function stripQuery(url: string): string {
+  const end = url.search(/[?#]/);
+  return end < 0 ? url : url.slice(0, end);
+}
+
+/** Attributes that hold a whole URL or path: query stripped, or dropped without keepPath. */
+const URL_KEYS = ['url.full', 'url.path', 'http.url', 'http.target', 'url', 'path'];
+/** Attributes that are never sent: query strings, fragments, user agents, raw errors. */
+const ALWAYS_DROPPED_KEYS = [
+  'url.query',
+  'url.fragment',
+  'http.query',
+  'http.fragment',
+  'user_agent.original',
+  'err',
+];
+
+/** Applies the URL rules to a flat attribute map (span attributes, log attributes, trace data). */
+export function scrubAttributes(
+  attributes: Record<string, unknown>,
+  options: ScrubOptions,
+): Record<string, unknown> {
+  const out = { ...attributes };
+  for (const key of ALWAYS_DROPPED_KEYS) delete out[key];
+  for (const key of URL_KEYS) {
+    if (!(key in out)) continue;
+    const value = out[key];
+    if (options.keepPath && typeof value === 'string') out[key] = stripQuery(value);
+    else delete out[key];
+  }
+  return out;
+}
+
+/** The parts of a streamed span this scrubber touches (structural, so no SDK import). */
+export interface ScrubbableSpan {
+  name: string;
+  attributes?: Record<string, unknown>;
+}
+
+/**
+ * Scrubs a span before it is sent. Without keepPath, a server span that matched
+ * no route is renamed `GET <unmatched>`, since its name would be the raw path.
+ */
+export function scrubSentrySpan<T extends ScrubbableSpan>(span: T, options: ScrubOptions): T {
+  const attributes = span.attributes ?? {};
+  const scrubbed: T = { ...span, attributes: scrubAttributes(attributes, options) };
+  if (!options.keepPath && !attributes['http.route'] && /\s\//.test(span.name)) {
+    scrubbed.name = `${span.name.split(/\s/)[0]} <unmatched>`;
+  }
+  return scrubbed;
+}
+
+/** The parts of a Sentry log this scrubber touches. */
+export interface ScrubbableLog {
+  attributes?: Record<string, unknown>;
+}
+
+export function scrubSentryLog<T extends ScrubbableLog>(log: T, options: ScrubOptions): T {
+  return log.attributes ? { ...log, attributes: scrubAttributes(log.attributes, options) } : log;
+}
+
+/** The parts of a Sentry error event this scrubber touches. */
+export interface ScrubbableEvent {
+  request?: {
+    url?: string;
+    query_string?: unknown;
+    cookies?: unknown;
+    headers?: unknown;
+    data?: unknown;
+    env?: unknown;
+  };
+  user?: Record<string, unknown>;
+  breadcrumbs?: ScrubbableBreadcrumb[];
+  contexts?: { trace?: { data?: Record<string, unknown> } & Record<string, unknown> } & Record<
+    string,
+    unknown
+  >;
+}
+
+export interface ScrubbableBreadcrumb {
+  message?: string;
+  data?: Record<string, unknown>;
+}
+
+/** Breadcrumb fields that hold URLs: fetch/xhr/http (`url`), navigation (`from`, `to`). */
+const BREADCRUMB_URL_FIELDS = ['url', 'from', 'to'] as const;
+
+function scrubBreadcrumb(crumb: ScrubbableBreadcrumb): ScrubbableBreadcrumb {
+  if (!crumb.data) return crumb;
+  const data = { ...crumb.data };
+  for (const field of BREADCRUMB_URL_FIELDS) {
+    if (typeof data[field] === 'string') data[field] = stripQuery(data[field]);
+  }
+  delete data['http.query'];
+  delete data['http.fragment'];
+  return { ...crumb, data };
+}
+
+export function scrubSentryEvent<T extends ScrubbableEvent>(event: T, options: ScrubOptions): T {
+  const scrubbed: T = { ...event };
+
+  if (event.request) {
+    const { url } = event.request;
+    scrubbed.request = {
+      ...(options.keepPath && typeof url === 'string' ? { url: stripQuery(url) } : {}),
+    };
+    // Keep the HTTP method: it carries no personal data and helps triage.
+    const method = (event.request as { method?: unknown }).method;
+    if (typeof method === 'string') (scrubbed.request as { method?: string }).method = method;
+  }
+
+  if (event.user) {
+    // Only an id set on purpose survives; never an IP address, email or name.
+    const id = event.user.id;
+    scrubbed.user = typeof id === 'string' || typeof id === 'number' ? { id } : undefined;
+  }
+
+  if (event.breadcrumbs) scrubbed.breadcrumbs = event.breadcrumbs.map(scrubBreadcrumb);
+
+  // Errors inside a request copy the active span's attributes (url.full, ...) here.
+  const traceData = event.contexts?.trace?.data;
+  if (traceData) {
+    scrubbed.contexts = {
+      ...event.contexts,
+      trace: { ...event.contexts?.trace, data: scrubAttributes(traceData, options) },
+    };
+  }
+
+  return scrubbed;
 }

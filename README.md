@@ -13,7 +13,7 @@ pnpm workspaces + Turborepo. The web app and the API are deployed independently.
 | Path                 | What it is                                                           |
 | -------------------- | -------------------------------------------------------------------- |
 | `apps/web`           | Next.js 15 (App Router) marketing site and interactive `/demo`       |
-| `apps/api`           | NestJS 10 API: config, CORS, validation, error filter, `/health`     |
+| `apps/api`           | NestJS 11 API: config, CORS, validation, error filter, `/health`     |
 | `packages/database`  | Prisma 6 + PostgreSQL package: datasource only, **no models yet**    |
 | `packages/shared`    | Shared TypeScript types (currently the demo's status/activity types) |
 | `docker-compose.yml` | Local PostgreSQL for development                                     |
@@ -25,7 +25,7 @@ pnpm workspaces + Turborepo. The web app and the API are deployed independently.
 
 - Marketing site (`/`), `robots.txt`, `sitemap.xml`.
 - `/demo`: an interactive demo with fictional people. All state lives in the browser; nothing is sent to the API or stored.
-- API foundation: environment config, CORS restricted to `FRONTEND_URL`, global validation pipe, a global error filter that returns a consistent JSON error shape and logs unexpected errors, and `GET /health`.
+- API foundation: environment config, CORS restricted to `FRONTEND_URL`, global validation pipe, a global error filter that returns a consistent JSON error shape and logs unexpected errors, JSON request logs tagged with a request id, application routes under `/v1`, and `GET /health`. See [docs/architecture.md](docs/architecture.md).
 - Local PostgreSQL via Docker Compose, and Prisma CLI connectivity to it.
 
 **Placeholder / not built yet**

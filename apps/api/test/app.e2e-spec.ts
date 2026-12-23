@@ -80,8 +80,13 @@ describe('API (integration)', () => {
   });
 
   it('does not leak query strings through a 5xx', async () => {
-    const res = await request(app.getHttpServer()).get('/test-only/boom?token=secret').expect(500);
-    expect(res.body).toMatchObject({ path: '/test-only/boom', message: 'Internal server error' });
+    const res = await request(app.getHttpServer())
+      .get('/v1/test-only/boom?token=secret')
+      .expect(500);
+    expect(res.body).toMatchObject({
+      path: '/v1/test-only/boom',
+      message: 'Internal server error',
+    });
     expect(JSON.stringify(res.body)).not.toContain('secret');
   });
 
@@ -105,8 +110,54 @@ describe('API (integration)', () => {
   });
 
   it('hides internal error details from clients', async () => {
-    const res = await request(app.getHttpServer()).get('/test-only/boom').expect(500);
+    const res = await request(app.getHttpServer()).get('/v1/test-only/boom').expect(500);
     expect(res.body).toMatchObject({ statusCode: 500, message: 'Internal server error' });
     expect(JSON.stringify(res.body)).not.toContain('password');
+  });
+
+  it('serves application routes under the /v1 prefix only', async () => {
+    await request(app.getHttpServer()).get('/v1/test-only/boom').expect(500);
+    await request(app.getHttpServer()).get('/test-only/boom').expect(404);
+  });
+
+  it('keeps /health outside the version prefix for infrastructure probes', async () => {
+    await request(app.getHttpServer()).get('/health').expect(200);
+    await request(app.getHttpServer()).get('/v1/health').expect(404);
+  });
+
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  it('tags every response with its own request id, never one the caller chose', async () => {
+    const plain = await request(app.getHttpServer()).get('/health').expect(200);
+    expect(plain.headers['x-request-id']).toMatch(UUID);
+
+    const forwarded = await request(app.getHttpServer())
+      .get('/health')
+      .set('X-Request-Id', 'support-case-0042')
+      .expect(200);
+    expect(forwarded.headers['x-request-id']).toMatch(UUID);
+    expect(forwarded.headers['x-request-id']).not.toBe(plain.headers['x-request-id']);
+  });
+
+  it('puts the request id in error responses so a report can be matched to its log line', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/test-only/boom').expect(500);
+    expect(res.body.requestId).toMatch(UUID);
+    expect(res.body.requestId).toBe(res.headers['x-request-id']);
+  });
+
+  it('tags unknown routes outside /v1 too', async () => {
+    const res = await request(app.getHttpServer()).get('/nope').expect(404);
+    expect(res.headers['x-request-id']).toMatch(UUID);
+    expect(res.body.requestId).toBe(res.headers['x-request-id']);
+  });
+
+  it('tags requests whose body fails to parse, which never reach a route', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/v1/test-only/boom')
+      .set('Content-Type', 'application/json')
+      .send('{"broken":')
+      .expect(400);
+    expect(res.headers['x-request-id']).toMatch(UUID);
+    expect(res.body.requestId).toBe(res.headers['x-request-id']);
   });
 });
