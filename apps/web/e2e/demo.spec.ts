@@ -1,23 +1,32 @@
 import { expect, test } from '@playwright/test';
 
-test('interactive demo supports a sighting update', async ({ page }) => {
+test('demo plays the Splash Bay outing through both moments', async ({ page }) => {
   await page.goto('/demo');
-  await expect(page.getByRole('heading', { name: 'Palm Cove family outing' })).toBeVisible();
-  await expect(page.getByText('Fictional demonstration')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'See how Rallvo works' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Splash Bay Resort/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId('moment-heading')).toContainText('Can someone watch Mia?');
 
-  await page.getByRole('button', { name: /Theo/i }).click();
-  await page.getByLabel('Location or context').fill('Resort café');
-  await page.getByRole('button', { name: 'Report last sighting' }).click();
-  await expect(page.getByRole('status')).toContainText('Theo');
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await expect(page.getByTestId('moment')).toContainText('You asked the group');
+  for (let i = 0; i < 4; i += 1) await next.click();
+  await expect(page.getByTestId('status-mia')).toHaveText('With Aunt Maya');
+
+  await next.click();
+  await next.click();
+  await expect(page.getByTestId('moment-heading')).toContainText('Moment 2 of 2');
+  await expect(page.getByTestId('status-ellie')).toHaveText(/Out of date · 25 min/);
+  await expect(page.getByTestId('report-ellie')).toContainText('Ask for an update');
 });
 
-test('demo marks an old report as out of date and shows when each report was made', async ({
-  page,
-}) => {
+test('demo switches to the Riverside Festival outing', async ({ page }) => {
   await page.goto('/demo');
-  await expect(page.getByTestId('status-theo')).toHaveText(/Out of date · 40 min/);
-  await expect(page.getByTestId('report-theo')).toContainText('Ask for an update');
-  await expect(page.getByTestId('report-ellie')).toHaveText(/Confirmed by Aunt Maya · 2 min ago/);
+  await page.getByRole('tab', { name: /Riverside Festival/ }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByTestId('person-Sam')).toHaveText('No reply yet');
 });
 
 test('pricing shows the Group Pass without taking payment', async ({ page }) => {

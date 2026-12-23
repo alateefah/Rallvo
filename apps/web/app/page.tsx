@@ -196,8 +196,8 @@ export default function HomePage() {
                 See the group view in action.
               </h2>
               <p className="mt-5 max-w-md leading-7 text-ink/70">
-                Try the fictional family demo. Request updates, report a location, and confirm
-                accompaniment—all with simulated client-side state.
+                Three short, fictional stories: asking someone to watch Mia, finding out where Ellie
+                is, and sharing a cab home.
               </p>
               <Link
                 href="/demo"

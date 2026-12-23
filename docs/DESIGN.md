@@ -1,0 +1,124 @@
+# Rallvo design system
+
+The rules every Rallvo screen follows. **Read this before any UI change.** If a change needs something
+this file doesn't cover, make a mockup and get the founder's approval first. Never deviate silently.
+
+Tokens live in `apps/web/tailwind.config.ts`. This file explains how to use them.
+
+## 1. The pipeline for any UI change
+
+1. **Mockup first.** One row per screen: the real "before" screenshot first (if the screen exists),
+   with the "after" options beside it.
+2. **Founder approves the UI.** Nothing is built from an unapproved mockup.
+3. **Spec, then implementation plan**, each through `multi-llm-review`.
+4. **Build**, following this file. After-screenshots go back to the founder for review.
+5. **UI-only changes change how things look, never what a screen does or shows.** No information,
+   field, button or behaviour is removed in a restyle.
+6. Each approved screen is added to §9 with a link to its mockup.
+
+## 2. Product principles that shape the UI
+
+- Rallvo is **coordination, not monitoring or emergency response.** No screen claims a child is safe,
+  supervised, tracked or found.
+- Everything about a child is **participant-reported.** Always show who reported it and when.
+- **Never present old information as current.** Every report shows its age, and anything older than
+  the stale threshold (15 minutes in the demo) is marked "Out of date".
+- **Never show a non-answer as a "no".** "Awaiting response" is its own state.
+- Mobile-first web/PWA. Every screen is designed at **390 px wide** first. On desktop it is the same
+  content, centred, with a maximum width of about 640 px for app screens.
+
+## 3. Colour
+
+Every text/background pair must pass **WCAG AA, 4.5:1** (3:1 only for text 24 px or larger, or 18.66 px
+bold). New pairs are checked before they ship. The browser contrast scan in the review must find 0
+failures.
+
+| Token                              | Hex                               | Use                                                                                            |
+| ---------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ink`                              | `#17352F`                         | Body text, dark surfaces, primary dark buttons                                                 |
+| `cream`                            | `#FBFAF6`                         | Page background                                                                                |
+| `sand`                             | `#F1E8D5`                         | Soft panels, avatar circles                                                                    |
+| `slate`                            | `#3F524D`                         | Secondary text on light backgrounds                                                            |
+| `coral`                            | `#EF7658`                         | **Decoration only**: dots, fills behind ink text. Never white or coral text on it at body size |
+| `coral-ink`                        | `#C33613`                         | Primary action buttons (white text), eyebrow labels on light backgrounds                       |
+| `coral-deep`                       | `#A12E10`                         | Text on sand and coral tints; errors                                                           |
+| `coral-light`                      | `#F3947D`                         | Coral text on ink                                                                              |
+| `coral-tint`                       | `#FBE7E1`                         | "Last reported sighting" badge, error backgrounds                                              |
+| `teal` / `teal-deep` / `teal-tint` | `#2D7869` / `#1F5A4E` / `#E3F0EC` | Confirmed / success states                                                                     |
+| `stale` (+ `border`, `tint`, `bg`) | `#6B4700` …                       | **Out-of-date reports only** (see §5)                                                          |
+| `mist`                             | `#E6E8E6`                         | Neutral badges ("Whereabouts unknown", "Not paid")                                             |
+
+Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
+Lower values fail contrast.
+
+## 4. Type, spacing, shape
+
+- **Font:** Arial / Helvetica, the system sans. No web font yet.
+- **Sizes:**
+  - page title 26–30 px bold (36–40 px on marketing pages);
+  - section title 16–22 px bold;
+  - body 15–16 px, line height 1.5;
+  - small text 12–14 px, never below 12 px;
+  - eyebrow 12 px, weight 800, uppercase, letter spacing 0.16em.
+- **Touch targets:** at least 44 px tall. Primary buttons are 48 px, fully rounded.
+- **Radius:** inputs and small cards 12 px, cards 16 px, large panels 24–32 px, badges full pill.
+- **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
+- **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
+  `coral-tint`, with `role="alert"`, and say what to do next.
+
+## 5. Status language and badges
+
+Each state has one label and one colour, everywhere. Colours that must be told apart also differ in
+lightness, and the stale state adds an icon and a dashed border, so nothing relies on colour alone.
+
+| State                     | Label                                   | Style                                              |
+| ------------------------- | --------------------------------------- | -------------------------------------------------- |
+| With an adult (recent)    | "With <adult>" / "With you and <adult>" | `teal-tint` / `teal-deep`                          |
+| Current sighting          | "<adult> can see her/him"               | `coral-tint` / `coral-deep`                        |
+| Out of date (≥ threshold) | "Out of date · <age>" + clock icon      | `stale-tint` / `stale`, dashed `stale-border` card |
+| No report                 | "No update yet"                         | `mist` / `slate`                                   |
+| Hasn't answered a request | "No reply yet" (never shown as a no)    | `mist` / `slate`, italic                           |
+| Outing not paid           | "Not paid"                              | `mist` / `slate`                                   |
+| Outing paid               | "Paid · starts in …"                    | `teal-tint` / `teal-deep`                          |
+| Checkout open             | "Checkout open"                         | `coral-tint` / `coral-deep`                        |
+
+These labels use the FR-202 wording ("With me now", "I can see them", "Saw them earlier", "No longer
+with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With me now" makes a card
+"With …"; "I can see them" is a sighting, and an earlier sighting never makes an out-of-date card current.
+
+## 6. Copy
+
+- Plain, calm, short. Address the reader as "you".
+- No safety promises: never "safe", "tracked", "guaranteed" or "found".
+- Say what happened and what to do next ("You weren't charged. You can pay whenever you're ready.").
+- Money is always shown as `C$14.99`, from the shared catalog (`GROUP_PASS`), never typed by hand.
+- Disclaimers stay where they are: the demo banner and the FAQ.
+
+## 7. Environment indicators
+
+- **Test-mode banner:** a full-width amber strip under the header saying
+  "Test mode — no real charges. Use test card 4242 4242 4242 4242."
+  - It shows whenever the **API reports that its Stripe key is a test key**. It is driven by the key
+    itself, not by the environment name, so it can never be wrong.
+  - In practice it shows on local and staging only, so **only the team sees it**. Real users are on
+    production, which never has it.
+  - Because only the team sees it, it may reuse the amber "stale" colours (decided 2026-12-22).
+- **Non-production sites** are never indexed (see `docs/deployment.md`). The banner is a visual
+  reminder only, not the protection.
+
+## 8. Accessibility
+
+- Real `<button>`, `<a href>`, `<input>` + `<label>`. No clickable `div`s.
+- A visible focus ring on everything focusable. Keyboard order follows the visual order.
+- Icon-only controls have an `aria-label`. Decorative SVGs are `aria-hidden`.
+- Status messages use `role="status"`; errors use `role="alert"`.
+- Animations stop under `prefers-reduced-motion`.
+
+## 9. Approved screens
+
+| Screen                                                                                              | Status                     | Mockup                                            |
+| --------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------- |
+| Demo status cards (Option B: time + "Out of date")                                                  | Approved 2026-12-21, built | https://claude.ai/artifact/T2Cwwi5jj6hnDcoN3zLaoc |
+| Colour contrast (coral ink)                                                                         | Approved 2026-12-21, built | same                                              |
+| Homepage pricing section                                                                            | Approved 2026-12-21, built | same                                              |
+| Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22        | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |

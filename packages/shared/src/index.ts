@@ -1,12 +1,3 @@
-export type DemoStatus = 'confirmed' | 'sighting' | 'unknown';
-
-export interface ActivityUpdate {
-  id: string;
-  message: string;
-  timestamp: string;
-  kind: 'request' | 'response' | 'sighting' | 'confirmation';
-}
-
 /**
  * The Rallvo Group Pass. The website displays this, and the API will charge
  * from it, so the advertised and charged price cannot drift apart.
