@@ -1,6 +1,6 @@
 # Local development services only. Not used for any deployed environment.
 #
-#   pnpm db:up     start PostgreSQL in the background
+#   pnpm db:up     start PostgreSQL and Mailpit in the background
 #   pnpm db:down   stop it (data is kept in the `rallvo-postgres-data` volume)
 #
 # The host port defaults to 5433 so it does not clash with a PostgreSQL already
@@ -27,6 +27,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # Local inbox for outgoing email. SMTP on 1025, web UI on http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
 volumes:
   rallvo-postgres-data:
