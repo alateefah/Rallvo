@@ -4,7 +4,7 @@ import { PrismaClient } from '@rallvo/database';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
+import { createApp } from '../src/app.setup';
 import { CLOCK } from '../src/common/clock';
 import { EMAIL_PROVIDER } from '../src/integrations/email/email-provider';
 import { FakeEmailProvider } from '../src/integrations/email/fake-email.provider';
@@ -46,8 +46,7 @@ async function buildApp(env: Record<string, string>): Promise<Harness> {
     .overrideProvider(CLOCK)
     .useValue(() => new Date(clock.now))
     .compile();
-  const app = moduleRef.createNestApplication({ logger: false });
-  configureApp(app);
+  const app = await createApp(moduleRef);
   await app.init();
   return {
     app,

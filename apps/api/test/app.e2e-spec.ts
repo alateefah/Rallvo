@@ -2,7 +2,7 @@ import { Controller, Get, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
+import { createApp } from '../src/app.setup';
 
 // Deliberately not the config default, so the CORS tests prove the value is wired through.
 const FRONTEND_URL = 'https://app.test';
@@ -25,8 +25,7 @@ describe('API (integration)', () => {
       imports: [AppModule],
       controllers: [ThrowingController],
     }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    configureApp(app);
+    app = await createApp(moduleRef);
     await app.init();
   });
 

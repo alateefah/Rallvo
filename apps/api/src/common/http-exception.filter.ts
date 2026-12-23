@@ -16,6 +16,8 @@ import { buildQueryRedactor } from './redact-query';
 
 const ERROR_CODE = /^[a-z_]{1,64}$/;
 const GENERIC_SERVER_ERROR = 'Internal server error';
+/** The one code a 5xx may carry, so the web can say "payments are unavailable" and not "something broke". */
+const PAYMENTS_UNAVAILABLE = 'payments_unavailable';
 
 /**
  * Errors from Express middleware (body-parser: malformed JSON, payload too
@@ -81,15 +83,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
     });
   }
 
-  /** A machine-readable `code` (and `start`/`end` `field`) from a 4xx exception body; never on 5xx. */
+  /**
+   * A machine-readable `code` (and `start`/`end` `field`) from a 4xx exception body. On 5xx only a
+   * 503 `payments_unavailable` keeps its code; every other server error stays fully redacted.
+   */
   private clientCode(exception: unknown, status: number): { code?: string; field?: string } {
-    if (status >= HttpStatus.INTERNAL_SERVER_ERROR || !(exception instanceof HttpException)) {
-      return {};
-    }
+    if (!(exception instanceof HttpException)) return {};
     const body = exception.getResponse();
     if (typeof body !== 'object' || body === null) return {};
     const { code, field } = body as { code?: unknown; field?: unknown };
     if (typeof code !== 'string' || !ERROR_CODE.test(code)) return {};
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      return status === HttpStatus.SERVICE_UNAVAILABLE && code === PAYMENTS_UNAVAILABLE
+        ? { code }
+        : {};
+    }
     return field === 'start' || field === 'end' ? { code, field } : { code };
   }
 

@@ -155,7 +155,8 @@ state machine, but only as a defensive fallback (see "Late or competing payments
 - If the outing is already entitled, the request gets **409**: "Already paid."
 - A partial unique index allows only one `pending` Payment per outing. The service checks the state
   first and answers 409 itself, so the index is a backstop and never a 500.
-- The session is created with `expires_at = now + 30 min`, Stripe's minimum. Together with the 35-minute
+- The session is created with `expires_at = now + 31 min` (Stripe's 30-minute minimum plus a 1-minute
+  buffer for latency). Together with the 35-minute
   rule, every payable session ends before the outing starts.
 - **Schedule snapshot:** the Payment stores the outing's `startsAt` and `endsAt` as they were when checkout
   started. Fulfillment grants only if the outing still has exactly those dates. Otherwise the payment

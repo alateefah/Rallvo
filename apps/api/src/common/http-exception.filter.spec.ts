@@ -2,6 +2,8 @@ import {
   ArgumentsHost,
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   InternalServerErrorException,
   Logger,
   NotFoundException,
@@ -75,6 +77,47 @@ describe('HttpExceptionFilter', () => {
       expect.objectContaining({ statusCode: 503, message: 'Internal server error' }),
     );
     expect(JSON.stringify(json.mock.calls)).not.toMatch(/db down|10\.0\.0\.5/);
+  });
+
+  describe('503 payments_unavailable code', () => {
+    const body = (code: string) => ({ message: 'Stripe key sk_live_123 is wrong', code });
+
+    it('passes the code through on 503 payments_unavailable, with a generic message', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('payments_unavailable'), HttpStatus.SERVICE_UNAVAILABLE),
+        hostFor(json),
+      );
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 503,
+          code: 'payments_unavailable',
+          message: 'Internal server error',
+        }),
+      );
+      expect(JSON.stringify(json.mock.calls)).not.toContain('sk_live');
+    });
+
+    it('drops any other code on 503', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('something_else'), HttpStatus.SERVICE_UNAVAILABLE),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0]?.[0]).not.toHaveProperty('code');
+    });
+
+    it('drops the code on 500', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('payments_unavailable'), HttpStatus.INTERNAL_SERVER_ERROR),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0]?.[0]).not.toHaveProperty('code');
+    });
   });
 
   it('does not log expected 4xx HTTP exceptions and keeps their message', () => {

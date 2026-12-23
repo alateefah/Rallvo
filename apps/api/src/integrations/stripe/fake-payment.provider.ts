@@ -69,6 +69,7 @@ export class FakePaymentProvider implements PaymentProvider {
     getChargeCapturedAt: [],
     retrievePaymentIntent: [],
   };
+  private readonly sessionsByKey = new Map<string, { params: string; session: CheckoutSession }>();
   private sessionCount = 0;
   private eventCount = 0;
 
@@ -107,8 +108,20 @@ export class FakePaymentProvider implements PaymentProvider {
   async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
     this.recorded.createCheckout.push(input);
     if (this.createCheckoutError) throw this.createCheckoutError;
+    // Stripe replays the first response for a repeated idempotency key.
+    const params = JSON.stringify(input);
+    const replay = this.sessionsByKey.get(input.idempotencyKey);
+    if (replay) {
+      // ...and refuses a repeated key whose parameters changed.
+      if (replay.params !== params) {
+        throw new PaymentProviderError('createCheckout', 'idempotency_error', null, 400);
+      }
+      return replay.session;
+    }
     const sessionId = `cs_test_fake_${++this.sessionCount}`;
-    return { sessionId, url: `https://checkout.stripe.test/c/pay/${sessionId}` };
+    const session = { sessionId, url: `https://checkout.stripe.test/c/pay/${sessionId}` };
+    this.sessionsByKey.set(input.idempotencyKey, { params, session });
+    return session;
   }
 
   async expireCheckout(sessionId: string): Promise<ExpireResult> {

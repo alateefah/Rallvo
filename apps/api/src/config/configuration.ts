@@ -24,6 +24,14 @@ export default () => {
       priceGroupPass: process.env.STRIPE_PRICE_GROUP_PASS,
       mode: getStripeMode(process.env.STRIPE_SECRET_KEY),
     },
+    payments: {
+      // The 5-minute reconcile sweep. Off under Jest unless asked for; on everywhere else.
+      reconcileEnabled:
+        process.env.PAYMENTS_RECONCILE_ENABLED !== undefined &&
+        process.env.PAYMENTS_RECONCILE_ENABLED !== ''
+          ? flag(process.env.PAYMENTS_RECONCILE_ENABLED)
+          : process.env.NODE_ENV !== 'test',
+    },
     paymentsLiveEnabled: flag(process.env.PAYMENTS_LIVE_ENABLED),
     paymentsProvider: oneOf<'stripe' | 'fake'>(process.env.PAYMENTS_PROVIDER, 'stripe'),
     email: {

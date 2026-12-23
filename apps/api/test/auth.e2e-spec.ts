@@ -6,7 +6,7 @@ import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
+import { createApp } from '../src/app.setup';
 import { hashToken, newToken } from '../src/auth/domain/tokens';
 import { EMAIL_PROVIDER } from '../src/integrations/email/email-provider';
 import { FakeEmailProvider } from '../src/integrations/email/fake-email.provider';
@@ -55,8 +55,7 @@ async function buildApp(
     .overrideProvider(HTTP_LOGGER)
     .useValue(httpLogger)
     .compile();
-  const app = moduleRef.createNestApplication({ logger: false });
-  configureApp(app);
+  const app = await createApp(moduleRef);
   await app.init();
   return {
     app,

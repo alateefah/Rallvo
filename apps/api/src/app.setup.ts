@@ -1,9 +1,12 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import type { TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { HttpLogger } from 'pino-http';
+import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { HTTP_LOGGER } from './logging/logging.constants';
 
@@ -39,4 +42,17 @@ export function configureApp(app: INestApplication): void {
     }),
   );
   app.useGlobalFilters(new HttpExceptionFilter());
+}
+
+/**
+ * The one way to build the app, for `main.ts` and every integration test. `rawBody: true` keeps the
+ * unparsed request bytes, which the Stripe webhook signature is computed over. Pass a compiled
+ * testing module to build the test app; otherwise the real one is created.
+ */
+export async function createApp(testingModule?: TestingModule): Promise<INestApplication> {
+  const app = testingModule
+    ? testingModule.createNestApplication({ logger: false, rawBody: true })
+    : await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+  configureApp(app);
+  return app;
 }

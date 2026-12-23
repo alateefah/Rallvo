@@ -38,6 +38,24 @@ describe('FakePaymentProvider', () => {
     expect(fake.calls('expireCheckout')).toEqual(['cs_1']);
   });
 
+  it('replays the same session for the same idempotency key, like Stripe', async () => {
+    const fake = new FakePaymentProvider();
+    const a = await fake.createCheckout(input);
+    const b = await fake.createCheckout(input);
+    const c = await fake.createCheckout({ ...input, idempotencyKey: 'checkout:pay_2' });
+    expect(b).toEqual(a);
+    expect(c.sessionId).not.toBe(a.sessionId);
+    expect(fake.calls('createCheckout')).toHaveLength(3);
+  });
+
+  it('rejects a same-key replay whose params differ, like Stripe', async () => {
+    const fake = new FakePaymentProvider();
+    await fake.createCheckout(input);
+    await expect(
+      fake.createCheckout({ ...input, expiresAt: new Date('2026-12-23T10:31:00Z') }),
+    ).rejects.toMatchObject({ stripeType: 'idempotency_error', statusCode: 400 });
+  });
+
   it('can be told to fail createCheckout', async () => {
     const fake = new FakePaymentProvider();
     fake.createCheckoutError = new PaymentProviderError('createCheckout', 'api_error', null, 500);
