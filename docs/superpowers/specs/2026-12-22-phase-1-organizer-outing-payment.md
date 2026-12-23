@@ -265,7 +265,7 @@ The seed creates **fictional** organizers and outings in every state. It refuses
 6. **Outing page:**
    - schedule summary;
    - payment status and history;
-   - a "Pay C$14.99" button with a "Test mode — no real charge" banner;
+   - a "Pay C$14.99" button;
    - "Cancel checkout" while a checkout is open.
 7. **Checkout success** (polling) and **checkout cancelled**.
 
@@ -350,8 +350,7 @@ Rallvo colour tokens. Existing pages are not restyled.
     default). The flag stays off until the founder confirms GST/HST registration with an accountant;
     until then no tax is charged.
 - **D5 Session:** 14 days, sliding.
-- **D6 Mockups:** approved (https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup). The test-mode banner
-  may reuse the amber colours, because only the team sees it (`docs/DESIGN.md` §7).
+- **D6 Mockups:** approved (https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup).
 - **D7 Production:** not shipped in Phase 1. Local and staging only.
-- **Banner source:** the API reports its Stripe mode from the key prefix (`sk_test_`/`rk_test_` = test).
-  The web app shows the banner only when the API says test.
+- **Test-mode banner:** dropped by founder decision on 2026-12-23. Stripe Checkout shows its own test
+  badge. `GET /payments/mode` stays in the API, but the web app does not use it.

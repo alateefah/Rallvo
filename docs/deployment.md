@@ -95,6 +95,8 @@ _Settings → Rules → Rulesets → New branch ruleset_, targeting `main` and `
    | `NEXT_PUBLIC_APP_URL`  | `https://rallvo.com`  | `https://staging.rallvo.com` | unset                    |
    | `NEXT_PUBLIC_SITE_ENV` | `production` or unset | `staging`                    | unset (= not indexable)  |
 
+   Turning the organizer app on in an environment (`ORGANIZER_APP_ENABLED=true`) requires `NEXT_PUBLIC_API_URL` to be set there, or the build fails.
+
    When the web app starts calling the API, add `NEXT_PUBLIC_API_URL` per environment, with its matching
    `FRONTEND_URL` on the API side for CORS. **Never** add a backend secret (database URL, Stripe secret,
    webhook secret) to the Vercel project. Every variable a Next.js app reads in the browser is shipped

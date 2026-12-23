@@ -47,6 +47,8 @@ failures.
 | `teal` / `teal-deep` / `teal-tint` | `#2D7869` / `#1F5A4E` / `#E3F0EC` | Confirmed / success states                                                                     |
 | `stale` (+ `border`, `tint`, `bg`) | `#6B4700` …                       | **Out-of-date reports only** (see §5)                                                          |
 | `mist`                             | `#E6E8E6`                         | Neutral badges ("Whereabouts unknown", "Not paid")                                             |
+| `line`                             | `#857F70`                         | Borders of inputs, selects and other controls. 3.99:1 on white, 3.82:1 on cream (WCAG 1.4.11)  |
+| `line-soft`                        | `#E4E1D8`                         | Decorative only: dividers, card and header borders. Never the only edge of a control           |
 
 Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
 Lower values fail contrast.
@@ -96,15 +98,10 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 
 ## 7. Environment indicators
 
-- **Test-mode banner:** a full-width amber strip under the header saying
-  "Test mode — no real charges. Use test card 4242 4242 4242 4242."
-  - It shows whenever the **API reports that its Stripe key is a test key**. It is driven by the key
-    itself, not by the environment name, so it can never be wrong.
-  - In practice it shows on local and staging only, so **only the team sees it**. Real users are on
-    production, which never has it.
-  - Because only the team sees it, it may reuse the amber "stale" colours (decided 2026-12-22).
-- **Non-production sites** are never indexed (see `docs/deployment.md`). The banner is a visual
-  reminder only, not the protection.
+- **No in-app test-mode banner** (founder decision 2026-12-23). Stripe Checkout shows its own test-mode
+  badge and test cards; Rallvo's screens look the same in test and live.
+- **Non-production sites** are never indexed (see `docs/deployment.md`). The protection is the
+  noindex headers, not anything on screen.
 
 ## 8. Accessibility
 

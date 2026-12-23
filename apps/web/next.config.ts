@@ -1,9 +1,11 @@
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import { securityHeaders } from './lib/security-headers';
+import { assertApiUrlConfigured } from './lib/organizer-app';
 import { assertSiteEnvConsistent, getSiteEnv, isIndexable } from './lib/site-env';
 
 assertSiteEnvConsistent();
+assertApiUrlConfigured();
 const siteEnv = getSiteEnv();
 const indexable = isIndexable(siteEnv);
 

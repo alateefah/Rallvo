@@ -31,6 +31,9 @@ export default {
           bg: '#FDF6E7',
         },
         mist: '#E6E8E6',
+        // Borders. `line` is for interactive controls (3:1 on white and cream); `line-soft` is
+        // decorative only (dividers, cards).
+        line: { DEFAULT: '#857F70', soft: '#E4E1D8' },
         slate: '#3F524D',
         sky: '#DDEFEA',
       },
