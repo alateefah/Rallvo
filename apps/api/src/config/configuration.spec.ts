@@ -43,3 +43,36 @@ describe('configuration stripe.automaticTax', () => {
     expect(configuration().stripe.automaticTax).toBe(true);
   });
 });
+
+describe('configuration contact', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('maps CONTACT_NOTIFY_TO to contactNotifyTo', () => {
+    delete process.env.CONTACT_NOTIFY_TO;
+    expect(configuration().contactNotifyTo).toBeUndefined();
+    process.env.CONTACT_NOTIFY_TO = 'founder@example.com';
+    expect(configuration().contactNotifyTo).toBe('founder@example.com');
+  });
+
+  it('cleanupEnabled defaults to off under test and on everywhere else', () => {
+    delete process.env.CONTACT_CLEANUP_ENABLED;
+    process.env.NODE_ENV = 'test';
+    expect(configuration().contact.cleanupEnabled).toBe(false);
+    process.env.NODE_ENV = 'development';
+    expect(configuration().contact.cleanupEnabled).toBe(true);
+    delete process.env.NODE_ENV;
+    expect(configuration().contact.cleanupEnabled).toBe(true);
+  });
+
+  it('an explicit CONTACT_CLEANUP_ENABLED wins in both directions', () => {
+    process.env.NODE_ENV = 'test';
+    process.env.CONTACT_CLEANUP_ENABLED = 'true';
+    expect(configuration().contact.cleanupEnabled).toBe(true);
+    process.env.NODE_ENV = 'production';
+    process.env.CONTACT_CLEANUP_ENABLED = 'false';
+    expect(configuration().contact.cleanupEnabled).toBe(false);
+  });
+});

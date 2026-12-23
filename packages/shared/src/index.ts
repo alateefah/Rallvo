@@ -21,6 +21,12 @@ export const GROUP_PASS = {
 /** Shown next to the price wherever it appears. */
 export const PRICE_TAX_NOTE = '+ applicable taxes';
 
+/** Maximum lengths of the resort enquiry form fields, shared by the form and the API. */
+export const CONTACT_LIMITS = { name: 80, email: 254, organisation: 120, message: 2000 } as const;
+
+/** Founder sets this; the cleanup job and the Privacy page both read it. 0 means "not set". */
+export const CONTACT_RETENTION_MONTHS: number = 0;
+
 /** Formats a minor-unit CAD amount the way the site shows it, e.g. 1499 → "C$14.99". */
 export function formatCad(amountMinor: number): string {
   if (!Number.isInteger(amountMinor) || amountMinor < 0) {

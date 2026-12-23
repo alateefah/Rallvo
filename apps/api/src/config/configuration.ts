@@ -33,6 +33,15 @@ export default () => {
           ? flag(process.env.PAYMENTS_RECONCILE_ENABLED)
           : process.env.NODE_ENV !== 'test',
     },
+    contactNotifyTo: process.env.CONTACT_NOTIFY_TO || undefined,
+    contact: {
+      // Hourly deletion of old enquiries. Off under Jest unless asked for; on everywhere else.
+      cleanupEnabled:
+        process.env.CONTACT_CLEANUP_ENABLED !== undefined &&
+        process.env.CONTACT_CLEANUP_ENABLED !== ''
+          ? flag(process.env.CONTACT_CLEANUP_ENABLED)
+          : process.env.NODE_ENV !== 'test',
+    },
     paymentsLiveEnabled: flag(process.env.PAYMENTS_LIVE_ENABLED),
     paymentsProvider: oneOf<'stripe' | 'fake'>(process.env.PAYMENTS_PROVIDER, 'stripe'),
     email: {

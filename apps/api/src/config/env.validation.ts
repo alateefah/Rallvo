@@ -1,3 +1,4 @@
+import { normalizeEmail } from '../auth/domain/normalize-email';
 import { getStripeMode } from './stripe-mode';
 
 const APP_ENVS = ['local', 'staging', 'production'];
@@ -109,6 +110,8 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
   const appEnv = isSet(appEnvRaw) && APP_ENVS.includes(String(appEnvRaw)) ? appEnvRaw : 'local';
   const organizerOn = isTrue(env.ORGANIZER_APP_ENABLED);
 
+  validateContactAndEmail(env, problems);
+
   if (organizerOn && appEnv === 'production') {
     problems.push('ORGANIZER_APP_ENABLED=true is not allowed in production');
   }
@@ -162,7 +165,7 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
   }
 
   const trustProxy = env.TRUST_PROXY;
-  if (organizerOn && appEnv !== 'local' && !isSet(trustProxy)) {
+  if (appEnv !== 'local' && !isSet(trustProxy)) {
     // Behind a load balancer every client would otherwise share one IP: one rate-limit bucket.
     problems.push('TRUST_PROXY must be set explicitly on staging and production');
   }
@@ -171,4 +174,28 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
   }
   validatePositiveInt(env, 'MAX_FUTURE_UNPAID_OUTINGS', problems);
   validatePositiveInt(env, 'OUTING_CREATES_PER_HOUR', problems);
+}
+
+/** Resort enquiries are emailed, so a deployed API needs somewhere to send them and a sender. */
+function validateContactAndEmail(env: Record<string, unknown>, problems: string[]): void {
+  const production = env.NODE_ENV === 'production';
+  const notifyTo = env.CONTACT_NOTIFY_TO;
+  if (isSet(notifyTo)) {
+    try {
+      normalizeEmail(String(notifyTo));
+    } catch {
+      // The value is never echoed.
+      problems.push('CONTACT_NOTIFY_TO must be an email address');
+    }
+  } else if (production) {
+    problems.push('CONTACT_NOTIFY_TO is required in production');
+  }
+
+  if (production) {
+    if (!isSet(env.EMAIL_FROM)) problems.push('EMAIL_FROM is required in production');
+    const provider = isSet(env.EMAIL_PROVIDER) ? String(env.EMAIL_PROVIDER) : 'smtp';
+    if (provider === 'smtp' && !isSet(env.SMTP_URL)) {
+      problems.push('SMTP_URL is required in production when EMAIL_PROVIDER=smtp');
+    }
+  }
 }

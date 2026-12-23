@@ -2,6 +2,14 @@ import { validateEnv } from './env.validation';
 
 const DSN = 'https://publickey@o0.ingest.us.sentry.io/0';
 
+// What a deployed API needs besides the Sentry and URL settings, with the organizer app off.
+const DEPLOY_EXTRAS = {
+  CONTACT_NOTIFY_TO: 'founder@example.com',
+  EMAIL_PROVIDER: 'ses',
+  EMAIL_FROM: 'Rallvo <noreply@example.com>',
+  TRUST_PROXY: '1',
+};
+
 describe('validateEnv', () => {
   it('accepts local development with defaults', () => {
     expect(() => validateEnv({})).not.toThrow();
@@ -22,6 +30,7 @@ describe('validateEnv', () => {
         FRONTEND_URL: 'https://rallvo.com',
         SENTRY_DSN: DSN,
         SENTRY_ENVIRONMENT: 'production',
+        ...DEPLOY_EXTRAS,
       }),
     ).not.toThrow();
   });
@@ -73,6 +82,7 @@ describe('validateEnv', () => {
       APP_ENV: 'production',
       FRONTEND_URL: 'https://rallvo.com',
       SENTRY_DSN: DSN,
+      ...DEPLOY_EXTRAS,
     };
     expect(() => validateEnv(prod)).toThrow('SENTRY_ENVIRONMENT must be staging or production');
     expect(() => validateEnv({ ...prod, SENTRY_ENVIRONMENT: 'local' })).toThrow(
@@ -107,6 +117,7 @@ describe('validateEnv', () => {
         FRONTEND_URL: 'https://rallvo.com',
         SENTRY_DSN: DSN,
         SENTRY_ENVIRONMENT: 'staging',
+        ...DEPLOY_EXTRAS,
       };
       expect(() => validateEnv(deployed)).toThrow(
         'APP_ENV must be staging or production when NODE_ENV=production',
@@ -115,6 +126,70 @@ describe('validateEnv', () => {
         'APP_ENV must be staging or production when NODE_ENV=production',
       );
       expect(() => validateEnv({ ...deployed, APP_ENV: 'staging' })).not.toThrow();
+    });
+
+    describe('contact enquiries and proxy rules (staging and production)', () => {
+      const deployed = {
+        NODE_ENV: 'production',
+        APP_ENV: 'staging',
+        FRONTEND_URL: 'https://rallvo.com',
+        SENTRY_DSN: DSN,
+        SENTRY_ENVIRONMENT: 'staging',
+        CONTACT_NOTIFY_TO: 'founder@example.com',
+        EMAIL_PROVIDER: 'ses',
+        EMAIL_FROM: 'Rallvo <noreply@example.com>',
+        TRUST_PROXY: '1',
+      };
+
+      it('accepts a fully configured deploy with the organizer app off', () => {
+        expect(() => validateEnv(deployed)).not.toThrow();
+      });
+
+      it('requires CONTACT_NOTIFY_TO when NODE_ENV=production', () => {
+        const rest = { ...deployed, CONTACT_NOTIFY_TO: undefined };
+        expect(() => validateEnv(rest)).toThrow(/CONTACT_NOTIFY_TO is required in production/);
+        expect(() => validateEnv({ ...rest, CONTACT_NOTIFY_TO: '' })).toThrow(
+          /CONTACT_NOTIFY_TO is required in production/,
+        );
+      });
+
+      it('CONTACT_NOTIFY_TO must be an email address, and the message never echoes it', () => {
+        const bad = 'not-an-email';
+        let message = '';
+        try {
+          validateEnv({ ...deployed, CONTACT_NOTIFY_TO: bad });
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toMatch(/CONTACT_NOTIFY_TO must be an email address/);
+        expect(message).not.toContain(bad);
+        expect(() => validateEnv({ CONTACT_NOTIFY_TO: bad })).toThrow(
+          /CONTACT_NOTIFY_TO must be an email address/,
+        );
+        expect(() => validateEnv({ CONTACT_NOTIFY_TO: 'founder@example.com' })).not.toThrow();
+      });
+
+      it('requires EMAIL_FROM (and SMTP_URL for smtp) when NODE_ENV=production, even with the organizer app off', () => {
+        const rest = { ...deployed, EMAIL_FROM: undefined };
+        expect(() => validateEnv(rest)).toThrow(/EMAIL_FROM is required in production/);
+        expect(() => validateEnv({ ...deployed, EMAIL_PROVIDER: 'smtp' })).toThrow(
+          /SMTP_URL is required in production/,
+        );
+        expect(() =>
+          validateEnv({ ...deployed, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'smtp://localhost:1025' }),
+        ).not.toThrow();
+      });
+
+      it('requires TRUST_PROXY on staging and production, even with the organizer app off', () => {
+        const rest = { ...deployed, TRUST_PROXY: undefined };
+        expect(() => validateEnv(rest)).toThrow(
+          /TRUST_PROXY must be set explicitly on staging and production/,
+        );
+        expect(() => validateEnv({ ...rest, APP_ENV: 'production' })).toThrow(
+          /TRUST_PROXY must be set explicitly on staging and production/,
+        );
+        expect(() => validateEnv({ APP_ENV: 'local' })).not.toThrow();
+      });
     });
 
     it('rejects an unknown APP_ENV', () => {
@@ -158,12 +233,13 @@ describe('validateEnv', () => {
     });
 
     it('refuses a live key in production without PAYMENTS_LIVE_ENABLED=true', () => {
-      expect(() => validateEnv({ APP_ENV: 'production', STRIPE_SECRET_KEY: 'sk_live_x' })).toThrow(
-        /PAYMENTS_LIVE_ENABLED/,
-      );
+      expect(() =>
+        validateEnv({ APP_ENV: 'production', TRUST_PROXY: '1', STRIPE_SECRET_KEY: 'sk_live_x' }),
+      ).toThrow(/PAYMENTS_LIVE_ENABLED/);
       expect(() =>
         validateEnv({
           APP_ENV: 'production',
+          TRUST_PROXY: '1',
           STRIPE_SECRET_KEY: 'sk_live_x',
           PAYMENTS_LIVE_ENABLED: 'true',
         }),
@@ -240,9 +316,11 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ ...staging, TRUST_PROXY: '' })).toThrow(/TRUST_PROXY must be set/);
       expect(() => validateEnv({ ...staging, TRUST_PROXY: '1' })).not.toThrow();
       expect(() => validateEnv({ ...staging, TRUST_PROXY: 'false' })).not.toThrow();
-      // Not required locally, or when the organizer app is off.
+      // Not required locally. Required on staging and production even with the organizer app off.
       expect(() => validateEnv({ ...staging, APP_ENV: 'local' })).not.toThrow();
-      expect(() => validateEnv({ ...staging, ORGANIZER_APP_ENABLED: 'false' })).not.toThrow();
+      expect(() => validateEnv({ ...staging, ORGANIZER_APP_ENABLED: 'false' })).toThrow(
+        /TRUST_PROXY must be set/,
+      );
     });
 
     it('never echoes a Stripe key in the error', () => {
