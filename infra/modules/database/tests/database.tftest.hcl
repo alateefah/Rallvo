@@ -110,3 +110,12 @@ run "outputs" {
     error_message = "endpoint output should be the hostname"
   }
 }
+
+run "instance_id_output" {
+  command = apply
+
+  assert {
+    condition     = output.instance_id == "rallvo-staging"
+    error_message = "instance_id must be the DB instance identifier"
+  }
+}

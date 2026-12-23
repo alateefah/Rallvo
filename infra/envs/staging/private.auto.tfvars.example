@@ -1,0 +1,2 @@
+# Copy to private.auto.tfvars (gitignored) and set your real address.
+alert_email = "you@example.test"

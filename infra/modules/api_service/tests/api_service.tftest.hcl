@@ -30,12 +30,12 @@ override_resource {
 
 override_resource {
   target = aws_lb.api
-  values = { arn = "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/x/1" }
+  values = { arn = "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/x/1", arn_suffix = "app/x/1" }
 }
 
 override_resource {
   target = aws_lb_target_group.api
-  values = { arn = "arn:aws:elasticloadbalancing:us-east-1:111111111111:targetgroup/x/1" }
+  values = { arn = "arn:aws:elasticloadbalancing:us-east-1:111111111111:targetgroup/x/1", arn_suffix = "targetgroup/x/1" }
 }
 
 variables {
@@ -337,5 +337,36 @@ run "validation_records_output" {
   assert {
     condition     = output.certificate_validation_records[0].name == "_x.api.staging.rallvo.com." && output.certificate_validation_records[0].type == "CNAME" && output.certificate_validation_records[0].value == "_y.acm-validations.aws."
     error_message = "record fields wrong"
+  }
+}
+
+run "arn_suffix_outputs" {
+  command = apply
+
+  assert {
+    condition     = output.alb_arn_suffix == "app/x/1" && output.target_group_arn_suffix == "targetgroup/x/1"
+    error_message = "arn suffix outputs must come from the ALB and target group"
+  }
+}
+
+run "dbbootstrap_family_output" {
+  command = apply
+
+  assert {
+    condition     = output.dbbootstrap_task_family == "rallvo-api-dbbootstrap-staging"
+    error_message = "dbbootstrap_task_family output wrong"
+  }
+}
+
+run "container_wiring_outputs" {
+  command = apply
+
+  assert {
+    condition     = output.app_container_env == { NODE_ENV = "production", PORT = "3001" } && output.app_container_secrets == { DATABASE_URL = "arn:aws:secretsmanager:us-east-1:111111111111:secret:a" }
+    error_message = "app container env/secrets must mirror the inputs"
+  }
+  assert {
+    condition     = output.migrate_container_secrets == { DATABASE_URL = "arn:aws:secretsmanager:us-east-1:111111111111:secret:m" }
+    error_message = "migrate container must receive only the migrator DATABASE_URL"
   }
 }
