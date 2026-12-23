@@ -16,12 +16,15 @@ export class SesEmailProvider implements EmailProvider {
       new SendEmailCommand({
         FromEmailAddress: this.options.from,
         Destination: { ToAddresses: [msg.to] },
+        ...(msg.replyTo !== undefined && { ReplyToAddresses: [msg.replyTo] }),
         Content: {
           Simple: {
             Subject: { Data: msg.subject, Charset: 'UTF-8' },
             Body: {
               Text: { Data: msg.text, Charset: 'UTF-8' },
-              Html: { Data: msg.html, Charset: 'UTF-8' },
+              ...(msg.html !== undefined && {
+                Html: { Data: msg.html, Charset: 'UTF-8' },
+              }),
             },
           },
         },

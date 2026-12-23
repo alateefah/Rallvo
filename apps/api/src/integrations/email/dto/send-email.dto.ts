@@ -3,5 +3,8 @@ export interface SendEmail {
   to: string;
   subject: string;
   text: string;
-  html: string;
+  /** Omit for a plain-text message. */
+  html?: string;
+  /** Where a reply goes. Omit for none. */
+  replyTo?: string;
 }
