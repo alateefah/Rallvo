@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { DEMO_SCENARIOS } from '@/lib/demo/scenarios';
+import { DEMO_OUTINGS } from '@/lib/demo/scenarios';
 import {
-  REQUEST_REPLY_LABELS,
+  QUESTION_REPLY_LABELS,
   UPDATE_REPLY_LABELS,
   viewAt,
   type ChildCard,
   type PersonCard,
   type Tone,
 } from '@/lib/demo/engine';
-import type { DemoScenario, DemoStep } from '@/lib/demo/types';
+import type { DemoStep } from '@/lib/demo/types';
 import { ClockIcon, PinIcon } from './icons';
 
 /** Time each step stays on screen while playing. */
@@ -85,7 +85,7 @@ export function describeStep(step: DemoStep): string {
     case 'post_update':
       return `${subject(step.by)} posted an update: “${step.text}”`;
     case 'reply':
-      return `${subject(step.by)} replied: ${REQUEST_REPLY_LABELS[step.reply]}${
+      return `${subject(step.by)} replied: ${QUESTION_REPLY_LABELS[step.reply]}${
         step.place ? `, ${step.place}` : ''
       }${step.note ? `. Typed: “${step.note}”` : ''}`;
     case 'update_reply':
@@ -94,17 +94,19 @@ export function describeStep(step: DemoStep): string {
       }`;
     case 'no_longer_with_me':
       return `${subject(step.by)} tapped “No longer with me”`;
-    case 'close_request':
-      return `${subject(step.by)} closed the request`;
+    case 'mark_sorted':
+      return `${subject(step.by)} tapped “Thanks, all sorted”`;
     case 'note':
       return '';
+    case 'scene':
+      return `Later the same day: ${step.moment.title}`;
   }
 }
 
 /** What just happened, as the viewer would see it on their phone. */
-function Moment({ scenario, step }: { scenario: DemoScenario; step: DemoStep | null }) {
-  if (!step) {
-    return <p className="text-sm leading-6 text-ink/80">{scenario.intro}</p>;
+function Moment({ intro, step }: { intro: string; step: DemoStep | null }) {
+  if (!step || step.kind === 'scene') {
+    return <p className="text-sm leading-6 text-ink/80">{intro}</p>;
   }
   if (step.kind === 'note') return null;
 
@@ -129,8 +131,8 @@ function Moment({ scenario, step }: { scenario: DemoScenario; step: DemoStep | n
       body = (
         <>
           <QuickReplies
-            options={Object.values(REQUEST_REPLY_LABELS)}
-            chosen={REQUEST_REPLY_LABELS[step.reply]}
+            options={Object.values(QUESTION_REPLY_LABELS)}
+            chosen={QUESTION_REPLY_LABELS[step.reply]}
           />
           {step.place && (
             <p className="mt-2 text-xs font-bold text-ink/75">
@@ -158,8 +160,8 @@ function Moment({ scenario, step }: { scenario: DemoScenario; step: DemoStep | n
     case 'no_longer_with_me':
       action = `${step.by === 'You' ? 'You' : step.by} tapped “No longer with me”`;
       break;
-    case 'close_request':
-      action = `${step.by === 'You' ? 'You' : step.by} closed the request`;
+    case 'mark_sorted':
+      action = `${step.by === 'You' ? 'You' : step.by} tapped “Thanks, all sorted”`;
       break;
   }
   return (
@@ -210,14 +212,14 @@ function PersonCardView({ person }: { person: PersonCard }) {
 }
 
 export function DemoPlayer() {
-  const [scenarioId, setScenarioId] = useState(DEMO_SCENARIOS[0]!.id);
+  const [outingId, setOutingId] = useState(DEMO_OUTINGS[0]!.id);
   const [count, setCount] = useState(0);
   const [playing, setPlaying] = useState(false);
 
-  const scenario = DEMO_SCENARIOS.find((s) => s.id === scenarioId) ?? DEMO_SCENARIOS[0]!;
-  const total = scenario.steps.length;
-  const view = useMemo(() => viewAt(scenario, count), [scenario, count]);
-  const step = count > 0 ? scenario.steps[count - 1]! : null;
+  const outing = DEMO_OUTINGS.find((s) => s.id === outingId) ?? DEMO_OUTINGS[0]!;
+  const total = outing.steps.length;
+  const view = useMemo(() => viewAt(outing, count), [outing, count]);
+  const step = count > 0 ? outing.steps[count - 1]! : null;
   const finished = count >= total;
 
   useEffect(() => {
@@ -233,20 +235,20 @@ export function DemoPlayer() {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function choose(id: string) {
-    setScenarioId(id);
+    setOutingId(id);
     setCount(0);
     setPlaying(false);
   }
 
   /** Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern). */
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
-    const current = DEMO_SCENARIOS.findIndex((s) => s.id === scenario.id);
-    const last = DEMO_SCENARIOS.length - 1;
+    const current = DEMO_OUTINGS.findIndex((s) => s.id === outing.id);
+    const last = DEMO_OUTINGS.length - 1;
     const target =
       event.key === 'ArrowRight'
-        ? (current + 1) % DEMO_SCENARIOS.length
+        ? (current + 1) % DEMO_OUTINGS.length
         : event.key === 'ArrowLeft'
-          ? (current - 1 + DEMO_SCENARIOS.length) % DEMO_SCENARIOS.length
+          ? (current - 1 + DEMO_OUTINGS.length) % DEMO_OUTINGS.length
           : event.key === 'Home'
             ? 0
             : event.key === 'End'
@@ -254,7 +256,7 @@ export function DemoPlayer() {
               : null;
     if (target === null) return;
     event.preventDefault();
-    choose(DEMO_SCENARIOS[target]!.id);
+    choose(DEMO_OUTINGS[target]!.id);
     tabRefs.current[target]?.focus();
   }
 
@@ -284,12 +286,12 @@ export function DemoPlayer() {
 
       <div
         role="tablist"
-        aria-label="Demo scenarios"
+        aria-label="Demo outings"
         onKeyDown={onTabKey}
         className="mt-5 flex flex-wrap gap-2"
       >
-        {DEMO_SCENARIOS.map((s, index) => {
-          const selected = s.id === scenario.id;
+        {DEMO_OUTINGS.map((s, index) => {
+          const selected = s.id === outing.id;
           return (
             <button
               key={s.id}
@@ -303,11 +305,14 @@ export function DemoPlayer() {
               }}
               aria-controls="demo-panel"
               onClick={() => choose(s.id)}
-              className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`rounded-2xl px-4 py-2.5 text-left transition ${
                 selected ? 'bg-ink text-white' : 'border border-ink/15 bg-white text-ink/80'
               }`}
             >
-              {s.tab}
+              <span className="block text-sm font-bold">{s.name}</span>
+              <span className={`block text-xs ${selected ? 'text-white/80' : 'text-ink/75'}`}>
+                {s.kind}
+              </span>
             </button>
           );
         })}
@@ -316,15 +321,15 @@ export function DemoPlayer() {
       <div
         id="demo-panel"
         role="tabpanel"
-        aria-labelledby={`tab-${scenario.id}`}
+        aria-labelledby={`tab-${outing.id}`}
         className="mt-5 grid gap-5 lg:grid-cols-[1.35fr_.65fr]"
       >
         <section className="rounded-3xl border border-ink/10 bg-white p-4 shadow-soft md:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-xl font-bold">{scenario.title}</h2>
+              <h2 className="text-xl font-bold">{outing.name}</h2>
               <p className="mt-1 text-sm text-ink/75">
-                {scenario.group} · {scenario.setting}
+                {outing.group} · {outing.kind} · one Group Pass covers the whole outing
               </p>
             </div>
             <span className="text-sm font-bold text-ink/75" data-testid="story-clock">
@@ -334,24 +339,34 @@ export function DemoPlayer() {
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-ink/75">In this group</span>
-            {scenario.adults.map((adult) => (
+            {outing.adults.map((adult) => (
               <span key={adult} className="rounded-full bg-sky px-3 py-1.5 font-bold">
                 {adult}
               </span>
             ))}
           </div>
 
-          <div className="mt-5 rounded-2xl border border-ink/10 p-4" data-testid="moment">
-            <Moment scenario={scenario} step={step} />
+          <div className="mt-5 flex flex-wrap items-baseline gap-x-2" data-testid="moment-heading">
+            {view.moment.total > 1 && (
+              <span className="text-xs font-bold uppercase tracking-wide text-coral-ink">
+                Moment {view.moment.index} of {view.moment.total}
+              </span>
+            )}
+            <h3 className="font-bold">{view.moment.title}</h3>
+            <span className="text-sm text-ink/75">· {view.moment.setting}</span>
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-ink/10 p-4" data-testid="moment">
+            <Moment intro={view.moment.intro} step={step} />
             <p
               role="status"
               aria-live="polite"
               className="mt-3 rounded-lg bg-teal/10 px-3 py-2 text-sm font-bold text-teal-deep"
             >
-              {step && step.kind !== 'note' && (
+              {step && step.kind !== 'note' && step.kind !== 'scene' && (
                 <span className="sr-only">{describeStep(step)}. </span>
               )}
-              {finished ? scenario.endLine : caption}
+              {finished ? outing.endLine : caption}
             </p>
           </div>
 
@@ -408,24 +423,24 @@ export function DemoPlayer() {
             </div>
           )}
 
-          {view.request && (
+          {view.question && (
             <div
               className="mt-5 rounded-2xl border border-ink/10 bg-cream/60 p-4"
-              data-testid="request"
+              data-testid="question"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold">
-                  {view.request.askedBy === 'You' ? 'Your' : `${view.request.askedBy}'s`} request
-                  about {view.request.childName}
+                  {view.question.askedBy === 'You' ? 'Your' : `${view.question.askedBy}'s`} question
+                  about {view.question.childName}
                 </p>
                 <span className="text-xs font-bold text-ink/75">
-                  {view.request.closed
-                    ? 'Closed'
-                    : `${view.request.repliedCount} of ${view.request.rows.length} replied`}
+                  {view.question.sorted
+                    ? 'All sorted'
+                    : `${view.question.repliedCount} of ${view.question.rows.length} replied`}
                 </span>
               </div>
               <ul className="mt-3 space-y-1.5 text-sm">
-                {view.request.rows.map((row) => (
+                {view.question.rows.map((row) => (
                   <li key={row.adult} className="flex flex-wrap items-center gap-2">
                     <span className="font-bold">{row.adult}</span>
                     <span className={row.replied ? 'text-ink' : 'italic text-ink/75'}>
@@ -457,16 +472,26 @@ export function DemoPlayer() {
         <aside className="rounded-3xl border border-ink/10 bg-ink p-5 text-white md:p-6">
           <h2 className="font-bold">Activity</h2>
           <ol className="mt-5 space-y-5" data-testid="timeline">
-            {view.timeline.map((item) => (
-              <li key={item.id} className="relative border-l border-white/15 pl-4">
-                <span
-                  className={`absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full ${DOT[item.tone]}`}
-                  aria-hidden="true"
-                />
-                <p className="text-sm leading-6 text-white/85">{item.text}</p>
-                <p className="mt-1 text-xs text-white/70">{item.clock}</p>
-              </li>
-            ))}
+            {view.timeline.map((item) =>
+              item.clock === '' ? (
+                // Divider between two moments of the same outing.
+                <li
+                  key={item.id}
+                  className="border-t border-white/15 pt-4 text-xs font-bold uppercase tracking-wide text-coral-light"
+                >
+                  {item.text}
+                </li>
+              ) : (
+                <li key={item.id} className="relative border-l border-white/15 pl-4">
+                  <span
+                    className={`absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full ${DOT[item.tone]}`}
+                    aria-hidden="true"
+                  />
+                  <p className="text-sm leading-6 text-white/85">{item.text}</p>
+                  <p className="mt-1 text-xs text-white/70">{item.clock}</p>
+                </li>
+              ),
+            )}
           </ol>
         </aside>
       </div>

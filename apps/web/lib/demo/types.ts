@@ -2,12 +2,16 @@
  * Types for the scripted `/demo` stories. Fictional data only: the demo never
  * calls the API and stores nothing.
  *
- * Story time is counted in whole minutes from the scenario's start, so the
+ * Each story is one **outing** (what a group pays for: an event at a venue).
+ * An outing has one or more **moments** ("Can someone watch Mia?"), played in
+ * order as one continuous story with one timeline.
+ *
+ * Story time is counted in whole minutes from the outing's start, so the
  * demo renders the same on the server and in the browser.
  */
 
 /** One-tap replies to "Where is [child]?" (MVP FR-203–205). */
-export type RequestReply =
+export type QuestionReply =
   'with_me' | 'can_see' | 'saw_earlier' | 'not_with_me' | 'checking' | 'unable';
 
 /** One-tap replies to a group update (new requirement, 2026-12-23). */
@@ -32,7 +36,7 @@ export interface ChildReport {
 }
 
 interface StepBase {
-  /** Story minutes from the scenario start. */
+  /** Story minutes from the outing's start. */
   at: number;
   /** One line under the demo explaining what just happened. */
   caption: string;
@@ -43,34 +47,48 @@ export type DemoStep =
   | (StepBase & {
       kind: 'reply';
       by: string;
-      reply: RequestReply;
+      reply: QuestionReply;
       /** Where the child is, as a structured field. Only this reaches the child's card. */
       place?: string;
       /** Words the adult typed. Shown as a quote, never read as a status or a place. */
       note?: string;
     })
   | (StepBase & { kind: 'no_longer_with_me'; by: string; childId: string })
-  | (StepBase & { kind: 'close_request'; by: string })
+  | (StepBase & { kind: 'mark_sorted'; by: string })
   | (StepBase & { kind: 'post_update'; by: string; text: string })
   | (StepBase & { kind: 'update_reply'; by: string; reply: UpdateReply; note?: string })
-  | (StepBase & { kind: 'note' });
+  | (StepBase & { kind: 'note' })
+  /** Starts the next moment of the outing: later the same day, with new starting reports. */
+  | (StepBase & {
+      kind: 'scene';
+      moment: DemoMoment;
+      children: Pick<DemoChild, 'id' | 'withAdults' | 'report'>[];
+    });
 
-export interface DemoScenario {
-  id: string;
-  /** Short label for the tab. */
-  tab: string;
+export interface DemoMoment {
   title: string;
-  group: string;
+  /** Where in the venue it happens, e.g. "Water park". */
   setting: string;
-  /** Wall-clock start of the story, 24-hour. */
+  intro: string;
+}
+
+export interface DemoOuting {
+  id: string;
+  /** The made-up venue or event. Also the tab label. */
+  name: string;
+  /** e.g. "Family weekend". */
+  kind: string;
+  group: string;
+  /** Wall-clock start of the outing, 24-hour. */
   start: { hour: number; minute: number };
   /** Everyone in the group. "You" is the viewer. */
   adults: string[];
-  /** Empty for an adults-only group. */
+  /** Empty for an adults-only group. Starting state of the first moment. */
   children: DemoChild[];
   /** Adults-only groups: what each person's card says before anyone posts. */
   idleStatus?: string;
-  intro: string;
+  /** The first moment. Later moments start with a `scene` step. */
+  firstMoment: DemoMoment;
   steps: DemoStep[];
   endLine: string;
 }

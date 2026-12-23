@@ -1,10 +1,10 @@
-import { DEMO_SCENARIOS } from './scenarios';
-import { REQUEST_REPLY_LABELS, UPDATE_REPLY_LABELS, storyClock, viewAt } from './engine';
-import type { DemoScenario } from './types';
+import { DEMO_OUTINGS } from './scenarios';
+import { QUESTION_REPLY_LABELS, UPDATE_REPLY_LABELS, storyClock, viewAt } from './engine';
+import type { DemoOuting } from './types';
 import { BANNED_COPY } from './copy-rules';
 
-const scenario = (id: string): DemoScenario => DEMO_SCENARIOS.find((s) => s.id === id)!;
-const card = (s: DemoScenario, count: number, childId: string) =>
+const outing = (id: string): DemoOuting => DEMO_OUTINGS.find((s) => s.id === id)!;
+const card = (s: DemoOuting, count: number, childId: string) =>
   viewAt(s, count).children.find((c) => c.id === childId)!;
 
 describe('storyClock', () => {
@@ -17,30 +17,30 @@ describe('storyClock', () => {
   });
 });
 
-describe('scenario 1: Can someone watch Mia?', () => {
-  const s = scenario('watch-mia');
+describe('Splash Bay, moment 1: Can someone watch Mia?', () => {
+  const s = outing('splash-bay');
 
   it('opens first', () => {
-    expect(DEMO_SCENARIOS[0]!.id).toBe('watch-mia');
+    expect(DEMO_OUTINGS[0]!.id).toBe('splash-bay');
   });
 
-  it('starts with Mia with you and no request', () => {
+  it('starts with Mia with you and no question', () => {
     const view = viewAt(s, 0);
     expect(card(s, 0, 'mia').badge).toBe('With you');
-    expect(view.request).toBeNull();
+    expect(view.question).toBeNull();
     expect(view.clock).toBe('2:10 pm');
   });
 
   it('asks every other adult, and nobody has replied yet', () => {
-    const { request } = viewAt(s, 1);
-    expect(request?.rows.map((r) => r.adult)).toEqual(['Aunt Maya', 'Uncle Daniel', 'Grandma']);
-    expect(request?.rows.every((r) => r.label === 'No reply yet')).toBe(true);
-    expect(request?.repliedCount).toBe(0);
+    const { question } = viewAt(s, 1);
+    expect(question?.rows.map((r) => r.adult)).toEqual(['Aunt Maya', 'Uncle Daniel', 'Grandma']);
+    expect(question?.rows.every((r) => r.label === 'No reply yet')).toBe(true);
+    expect(question?.repliedCount).toBe(0);
   });
 
   it('"Not with me" is recorded but does not change the card', () => {
     expect(card(s, 2, 'mia')).toEqual(card(s, 1, 'mia'));
-    const daniel = viewAt(s, 2).request!.rows.find((r) => r.adult === 'Uncle Daniel')!;
+    const daniel = viewAt(s, 2).question!.rows.find((r) => r.adult === 'Uncle Daniel')!;
     expect(daniel).toMatchObject({ label: 'Not with me', note: 'At the wave pool with Ellie' });
   });
 
@@ -60,14 +60,15 @@ describe('scenario 1: Can someone watch Mia?', () => {
     expect(mia.tone).toBe('with');
   });
 
-  it('ends with the request closed and Grandma as "No reply yet", never a no', () => {
-    const { request } = viewAt(s, s.steps.length);
-    expect(request?.closed).toBe(true);
-    expect(request?.rows.find((r) => r.adult === 'Grandma')).toMatchObject({
+  it('ends with the question marked sorted and Grandma as "No reply yet", never a no', () => {
+    const endOfMoment1 = s.steps.findIndex((step) => step.kind === 'scene');
+    const { question } = viewAt(s, endOfMoment1);
+    expect(question?.sorted).toBe(true);
+    expect(question?.rows.find((r) => r.adult === 'Grandma')).toMatchObject({
       label: 'No reply yet',
       replied: false,
     });
-    expect(request?.repliedCount).toBe(2);
+    expect(question?.repliedCount).toBe(2);
   });
 
   it('the timeline lists who said what, newest first, with story times', () => {
@@ -86,11 +87,13 @@ describe('scenario 1: Can someone watch Mia?', () => {
   });
 });
 
-describe('scenario 2: Where is Ellie?', () => {
-  const s = scenario('where-is-ellie');
+describe('Splash Bay, moment 2: Where is Ellie?', () => {
+  const s = outing('splash-bay');
+  /** Step count once the evening scene has played. */
+  const M2 = s.steps.findIndex((step) => step.kind === 'scene') + 1;
 
   it("starts with Ellie's 25-minute-old report out of date, not as with Uncle Daniel", () => {
-    const ellie = card(s, 0, 'ellie');
+    const ellie = card(s, M2, 'ellie');
     expect(ellie.badge).toBe('Out of date · 25 min');
     expect(ellie.tone).toBe('stale');
     expect(ellie.detail).toBe(
@@ -99,52 +102,95 @@ describe('scenario 2: Where is Ellie?', () => {
   });
 
   it('a recent report stays current', () => {
-    expect(card(s, 0, 'mia').badge).toBe('With Aunt Maya');
+    expect(card(s, M2, 'mia').badge).toBe('With Aunt Maya');
   });
 
   it('"Not with me" leaves the out-of-date card unchanged', () => {
-    expect(card(s, 2, 'ellie')).toEqual(card(s, 1, 'ellie'));
+    expect(card(s, M2 + 2, 'ellie')).toEqual(card(s, M2 + 1, 'ellie'));
   });
 
   it('"Saw them earlier" never makes the card current', () => {
-    expect(card(s, 3, 'ellie').tone).toBe('stale');
-    expect(card(s, 3, 'ellie').badge).toBe('Out of date · 26 min');
+    expect(card(s, M2 + 3, 'ellie').tone).toBe('stale');
+    expect(card(s, M2 + 3, 'ellie').badge).toBe('Out of date · 26 min');
   });
 
   it('"I can see them" makes the card current as a sighting, not as with someone', () => {
-    const ellie = card(s, 4, 'ellie');
+    const ellie = card(s, M2 + 4, 'ellie');
     expect(ellie.badge).toBe('Aunt Maya can see her');
     expect(ellie.tone).toBe('seen');
     expect(ellie.detail).toBe('Aunt Maya can see her · By the fountain · just now');
   });
 
-  it('shows earlier reports in the timeline before the story starts', () => {
-    const { timeline } = viewAt(s, 0);
-    expect(timeline.map((t) => t.clock)).toEqual(['6:40 pm', '6:30 pm', '6:15 pm']);
+  it("adds the evening's starting reports above a divider that labels the earlier moment", () => {
+    const { timeline } = viewAt(s, M2);
+    expect(timeline.slice(0, 4).map((t) => t.clock)).toEqual(['6:40 pm', '6:30 pm', '6:15 pm', '']);
+    expect(timeline[3]!.text).toBe('Earlier · Water park');
+    // The water park entries are still there below it: one timeline for the whole outing.
+    expect(timeline.some((t) => t.text === "You're no longer with Mia")).toBe(true);
+  });
+
+  it('is moment 2 of 2 of the same outing, with the earlier question cleared', () => {
+    expect(viewAt(s, 0).moment).toMatchObject({
+      index: 1,
+      total: 2,
+      title: 'Can someone watch Mia?',
+    });
+    const view = viewAt(s, M2);
+    expect(view.moment).toMatchObject({
+      index: 2,
+      total: 2,
+      title: 'Where is Ellie?',
+      setting: 'Back at the hotel',
+    });
+    expect(view.question).toBeNull();
+    expect(view.clock).toBe('6:40 pm');
   });
 });
 
-describe('scenario 3: Anyone sharing a cab?', () => {
-  const s = scenario('share-cab');
+describe('Riverside Festival: two moments, fireworks then a cab', () => {
+  const s = outing('riverside-festival');
+  const M2 = s.steps.findIndex((step) => step.kind === 'scene') + 1;
+  const badges = (count: number) =>
+    Object.fromEntries(viewAt(s, count).people.map((p) => [p.name, p.badge]));
 
   it('is an adults-only group with person cards', () => {
     const view = viewAt(s, 0);
     expect(view.children).toEqual([]);
     expect(view.people.map((p) => p.badge)).toEqual(Array(5).fill('At the festival'));
+    expect(view.moment).toMatchObject({
+      index: 1,
+      total: 2,
+      title: "Fireworks at 9:15, who's coming?",
+    });
   });
 
   it('after the update, everyone else is "No reply yet" until they answer', () => {
     const view = viewAt(s, 1);
-    expect(view.update?.text).toMatch(/Anyone sharing a cab\?/);
+    expect(view.update?.text).toMatch(/Who's coming\?/);
     expect(view.people.find((p) => p.name === 'You')?.badge).toBe('Posted the update');
     expect(view.people.filter((p) => p.badge === 'No reply yet')).toHaveLength(4);
   });
 
+  it('ends moment 1 with who is coming and who never replied', () => {
+    expect(badges(M2 - 1)).toEqual({
+      You: 'At the meeting point',
+      Priya: "I'm in",
+      Jordan: 'On my way',
+      Sam: 'Not me',
+      Lee: 'No reply yet',
+    });
+  });
+
+  it('a new moment starts with a clean slate: no update, everyone back to "At the festival"', () => {
+    const view = viewAt(s, M2);
+    expect(view.update).toBeNull();
+    expect(view.moment).toMatchObject({ index: 2, title: 'Leaving early, anyone sharing a cab?' });
+    expect(Object.values(badges(M2))).toEqual(Array(5).fill('At the festival'));
+    expect(view.clock).toBe('10:40 pm');
+  });
+
   it('ends with who is leaving, who is staying and who never replied', () => {
-    const badges = Object.fromEntries(
-      viewAt(s, s.steps.length).people.map((p) => [p.name, p.badge]),
-    );
-    expect(badges).toEqual({
+    expect(badges(s.steps.length)).toEqual({
       You: 'At the meeting point',
       Priya: 'On my way',
       Jordan: 'Not me',
@@ -155,8 +201,8 @@ describe('scenario 3: Anyone sharing a cab?', () => {
 });
 
 describe('"No longer with me" by the last adult with the child', () => {
-  const base = scenario('watch-mia');
-  const s: DemoScenario = {
+  const base = outing('splash-bay');
+  const s: DemoOuting = {
     ...base,
     steps: [
       base.steps[0]!,
@@ -182,8 +228,8 @@ describe('"No longer with me" by the last adult with the child', () => {
 });
 
 describe('typed notes', () => {
-  it('never reach a child card, in any scenario or step', () => {
-    for (const s of DEMO_SCENARIOS) {
+  it('never reach a child card, in any outing or step', () => {
+    for (const s of DEMO_OUTINGS) {
       const notes = s.steps.flatMap((step) => ('note' in step && step.note ? [step.note] : []));
       for (let n = 0; n <= s.steps.length; n += 1) {
         for (const c of viewAt(s, n).children) {
@@ -198,8 +244,8 @@ describe('typed notes', () => {
 });
 
 describe('an adult\'s latest reply replaces their own earlier "With me now"', () => {
-  const base = scenario('watch-mia');
-  const withThen = (reply: 'not_with_me' | 'can_see' | 'checking'): DemoScenario => ({
+  const base = outing('splash-bay');
+  const withThen = (reply: 'not_with_me' | 'can_see' | 'checking'): DemoOuting => ({
     ...base,
     steps: [
       base.steps[0]!,
@@ -215,23 +261,29 @@ describe('an adult\'s latest reply replaces their own earlier "With me now"', ()
   });
 });
 
-describe('every scenario', () => {
-  it.each(DEMO_SCENARIOS.map((s) => [s.id, s]))('%s follows the copy rules', (_id, s) => {
+describe('every outing', () => {
+  it.each(DEMO_OUTINGS.map((s) => [s.id, s]))('%s follows the copy rules', (_id, s) => {
     const copy = [
-      s.title,
-      s.tab,
-      s.intro,
+      s.name,
+      s.kind,
+      s.group,
+      s.firstMoment.title,
+      s.firstMoment.setting,
+      s.firstMoment.intro,
       s.endLine,
       ...s.steps.flatMap((step) => [
         step.caption,
         'text' in step ? step.text : '',
         'note' in step ? (step.note ?? '') : '',
+        step.kind === 'scene'
+          ? `${step.moment.title} ${step.moment.setting} ${step.moment.intro}`
+          : '',
       ]),
     ].join('\n');
     expect(copy).not.toMatch(BANNED_COPY);
   });
 
-  it.each(DEMO_SCENARIOS.map((s) => [s.id, s]))(
+  it.each(DEMO_OUTINGS.map((s) => [s.id, s]))(
     '%s: text built by the engine follows the copy rules at every step',
     (_id, s) => {
       for (let n = 0; n <= s.steps.length; n += 1) {
@@ -239,7 +291,7 @@ describe('every scenario', () => {
         const text = [
           ...v.children.flatMap((c) => [c.badge, c.detail]),
           ...v.people.flatMap((p) => [p.badge, p.note ?? '']),
-          ...(v.request?.rows ?? []).flatMap((r) => [r.label, r.note ?? '']),
+          ...(v.question?.rows ?? []).flatMap((r) => [r.label, r.note ?? '']),
           ...v.timeline.map((t) => t.text),
         ].join('\n');
         expect(text).not.toMatch(BANNED_COPY);
@@ -247,7 +299,7 @@ describe('every scenario', () => {
     },
   );
 
-  it.each(DEMO_SCENARIOS.map((s) => [s.id, s]))(
+  it.each(DEMO_OUTINGS.map((s) => [s.id, s]))(
     '%s has steps in time order, from people in the group',
     (_id, s) => {
       const times = s.steps.map((step) => step.at);
@@ -260,7 +312,7 @@ describe('every scenario', () => {
   );
 
   it('uses the MVP reply wording', () => {
-    expect(Object.values(REQUEST_REPLY_LABELS)).toEqual([
+    expect(Object.values(QUESTION_REPLY_LABELS)).toEqual([
       'With me now',
       'I can see them',
       'Saw them earlier',
@@ -277,7 +329,7 @@ describe('every scenario', () => {
   });
 
   it('clamps the step count', () => {
-    const s = DEMO_SCENARIOS[0]!;
+    const s = DEMO_OUTINGS[0]!;
     expect(viewAt(s, -3)).toEqual(viewAt(s, 0));
     expect(viewAt(s, 99)).toEqual(viewAt(s, s.steps.length));
   });

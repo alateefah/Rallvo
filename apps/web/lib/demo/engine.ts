@@ -1,5 +1,5 @@
 /**
- * Plays a scripted demo scenario forward. Pure functions, no React, so the
+ * Plays a scripted demo outing forward. Pure functions, no React, so the
  * honesty rules are unit-tested on their own:
  * - a sighting ("I can see them") never counts as being with the child;
  * - an earlier sighting never makes an out-of-date card current;
@@ -9,11 +9,11 @@
  * - an adult who hasn't replied is "No reply yet", never a no.
  */
 import { STALE_AFTER_MINUTES, formatAge, formatAgo } from '../whereabouts';
-import type { ChildReport, DemoScenario, DemoStep, RequestReply, UpdateReply } from './types';
+import type { ChildReport, DemoOuting, DemoStep, QuestionReply, UpdateReply } from './types';
 
 const MINUTE_MS = 60_000;
 
-export const REQUEST_REPLY_LABELS: Record<RequestReply, string> = {
+export const QUESTION_REPLY_LABELS: Record<QuestionReply, string> = {
   with_me: 'With me now',
   can_see: 'I can see them',
   saw_earlier: 'Saw them earlier',
@@ -50,13 +50,13 @@ export interface ReplyRow {
   replied: boolean;
 }
 
-export interface RequestPanel {
+export interface QuestionPanel {
   askedBy: string;
   childName: string;
   text: string;
   rows: ReplyRow[];
   repliedCount: number;
-  closed: boolean;
+  sorted: boolean;
 }
 
 export interface PersonCard {
@@ -78,20 +78,30 @@ export interface TimelineEntry {
   tone: Tone;
 }
 
+export interface MomentInfo {
+  /** 1-based. */
+  index: number;
+  total: number;
+  title: string;
+  setting: string;
+  intro: string;
+}
+
 export interface DemoView {
   /** Story minutes since the start. */
   now: number;
   clock: string;
+  moment: MomentInfo;
   children: ChildCard[];
   people: PersonCard[];
-  request: RequestPanel | null;
+  question: QuestionPanel | null;
   update: UpdatePanel | null;
   /** Newest first. */
   timeline: TimelineEntry[];
 }
 
 /** "2:10 pm" for a story time. Deterministic, so server and browser agree. */
-export function storyClock(start: DemoScenario['start'], minutes: number): string {
+export function storyClock(start: DemoOuting['start'], minutes: number): string {
   const total = (((start.hour * 60 + start.minute + minutes) % 1440) + 1440) % 1440;
   const hour24 = Math.floor(total / 60);
   const minute = total % 60;
@@ -102,7 +112,7 @@ export function storyClock(start: DemoScenario['start'], minutes: number): strin
 const isYou = (name: string) => name === 'You';
 
 /** Timeline wording: "You're with Mia", "Aunt Maya is with Mia", and so on. */
-function sentence(by: string, kind: RequestReply | 'no_longer', child: string): string {
+function sentence(by: string, kind: QuestionReply | 'no_longer', child: string): string {
   const you = isYou(by);
   switch (kind) {
     case 'with_me':
@@ -199,33 +209,42 @@ function replyTone(step: DemoStep): Tone {
 const quoted = (note: string | undefined) => (note ? ` · “${note}”` : '');
 
 /** The demo after the first `count` steps have played (0 = the starting state). */
-export function viewAt(scenario: DemoScenario, count: number): DemoView {
-  const steps = scenario.steps.slice(0, Math.max(0, Math.min(count, scenario.steps.length)));
+export function viewAt(outing: DemoOuting, count: number): DemoView {
+  const steps = outing.steps.slice(0, Math.max(0, Math.min(count, outing.steps.length)));
   const now = steps.length > 0 ? steps[steps.length - 1]!.at : 0;
-  const clock = (at: number) => storyClock(scenario.start, at);
+  const clock = (at: number) => storyClock(outing.start, at);
 
-  const children: ChildState[] = scenario.children.map((c) => ({
+  const children: ChildState[] = outing.children.map((c) => ({
     ...c,
     withAdults: [...c.withAdults],
     report: c.report ? { ...c.report } : null,
   }));
   const byId = new Map(children.map((c) => [c.id, c]));
 
-  // Reports from before the story starts, oldest first.
-  const history = scenario.children
-    .filter((c) => c.report)
-    .map((c) => ({ child: c.name, report: c.report! }))
-    .sort((a, b) => a.report.at - b.report.at);
-  const timeline: TimelineEntry[] = history.map(({ child, report }, i) => ({
-    id: `before-${i}`,
-    clock: clock(report.at),
-    text: `${sentence(report.by, report.kind === 'with' ? 'with_me' : 'can_see', child)}${
-      report.place ? ` · ${report.place}` : ''
-    }`,
-    tone: report.kind === 'with' ? 'with' : 'seen',
-  }));
+  const timeline: TimelineEntry[] = [];
+  /** Adds a moment's starting reports to the timeline, oldest first. */
+  const addStartingReports = (prefix: string) => {
+    children
+      .filter((c) => c.report)
+      .map((c) => ({ child: c.name, report: c.report! }))
+      .sort((a, b) => a.report.at - b.report.at)
+      .forEach(({ child, report }, i) =>
+        timeline.push({
+          id: `${prefix}-${i}`,
+          clock: clock(report.at),
+          text: `${sentence(report.by, report.kind === 'with' ? 'with_me' : 'can_see', child)}${
+            report.place ? ` · ${report.place}` : ''
+          }`,
+          tone: report.kind === 'with' ? 'with' : 'seen',
+        }),
+      );
+  };
+  addStartingReports('before');
 
-  let request: { askedBy: string; childId: string; text: string; closed: boolean } | null = null;
+  const moments = outing.steps.filter((s) => s.kind === 'scene').length + 1;
+  let moment: MomentInfo = { index: 1, total: moments, ...outing.firstMoment };
+
+  let question: { askedBy: string; childId: string; text: string; sorted: boolean } | null = null;
   const replies = new Map<string, { label: string; note: string | null }>();
   let update: UpdatePanel | null = null;
   const statuses = new Map<string, { label: string; tone: Tone; note: string | null }>();
@@ -236,15 +255,15 @@ export function viewAt(scenario: DemoScenario, count: number): DemoView {
 
     switch (step.kind) {
       case 'ask': {
-        request = { askedBy: step.by, childId: step.childId, text: step.text, closed: false };
+        question = { askedBy: step.by, childId: step.childId, text: step.text, sorted: false };
         replies.clear();
         entry(`${step.by} asked about ${byId.get(step.childId)!.name}: “${step.text}”`, 'none');
         break;
       }
       case 'reply': {
-        if (!request) break;
-        const child = byId.get(request.childId)!;
-        replies.set(step.by, { label: REQUEST_REPLY_LABELS[step.reply], note: step.note ?? null });
+        if (!question) break;
+        const child = byId.get(question.childId)!;
+        replies.set(step.by, { label: QUESTION_REPLY_LABELS[step.reply], note: step.note ?? null });
         // An adult's latest reply replaces their own earlier "With me now".
         child.withAdults = child.withAdults.filter((w) => w.by !== step.by);
         const place = step.place ?? null;
@@ -268,10 +287,10 @@ export function viewAt(scenario: DemoScenario, count: number): DemoView {
         entry(sentence(step.by, 'no_longer', child.name), 'none');
         break;
       }
-      case 'close_request': {
-        if (!request) break;
-        request.closed = true;
-        entry(`${step.by} closed the request`, 'none');
+      case 'mark_sorted': {
+        if (!question) break;
+        question.sorted = true;
+        entry(`${step.by}: Thanks, all sorted`, 'none');
         break;
       }
       case 'post_update': {
@@ -288,13 +307,36 @@ export function viewAt(scenario: DemoScenario, count: number): DemoView {
       }
       case 'note':
         break;
+      case 'scene': {
+        // The timeline is newest first, so the divider labels the moment below it.
+        timeline.push({
+          id: `step-${index}`,
+          clock: '',
+          text: `Earlier · ${moment.setting}`,
+          tone: 'none',
+        });
+        // Later the same day: a new moment with its own starting reports.
+        moment = { index: moment.index + 1, total: moments, ...step.moment };
+        question = null;
+        replies.clear();
+        update = null;
+        statuses.clear();
+        for (const start of step.children) {
+          const child = byId.get(start.id);
+          if (!child) continue;
+          child.withAdults = [...start.withAdults];
+          child.report = start.report ? { ...start.report } : null;
+        }
+        addStartingReports(`scene-${index}`);
+        break;
+      }
     }
   }
 
-  let requestPanel: RequestPanel | null = null;
-  if (request) {
-    const { askedBy, childId, text, closed } = request;
-    const rows: ReplyRow[] = scenario.adults
+  let questionPanel: QuestionPanel | null = null;
+  if (question) {
+    const { askedBy, childId, text, sorted } = question;
+    const rows: ReplyRow[] = outing.adults
       .filter((adult) => adult !== askedBy)
       .map((adult) => {
         const reply = replies.get(adult);
@@ -302,32 +344,33 @@ export function viewAt(scenario: DemoScenario, count: number): DemoView {
           ? { adult, label: reply.label, note: reply.note, replied: true }
           : { adult, label: 'No reply yet', note: null, replied: false };
       });
-    requestPanel = {
+    questionPanel = {
       askedBy,
       childName: byId.get(childId)!.name,
       text,
       rows,
       repliedCount: rows.filter((r) => r.replied).length,
-      closed,
+      sorted,
     };
   }
 
   const people: PersonCard[] =
-    scenario.children.length > 0
+    outing.children.length > 0
       ? []
-      : scenario.adults.map((name) => {
+      : outing.adults.map((name) => {
           const status = statuses.get(name);
           if (status) return { name, badge: status.label, tone: status.tone, note: status.note };
-          const badge = update ? 'No reply yet' : (scenario.idleStatus ?? 'In the group');
+          const badge = update ? 'No reply yet' : (outing.idleStatus ?? 'In the group');
           return { name, badge, tone: 'none', note: null };
         });
 
   return {
     now,
     clock: clock(now),
+    moment,
     children: children.map((c) => childCard(c, now)),
     people,
-    request: requestPanel,
+    question: questionPanel,
     update,
     timeline: timeline.reverse(),
   };

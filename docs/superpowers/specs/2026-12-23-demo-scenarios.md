@@ -14,6 +14,17 @@ The page is a fictional, scripted story. It never calls the API and stores nothi
 
 ## Decisions so far (founder, 2026-12-23)
 
+- **Tabs are outings, not features** (founder, 2026-12-23, after seeing it locally). People pay for an
+  outing at a venue, so each tab is a made-up venue: **Splash Bay Resort** (family weekend) plays
+  scenarios 1 and 2 as two moments of one continuous day, with one timeline. **Riverside Festival**
+  (friends' night out) plays scenario 3. The page says one Group Pass covers the whole outing.
+- **Riverside Festival also has two moments** (founder, 2026-12-23): first "Fireworks at 9:15, who's
+  coming?" (8:50 pm, main stage), then later that night the cab share (10:40 pm, main gate). Each new
+  moment starts with no update on screen and everyone back to "At the festival".
+- **No "request" wording anywhere on the page** (founder, 2026-12-23). It should read as a structured
+  chat, not a formal process. A question is "asked", and the asker taps "Thanks, all sorted" when it's
+  answered. The structure (one-tap replies, cards, who hasn't replied) is what beats a group chat, not
+  formal wording. A test checks that no rendered step says "request".
 - The demo shows **only the "during the outing" part**. Setup and closing are left out.
 - **Three scenarios**, one at a time. Scenario 1 opens first.
 - Each scenario plays as a short sequence. The **children's cards** update as each step plays, and
