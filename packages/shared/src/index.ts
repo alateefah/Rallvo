@@ -24,6 +24,38 @@ export function formatCad(amountMinor: number): string {
   return `C$${(amountMinor / 100).toFixed(2)}`;
 }
 
+// --- Outings API shapes ----------------------------------------------------
+
+export type OutingPaymentStatus =
+  'pending' | 'paid' | 'failed' | 'expired' | 'partially_refunded' | 'refunded';
+
+/** The outing status shown to people: the stored status, with `active` and `expired` derived from time. */
+export type OutingDisplayStatus =
+  'draft' | 'payment_pending' | 'scheduled' | 'active' | 'expired' | 'canceled' | 'completed';
+
+export interface OutingPaymentItem {
+  id: string;
+  status: OutingPaymentStatus;
+  createdAt: string;
+  reviewReason: string | null;
+}
+
+/** An outing as the API returns it. Dates are ISO strings. */
+export interface OutingResponse {
+  id: string;
+  name: string;
+  timeZone: string;
+  startsAt: string;
+  endsAt: string;
+  destination: string | null;
+  venueContact: string | null;
+  status: OutingDisplayStatus;
+  isPaid: boolean;
+  hasOpenCheckout: boolean;
+  underReview: boolean;
+  payments: OutingPaymentItem[];
+}
+
 // --- Sentry privacy rules -------------------------------------------------
 
 /**

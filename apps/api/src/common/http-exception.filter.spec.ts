@@ -256,4 +256,50 @@ describe('HttpExceptionFilter', () => {
       'Server error 500 on GET /v1/outings/:id',
     );
   });
+
+  describe('error codes', () => {
+    const bodyOf = (json: jest.Mock) => json.mock.calls[0]?.[0] as Record<string, unknown>;
+
+    it('passes a well-formed code and start/end field through on 4xx', () => {
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new BadRequestException({ message: 'Bad time', code: 'start_too_soon', field: 'start' }),
+        hostFor(json),
+      );
+      expect(bodyOf(json)).toEqual(
+        expect.objectContaining({
+          statusCode: 400,
+          message: 'Bad time',
+          code: 'start_too_soon',
+          field: 'start',
+        }),
+      );
+    });
+
+    it('drops the code on 5xx', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new InternalServerErrorException({ message: 'x', code: 'db_down', field: 'start' }),
+        hostFor(json),
+      );
+      expect(bodyOf(json)).not.toHaveProperty('code');
+      expect(bodyOf(json)).not.toHaveProperty('field');
+    });
+
+    it('drops a code that does not match the allowed pattern, and unknown fields', () => {
+      const json = jest.fn();
+      const filter = new HttpExceptionFilter();
+      filter.catch(new ConflictException({ message: 'x', code: 'Bad Code!' }), hostFor(json));
+      filter.catch(new ConflictException({ message: 'x', code: 42 }), hostFor(json));
+      filter.catch(
+        new ConflictException({ message: 'x', code: 'ok_code', field: 'name' }),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0][0]).not.toHaveProperty('code');
+      expect(json.mock.calls[1][0]).not.toHaveProperty('code');
+      expect(json.mock.calls[2][0]).toEqual(expect.objectContaining({ code: 'ok_code' }));
+      expect(json.mock.calls[2][0]).not.toHaveProperty('field');
+    });
+  });
 });

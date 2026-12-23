@@ -14,6 +14,7 @@ import { captureServerError } from '../observability/capture-server-error';
 import { redactError } from '../observability/redact-error';
 import { buildQueryRedactor } from './redact-query';
 
+const ERROR_CODE = /^[a-z_]{1,64}$/;
 const GENERIC_SERVER_ERROR = 'Internal server error';
 
 /**
@@ -72,11 +73,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message: this.clientMessage(exception, status, redactor.replaceUrl),
+      ...this.clientCode(exception, status),
       path,
       // Set by the logging middleware; lets a user's error report be matched to its log line.
       requestId: (request as Request & { id?: unknown }).id,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  /** A machine-readable `code` (and `start`/`end` `field`) from a 4xx exception body; never on 5xx. */
+  private clientCode(exception: unknown, status: number): { code?: string; field?: string } {
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR || !(exception instanceof HttpException)) {
+      return {};
+    }
+    const body = exception.getResponse();
+    if (typeof body !== 'object' || body === null) return {};
+    const { code, field } = body as { code?: unknown; field?: unknown };
+    if (typeof code !== 'string' || !ERROR_CODE.test(code)) return {};
+    return field === 'start' || field === 'end' ? { code, field } : { code };
   }
 
   private clientMessage(
