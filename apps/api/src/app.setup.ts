@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { HttpLogger } from 'pino-http';
@@ -12,6 +13,12 @@ import { HTTP_LOGGER } from './logging/logging.constants';
  */
 export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService);
+  // Behind a load balancer, req.ip (used by the sign-in rate limit) is the client only if
+  // the hop count is right; set explicitly per environment via TRUST_PROXY.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .set('trust proxy', config.get<number | false>('trustProxy') ?? false);
   // First middleware: every request gets an id and a log line, even one that never
   // reaches a route (unknown path, body that fails to parse).
   app.use(app.get<HttpLogger>(HTTP_LOGGER));
@@ -22,7 +29,8 @@ export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('v1', { exclude: ['health'] });
   // Standard security headers; also removes Express's X-Powered-By.
   app.use(helmet());
-  app.enableCors({ origin: config.getOrThrow<string>('frontendUrl') });
+  app.enableCors({ origin: config.getOrThrow<string>('frontendUrl'), credentials: true });
+  app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
