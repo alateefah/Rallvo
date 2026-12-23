@@ -1,5 +1,44 @@
-export default () => ({
-  port: Number.parseInt(process.env.PORT || '3001', 10),
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
-  databaseUrl: process.env.DATABASE_URL,
-});
+import { getStripeMode } from './stripe-mode';
+
+const flag = (value: string | undefined): boolean => value === 'true';
+
+const intOr = (value: string | undefined, fallback: number): number =>
+  value !== undefined && value !== '' ? Number.parseInt(value, 10) : fallback;
+
+// validateEnv has already rejected anything but a known value, so these casts are safe.
+const oneOf = <T extends string>(value: string | undefined, fallback: T): T =>
+  (value !== undefined && value !== '' ? value : fallback) as T;
+
+export default () => {
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const trustProxy = process.env.TRUST_PROXY;
+  return {
+    port: Number.parseInt(process.env.PORT || '3001', 10),
+    frontendUrl,
+    databaseUrl: process.env.DATABASE_URL,
+    appEnv: oneOf<'local' | 'staging' | 'production'>(process.env.APP_ENV, 'local'),
+    organizerAppEnabled: flag(process.env.ORGANIZER_APP_ENABLED),
+    stripe: {
+      secretKey: process.env.STRIPE_SECRET_KEY,
+      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+      priceGroupPass: process.env.STRIPE_PRICE_GROUP_PASS,
+      mode: getStripeMode(process.env.STRIPE_SECRET_KEY),
+    },
+    paymentsLiveEnabled: flag(process.env.PAYMENTS_LIVE_ENABLED),
+    paymentsProvider: oneOf<'stripe' | 'fake'>(process.env.PAYMENTS_PROVIDER, 'stripe'),
+    email: {
+      provider: oneOf<'smtp' | 'ses' | 'fake'>(process.env.EMAIL_PROVIDER, 'smtp'),
+      from: process.env.EMAIL_FROM,
+      smtpUrl: process.env.SMTP_URL,
+    },
+    webUrl: process.env.WEB_URL || frontendUrl,
+    trustProxy:
+      trustProxy !== undefined && /^\d+$/.test(trustProxy)
+        ? Number.parseInt(trustProxy, 10)
+        : false,
+    limits: {
+      maxFutureUnpaidOutings: intOr(process.env.MAX_FUTURE_UNPAID_OUTINGS, 10),
+      outingCreatesPerHour: intOr(process.env.OUTING_CREATES_PER_HOUR, 20),
+    },
+  };
+};

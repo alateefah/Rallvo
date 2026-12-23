@@ -1,3 +1,7 @@
+import { getStripeMode } from './stripe-mode';
+
+const APP_ENVS = ['local', 'staging', 'production'];
+
 const SENTRY_ENVIRONMENTS = ['local', 'staging', 'production'];
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'];
@@ -72,8 +76,95 @@ export function validateEnv(env: Record<string, unknown>): Record<string, unknow
     problems.push(`SENTRY_ENVIRONMENT must be one of ${SENTRY_ENVIRONMENTS.join(', ')}`);
   }
 
+  validateOrganizerApp(env, problems);
+
   if (problems.length > 0) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
   return env;
+}
+
+const isSet = (value: unknown): boolean => typeof value === 'string' && value !== '';
+
+/** Env flags are on only for the literal string "true". */
+export const isTrue = (value: unknown): boolean => value === 'true';
+
+function validatePositiveInt(env: Record<string, unknown>, name: string, problems: string[]) {
+  const value = env[name];
+  if (isSet(value) && (!/^\d+$/.test(String(value)) || Number(value) < 1)) {
+    problems.push(`${name} must be a positive integer`);
+  }
+}
+
+/** Organizer app, payments, email and proxy rules. Never put a secret value in a message. */
+function validateOrganizerApp(env: Record<string, unknown>, problems: string[]): void {
+  const appEnvRaw = env.APP_ENV;
+  if (isSet(appEnvRaw) && !APP_ENVS.includes(String(appEnvRaw))) {
+    problems.push(`APP_ENV must be one of ${APP_ENVS.join(', ')}`);
+  }
+  if (env.NODE_ENV === 'production' && appEnvRaw !== 'staging' && appEnvRaw !== 'production') {
+    // Otherwise a deploy that forgets APP_ENV silently gets local-only behaviour.
+    problems.push('APP_ENV must be staging or production when NODE_ENV=production');
+  }
+  const appEnv = isSet(appEnvRaw) && APP_ENVS.includes(String(appEnvRaw)) ? appEnvRaw : 'local';
+  const organizerOn = isTrue(env.ORGANIZER_APP_ENABLED);
+
+  if (organizerOn && appEnv === 'production') {
+    problems.push('ORGANIZER_APP_ENABLED=true is not allowed in production');
+  }
+
+  const paymentsProvider = isSet(env.PAYMENTS_PROVIDER) ? String(env.PAYMENTS_PROVIDER) : 'stripe';
+  if (!['stripe', 'fake'].includes(paymentsProvider)) {
+    problems.push('PAYMENTS_PROVIDER must be stripe or fake');
+  } else if (paymentsProvider === 'fake' && appEnv !== 'local') {
+    problems.push('fake payments only allowed locally (APP_ENV=local)');
+  }
+
+  const emailProvider = isSet(env.EMAIL_PROVIDER) ? String(env.EMAIL_PROVIDER) : 'smtp';
+  if (!['smtp', 'ses', 'fake'].includes(emailProvider)) {
+    problems.push('EMAIL_PROVIDER must be smtp, ses or fake');
+  } else if (emailProvider === 'fake' && appEnv !== 'local') {
+    problems.push('fake email only allowed locally (APP_ENV=local)');
+  }
+
+  const liveEnabled = isTrue(env.PAYMENTS_LIVE_ENABLED);
+  const rawKey = env.STRIPE_SECRET_KEY;
+  try {
+    const mode = getStripeMode(typeof rawKey === 'string' ? rawKey : undefined);
+    if (mode === 'live' && appEnv !== 'production') {
+      problems.push('live Stripe key is not allowed outside production');
+    } else if (mode === 'live' && !liveEnabled) {
+      problems.push('live Stripe key requires PAYMENTS_LIVE_ENABLED=true');
+    }
+    if (liveEnabled && mode !== 'live') {
+      problems.push('PAYMENTS_LIVE_ENABLED=true requires a live Stripe key');
+    }
+  } catch (error) {
+    problems.push(`STRIPE_SECRET_KEY: ${(error as Error).message}`);
+  }
+
+  if (organizerOn) {
+    const missing: string[] = [];
+    if (paymentsProvider === 'stripe') {
+      for (const name of [
+        'STRIPE_SECRET_KEY',
+        'STRIPE_WEBHOOK_SECRET',
+        'STRIPE_PRICE_GROUP_PASS',
+      ]) {
+        if (!isSet(env[name])) missing.push(name);
+      }
+    }
+    if (!isSet(env.EMAIL_FROM)) missing.push('EMAIL_FROM');
+    if (emailProvider === 'smtp' && !isSet(env.SMTP_URL)) missing.push('SMTP_URL');
+    if (missing.length > 0) {
+      problems.push(`ORGANIZER_APP_ENABLED=true requires ${missing.join(', ')}`);
+    }
+  }
+
+  const trustProxy = env.TRUST_PROXY;
+  if (isSet(trustProxy) && trustProxy !== 'false' && !/^\d+$/.test(String(trustProxy))) {
+    problems.push('TRUST_PROXY must be false or a number of proxy hops');
+  }
+  validatePositiveInt(env, 'MAX_FUTURE_UNPAID_OUTINGS', problems);
+  validatePositiveInt(env, 'OUTING_CREATES_PER_HOUR', problems);
 }

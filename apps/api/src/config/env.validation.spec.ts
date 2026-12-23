@@ -18,6 +18,7 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({
         NODE_ENV: 'production',
+        APP_ENV: 'production',
         FRONTEND_URL: 'https://rallvo.com',
         SENTRY_DSN: DSN,
         SENTRY_ENVIRONMENT: 'production',
@@ -69,6 +70,7 @@ describe('validateEnv', () => {
   it('requires staging or production as the Sentry environment of a deployed API', () => {
     const prod = {
       NODE_ENV: 'production',
+      APP_ENV: 'production',
       FRONTEND_URL: 'https://rallvo.com',
       SENTRY_DSN: DSN,
     };
@@ -77,5 +79,165 @@ describe('validateEnv', () => {
       'SENTRY_ENVIRONMENT must be staging or production',
     );
     expect(() => validateEnv({ ...prod, SENTRY_ENVIRONMENT: 'staging' })).not.toThrow();
+  });
+
+  describe('organizer app / payments / email guards', () => {
+    const stripeOk = {
+      STRIPE_SECRET_KEY: 'sk_test_x',
+      STRIPE_WEBHOOK_SECRET: 'whsec_x',
+      STRIPE_PRICE_GROUP_PASS: 'price_x',
+      EMAIL_FROM: 'Rallvo <noreply@example.test>',
+      SMTP_URL: 'smtp://localhost:1025',
+    };
+
+    it('accepts a fully configured organizer app in staging', () => {
+      expect(() =>
+        validateEnv({ APP_ENV: 'staging', ORGANIZER_APP_ENABLED: 'true', ...stripeOk }),
+      ).not.toThrow();
+    });
+
+    it('requires APP_ENV to be staging or production when NODE_ENV=production', () => {
+      const deployed = {
+        NODE_ENV: 'production',
+        FRONTEND_URL: 'https://rallvo.com',
+        SENTRY_DSN: DSN,
+        SENTRY_ENVIRONMENT: 'staging',
+      };
+      expect(() => validateEnv(deployed)).toThrow(
+        'APP_ENV must be staging or production when NODE_ENV=production',
+      );
+      expect(() => validateEnv({ ...deployed, APP_ENV: 'local' })).toThrow(
+        'APP_ENV must be staging or production when NODE_ENV=production',
+      );
+      expect(() => validateEnv({ ...deployed, APP_ENV: 'staging' })).not.toThrow();
+    });
+
+    it('rejects an unknown APP_ENV', () => {
+      expect(() => validateEnv({ APP_ENV: 'prod' })).toThrow(/APP_ENV must be one of/);
+    });
+
+    it('refuses the organizer flag in production', () => {
+      expect(() =>
+        validateEnv({ APP_ENV: 'production', ORGANIZER_APP_ENABLED: 'true', ...stripeOk }),
+      ).toThrow(/not allowed in production/);
+    });
+
+    it('allows fake payments only locally', () => {
+      expect(() => validateEnv({ APP_ENV: 'local', PAYMENTS_PROVIDER: 'fake' })).not.toThrow();
+      expect(() => validateEnv({})).not.toThrow();
+      for (const APP_ENV of ['staging', 'production']) {
+        expect(() => validateEnv({ APP_ENV, PAYMENTS_PROVIDER: 'fake' })).toThrow(
+          /fake payments only allowed locally/,
+        );
+      }
+    });
+
+    it('allows the fake email provider only locally', () => {
+      expect(() => validateEnv({ APP_ENV: 'local', EMAIL_PROVIDER: 'fake' })).not.toThrow();
+      expect(() => validateEnv({ APP_ENV: 'staging', EMAIL_PROVIDER: 'fake' })).toThrow(
+        /fake email only allowed locally/,
+      );
+    });
+
+    it('rejects unknown provider values', () => {
+      expect(() => validateEnv({ PAYMENTS_PROVIDER: 'paypal' })).toThrow(/PAYMENTS_PROVIDER/);
+      expect(() => validateEnv({ EMAIL_PROVIDER: 'carrier-pigeon' })).toThrow(/EMAIL_PROVIDER/);
+    });
+
+    it('refuses a live Stripe key outside production', () => {
+      for (const key of ['sk_live_x', 'rk_live_x']) {
+        expect(() => validateEnv({ APP_ENV: 'staging', STRIPE_SECRET_KEY: key })).toThrow(
+          /live Stripe key/,
+        );
+      }
+    });
+
+    it('refuses a live key in production without PAYMENTS_LIVE_ENABLED=true', () => {
+      expect(() => validateEnv({ APP_ENV: 'production', STRIPE_SECRET_KEY: 'sk_live_x' })).toThrow(
+        /PAYMENTS_LIVE_ENABLED/,
+      );
+      expect(() =>
+        validateEnv({
+          APP_ENV: 'production',
+          STRIPE_SECRET_KEY: 'sk_live_x',
+          PAYMENTS_LIVE_ENABLED: 'true',
+        }),
+      ).not.toThrow();
+    });
+
+    it('refuses PAYMENTS_LIVE_ENABLED=true with a test key', () => {
+      expect(() =>
+        validateEnv({
+          APP_ENV: 'production',
+          STRIPE_SECRET_KEY: 'sk_test_x',
+          PAYMENTS_LIVE_ENABLED: 'true',
+        }),
+      ).toThrow(/PAYMENTS_LIVE_ENABLED/);
+    });
+
+    it('refuses an unknown Stripe key prefix', () => {
+      expect(() => validateEnv({ STRIPE_SECRET_KEY: 'pk_test_x' })).toThrow(/unknown Stripe key/);
+    });
+
+    it('requires Stripe and email settings when the organizer app is on, naming each', () => {
+      let message = '';
+      try {
+        validateEnv({ APP_ENV: 'staging', ORGANIZER_APP_ENABLED: 'true' });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      for (const name of [
+        'STRIPE_SECRET_KEY',
+        'STRIPE_WEBHOOK_SECRET',
+        'STRIPE_PRICE_GROUP_PASS',
+        'EMAIL_FROM',
+        'SMTP_URL',
+      ]) {
+        expect(message).toContain(name);
+      }
+    });
+
+    it('does not require Stripe or SMTP settings for the fake providers locally', () => {
+      expect(() =>
+        validateEnv({
+          APP_ENV: 'local',
+          ORGANIZER_APP_ENABLED: 'true',
+          PAYMENTS_PROVIDER: 'fake',
+          EMAIL_PROVIDER: 'fake',
+          EMAIL_FROM: 'Rallvo <noreply@example.test>',
+        }),
+      ).not.toThrow();
+    });
+
+    it('validates TRUST_PROXY and the limits', () => {
+      expect(() => validateEnv({ TRUST_PROXY: '1' })).not.toThrow();
+      expect(() => validateEnv({ TRUST_PROXY: 'false' })).not.toThrow();
+      expect(() => validateEnv({ TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+      expect(() => validateEnv({ MAX_FUTURE_UNPAID_OUTINGS: '0' })).toThrow(
+        /MAX_FUTURE_UNPAID_OUTINGS/,
+      );
+      expect(() => validateEnv({ OUTING_CREATES_PER_HOUR: 'x' })).toThrow(
+        /OUTING_CREATES_PER_HOUR/,
+      );
+    });
+
+    it('never echoes a Stripe key in the error', () => {
+      let message: string | undefined;
+      try {
+        validateEnv({ APP_ENV: 'staging', STRIPE_SECRET_KEY: 'sk_live_topsecret' });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/live Stripe key/);
+      expect(message).not.toContain('topsecret');
+      let unknown: string | undefined;
+      try {
+        validateEnv({ STRIPE_SECRET_KEY: 'pk_test_topsecret' });
+      } catch (e) {
+        unknown = (e as Error).message;
+      }
+      expect(unknown).toMatch(/unknown Stripe key/);
+      expect(unknown).not.toContain('topsecret');
+    });
   });
 });
