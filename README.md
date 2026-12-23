@@ -133,7 +133,7 @@ Deploy `apps/web` as its own Vercel project:
 3. Set `NEXT_PUBLIC_APP_URL` to the public site URL.
 4. Use the standard Next.js build settings. The Node version comes from `engines` in `apps/web/package.json`.
 
-The root `vercel.json` describes a build from the repository root instead. It is ignored when the root directory is `apps/web`.
+Leave the Install, Build and Output Directory overrides off. With the root directory set to `apps/web`, an output directory of `apps/web/.next` makes Vercel look in `apps/web/apps/web/.next` and the deployment fails.
 
 ## API deployment
 
