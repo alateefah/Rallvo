@@ -110,8 +110,9 @@ _Settings → Rules → Rulesets → New branch ruleset_, targeting `main` and `
    So even an exposed preview stays out of search results.
 9. **Skip unaffected deployments:** see "Only deploy what changed" above.
 
-The root `vercel.json` describes a build from the repository root instead of `apps/web`. Vercel ignores it
-once the root directory is `apps/web`. Remove it when the Vercel project is set up.
+Leave the Install, Build and Output Directory overrides off (_Settings → Build and Deployment_). The root
+directory is already `apps/web`, so an override such as `apps/web/.next` points Vercel at
+`apps/web/apps/web/.next` and the deployment fails.
 
 ## AWS readiness (not provisioned)
 
