@@ -1,0 +1,21 @@
+# Terraform working files. The provider lock files (.terraform.lock.hcl) ARE committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+
+# Private values (e.g. alert_email). Never commit.
+*.auto.tfvars
+*.tfvars
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Local tool caches (check.sh): tflint plugins, terraform plugin cache, container HOME.
+.tflint.d/
+.cache/
