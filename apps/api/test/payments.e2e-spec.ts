@@ -1,4 +1,5 @@
 import { INestApplication, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Prisma, PrismaClient, type Payment } from '@rallvo/database';
 import { randomUUID } from 'node:crypto';
@@ -209,6 +210,7 @@ describe('Payments (integration)', () => {
       type: 'one_time',
       active: true,
       livemode: false,
+      taxBehavior: 'exclusive',
     };
     fake.expireResult = 'expired';
     fake.createCheckoutError = null;
@@ -242,6 +244,7 @@ describe('Payments (integration)', () => {
         successUrl: `${FRONTEND_URL}/outings/${s.outingId}/checkout/success`,
         cancelUrl: `${FRONTEND_URL}/outings/${s.outingId}/checkout/cancelled`,
         expiresAt: at(31 * MIN),
+        automaticTax: false,
       });
     });
 
@@ -302,6 +305,8 @@ describe('Payments (integration)', () => {
       ['type', { type: 'recurring' as const }],
       ['active', { active: false }],
       ['livemode', { livemode: true }],
+      ['tax behavior inclusive', { taxBehavior: 'inclusive' as const }],
+      ['tax behavior unspecified', { taxBehavior: 'unspecified' as const }],
     ])(
       'checkout refuses when the Stripe Price is not 1499 CAD one_time active in this mode (%s)',
       async (_name, override) => {
@@ -393,6 +398,44 @@ describe('Payments (integration)', () => {
       expect(settled.providerCheckoutSessionId).not.toBeNull();
       expect(fake.calls('expireCheckout')).toContain(settled.providerCheckoutSessionId);
       expect((await outing(s.outingId)).status).toBe('draft');
+    });
+
+    it('an idempotency_error on the sweep replay (flag flipped) is ambiguous: pending, then expired, never failed', async () => {
+      // The first call creates the session with the flag off, but its response is lost.
+      const real = fake.createCheckout.bind(fake);
+      jest.spyOn(fake, 'createCheckout').mockImplementationOnce(async (input) => {
+        await real(input);
+        throw new PaymentProviderError('createCheckout', 'api_error', null, 500);
+      });
+      const s = await setup({ checkout: false });
+      await s.checkout().expect(503);
+      const p = await latestPayment(s.outingId);
+      expect(p).toMatchObject({ status: 'pending', providerCheckoutSessionId: null });
+      expect(fake.calls('createCheckout').at(-1)).toMatchObject({ automaticTax: false });
+
+      // The flag flips on: the replay under the same key has different params.
+      const config = h.app.get(ConfigService);
+      const original = config.get.bind(config);
+      const spy = jest
+        .spyOn(config, 'get')
+        .mockImplementation(((key: string) =>
+          key === 'stripe.automaticTax' ? true : original(key)) as never);
+      try {
+        const checkout = h.app.get(CheckoutService);
+        await checkout.reconcile(at(10 * MIN));
+        expect(fake.calls('createCheckout').at(-1)).toMatchObject({ automaticTax: true });
+        expect(await payment(p.id)).toMatchObject({
+          status: 'pending',
+          providerCheckoutSessionId: null,
+        });
+        expect((await outing(s.outingId)).status).toBe('payment_pending');
+
+        await checkout.reconcile(new Date((p.checkoutExpiresAt as Date).getTime() + 1));
+        expect((await payment(p.id)).status).toBe('expired');
+        expect((await outing(s.outingId)).status).toBe('draft');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('the sweep leaves a session that turned out already_complete to the webhook', async () => {
@@ -564,6 +607,26 @@ describe('Payments (integration)', () => {
       });
       expect(await entitlements(s.outingId)).toBe(0);
       expect((await outing(s.outingId)).status).toBe('payment_pending');
+    });
+
+    it('a paid event with amount_total 1694 and amount_subtotal 1499 is fulfilled; the charge is the total', async () => {
+      const s = await setup();
+      await hook(paidEvent(s.payment, { extra: { amount_total: 1694 } })).expect(200);
+      expect(await payment(s.payment.id)).toMatchObject({
+        status: 'paid',
+        reviewReason: null,
+        amountChargedMinor: 1694,
+      });
+      expect(await entitlements(s.outingId)).toBe(1);
+    });
+
+    it('full refund is measured against amount_total: 1499 of 1694 is partial, 1694 is full', async () => {
+      const s = await setup();
+      await hook(paidEvent(s.payment, { extra: { amount_total: 1694 } })).expect(200);
+      await hook(refundEvent(s.payment, 1499)).expect(200);
+      expect((await payment(s.payment.id)).status).toBe('partially_refunded');
+      await hook(refundEvent(s.payment, 195)).expect(200);
+      expect((await payment(s.payment.id)).status).toBe('refunded');
     });
 
     it('M2: a partial refund recorded before completed leaves the payment partially_refunded once paid', async () => {

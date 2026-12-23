@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { InvalidSignatureError, PaymentProviderError } from './payment-provider.errors';
+import { isDefiniteFailure } from '../../payments/domain/provider-failure';
 import { StripePaymentProvider } from './stripe-payment.provider';
 
 const session = {
@@ -87,6 +88,7 @@ describe('StripePaymentProvider', () => {
         type: 'one_time',
         active: true,
         livemode: false,
+        tax_behavior: 'exclusive',
       });
       await expect(provider.getPrice('price_1')).resolves.toEqual({
         unitAmount: 1499,
@@ -94,8 +96,34 @@ describe('StripePaymentProvider', () => {
         type: 'one_time',
         active: true,
         livemode: false,
+        taxBehavior: 'exclusive',
       });
       expect(client.prices.retrieve).toHaveBeenCalledWith('price_1');
+    });
+
+    it.each(['inclusive', 'unspecified'] as const)('maps tax_behavior %s', async (behavior) => {
+      const { client, provider } = build();
+      client.prices.retrieve.mockResolvedValue({
+        unit_amount: 1499,
+        currency: 'cad',
+        type: 'one_time',
+        active: true,
+        livemode: false,
+        tax_behavior: behavior,
+      });
+      await expect(provider.getPrice('price_1')).resolves.toMatchObject({ taxBehavior: behavior });
+    });
+
+    it('maps a missing or unknown tax_behavior to null', async () => {
+      const { client, provider } = build();
+      client.prices.retrieve.mockResolvedValue({
+        unit_amount: 1499,
+        currency: 'cad',
+        type: 'one_time',
+        active: true,
+        livemode: false,
+      });
+      await expect(provider.getPrice('price_1')).resolves.toMatchObject({ taxBehavior: null });
     });
   });
 
@@ -113,6 +141,7 @@ describe('StripePaymentProvider', () => {
         cancelUrl: 'https://web.test/no',
         expiresAt,
         idempotencyKey: 'checkout:pay_1',
+        automaticTax: false,
       });
       expect(out).toEqual({ sessionId: 'cs_1', url: 'https://x.test/cs_1' });
       expect(client.checkout.sessions.create).toHaveBeenCalledWith(
@@ -131,6 +160,26 @@ describe('StripePaymentProvider', () => {
       );
     });
 
+    it('automatic_tax is sent only when automaticTax is true, and never as enabled: false', async () => {
+      const { client, provider } = build();
+      client.checkout.sessions.create.mockResolvedValue({ id: 'cs_1', url: 'https://x.test/cs_1' });
+      const base = {
+        priceId: 'price_1',
+        paymentId: 'pay_1',
+        outingId: 'out_1',
+        appEnv: 'staging',
+        successUrl: 'https://web.test/ok',
+        cancelUrl: 'https://web.test/no',
+        expiresAt: new Date('2026-12-23T10:30:00Z'),
+        idempotencyKey: 'checkout:pay_1',
+      };
+      await provider.createCheckout({ ...base, automaticTax: true });
+      await provider.createCheckout({ ...base, automaticTax: false });
+      const [on, off] = client.checkout.sessions.create.mock.calls.map((c) => c[0] as object);
+      expect(on).toMatchObject({ automatic_tax: { enabled: true } });
+      expect(off).not.toHaveProperty('automatic_tax');
+    });
+
     it('throws a message-free error when Stripe fails', async () => {
       const { client, provider } = build();
       client.checkout.sessions.create.mockRejectedValue(invalidRequest());
@@ -144,11 +193,48 @@ describe('StripePaymentProvider', () => {
           cancelUrl: 'c',
           expiresAt: new Date(),
           idempotencyKey: 'k',
+          automaticTax: false,
         })
         .catch((e: unknown) => e);
       expect(err).toBeInstanceOf(PaymentProviderError);
       expect((err as Error).message).not.toContain('secret request detail');
     });
+
+    it.each([
+      [
+        'idempotency_error',
+        () =>
+          new Stripe.errors.StripeIdempotencyError({
+            type: 'idempotency_error',
+            message: 'secret request detail',
+            statusCode: 400,
+          }),
+        false,
+      ],
+      ['invalid_request_error', invalidRequest, true],
+    ])(
+      'keeps the raw Stripe error type %s, which decides definite failure',
+      async (raw, make, definite) => {
+        const { client, provider } = build();
+        client.checkout.sessions.create.mockRejectedValue(make());
+        const err = (await provider
+          .createCheckout({
+            priceId: 'p',
+            paymentId: 'pay_1',
+            outingId: 'o',
+            appEnv: 'local',
+            successUrl: 's',
+            cancelUrl: 'c',
+            expiresAt: new Date(),
+            idempotencyKey: 'k',
+            automaticTax: false,
+          })
+          .catch((e: unknown) => e)) as PaymentProviderError;
+        expect(err).toBeInstanceOf(PaymentProviderError);
+        expect(err.stripeType).toBe(raw);
+        expect(isDefiniteFailure(err)).toBe(definite);
+      },
+    );
 
     it('fails when Stripe returns no url', async () => {
       const { client, provider } = build();
@@ -163,6 +249,7 @@ describe('StripePaymentProvider', () => {
           cancelUrl: 'c',
           expiresAt: new Date(),
           idempotencyKey: 'k',
+          automaticTax: false,
         }),
       ).rejects.toBeInstanceOf(PaymentProviderError);
     });

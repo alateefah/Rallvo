@@ -16,6 +16,8 @@ import { PaymentProviderError } from './payment-provider.errors';
 import { CHECKOUT_PAYMENT_METHODS } from './stripe.constants';
 import { verifySignature } from './verify-signature';
 
+const TAX_BEHAVIORS = ['exclusive', 'inclusive', 'unspecified'];
+
 /** Turns any failure into a PaymentProviderError that keeps no Stripe message or request data. */
 const wrap = async <T>(operation: string, call: () => Promise<T>): Promise<T> => {
   try {
@@ -25,7 +27,8 @@ const wrap = async <T>(operation: string, call: () => Promise<T>): Promise<T> =>
     const e = err as Partial<Stripe.errors.StripeError> | null;
     throw new PaymentProviderError(
       operation,
-      e?.type ?? null,
+      // rawType is Stripe's API value (e.g. 'idempotency_error'); `type` is the class name.
+      e?.rawType ?? e?.type ?? null,
       e?.code ?? null,
       e?.statusCode ?? null,
     );
@@ -57,6 +60,9 @@ export class StripePaymentProvider implements PaymentProvider {
         type: p.type === 'recurring' ? 'recurring' : 'one_time',
         active: p.active,
         livemode: p.livemode,
+        taxBehavior: TAX_BEHAVIORS.includes(p.tax_behavior as never)
+          ? (p.tax_behavior as PriceInfo['taxBehavior'])
+          : null,
       };
     });
   }
@@ -80,6 +86,7 @@ export class StripePaymentProvider implements PaymentProvider {
           success_url: input.successUrl,
           cancel_url: input.cancelUrl,
           expires_at: Math.floor(input.expiresAt.getTime() / 1000),
+          ...(input.automaticTax ? { automatic_tax: { enabled: true } } : {}),
         },
         { idempotencyKey: input.idempotencyKey },
       );

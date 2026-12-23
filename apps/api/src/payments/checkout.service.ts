@@ -201,7 +201,12 @@ export class CheckoutService {
     error: PaymentProviderError,
     now: Date,
   ): Promise<void> {
-    if (isDefiniteFailure(error)) await this.close(payment, 'failed', now);
+    if (isDefiniteFailure(error)) return this.close(payment, 'failed', now);
+    // Ambiguous (including an idempotency_error): stay pending. Once checkoutExpiresAt passes the
+    // sweep closes it as expired; a late payment on an earlier session still settles by reference.
+    this.logger.warn(
+      `reconcile.create_ambiguous paymentId=${payment.id} type=${error.stripeType ?? 'none'}`,
+    );
   }
 
   /** Ends a pending attempt and, in the same transaction, releases the outing if nothing else holds it. */
@@ -331,6 +336,8 @@ export class CheckoutService {
       expiresAt:
         payment.checkoutExpiresAt ?? new Date(payment.createdAt.getTime() + CHECKOUT_TTL_MS),
       idempotencyKey: `checkout:${payment.id}`,
+      // Read here for both the first call and a replay, so the stored params never differ.
+      automaticTax: this.config.get<boolean>('stripe.automaticTax') === true,
     };
   }
 }

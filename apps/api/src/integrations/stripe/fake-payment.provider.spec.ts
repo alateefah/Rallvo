@@ -10,6 +10,7 @@ const input = {
   cancelUrl: 'https://web.test/no',
   expiresAt: new Date('2026-12-23T10:30:00Z'),
   idempotencyKey: 'checkout:pay_1',
+  automaticTax: false,
 };
 
 describe('FakePaymentProvider', () => {
@@ -21,6 +22,7 @@ describe('FakePaymentProvider', () => {
       type: 'one_time',
       active: true,
       livemode: false,
+      taxBehavior: 'exclusive',
     };
     await expect(fake.getPrice('price_x')).resolves.toMatchObject({ unitAmount: 100 });
     const a = await fake.createCheckout(input);

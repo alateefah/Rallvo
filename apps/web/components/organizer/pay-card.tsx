@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { GROUP_PASS, formatCad, type OutingResponse } from '@rallvo/shared';
+import { GROUP_PASS, PRICE_TAX_NOTE, formatCad, type OutingResponse } from '@rallvo/shared';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
@@ -150,6 +150,7 @@ export function PayCard({
       <p className="text-lg font-bold">{GROUP_PASS.name}</p>
       <p className="flex items-baseline gap-2">
         <span className="text-[34px] font-bold">{price}</span>
+        <span className="text-sm text-white/75">{PRICE_TAX_NOTE}</span>
         <span className="text-sm text-white/75">one time · whole group</span>
       </p>
       <p className="text-sm leading-[21px] text-white/75">

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { GROUP_PASS, formatCad } from '@rallvo/shared';
+import { GROUP_PASS, PRICE_TAX_NOTE, formatCad } from '@rallvo/shared';
 import { makeOuting } from '@/testing/outing';
 
 const replace = jest.fn();
@@ -39,6 +39,13 @@ describe('PayCard', () => {
     expect(screen.getByText(price)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `Pay ${price} with Stripe` })).toBeInTheDocument();
     expect(screen.queryByText(/4242|test mode|never sees/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the tax note next to the price, while the button keeps the plain amount', () => {
+    render(<PayCard outing={makeOuting()} onChanged={onChanged} />);
+    expect(screen.getByText(PRICE_TAX_NOTE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pay C$14.99 with Stripe' })).toBeInTheDocument();
+    expect(screen.getByRole('button').textContent).not.toContain('taxes');
   });
 
   it('posts to checkout with no body, then redirects to the returned url', async () => {

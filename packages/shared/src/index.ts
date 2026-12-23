@@ -14,7 +14,12 @@ export const GROUP_PASS = {
   currency: 'CAD',
   billing: 'one_time',
   maxDurationDays: 7,
+  /** Tax is added on top at checkout; the price above is before tax. */
+  taxInclusive: false,
 } as const;
+
+/** Shown next to the price wherever it appears. */
+export const PRICE_TAX_NOTE = '+ applicable taxes';
 
 /** Formats a minor-unit CAD amount the way the site shows it, e.g. 1499 → "C$14.99". */
 export function formatCad(amountMinor: number): string {

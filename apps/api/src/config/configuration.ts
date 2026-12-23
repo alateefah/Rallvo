@@ -23,6 +23,7 @@ export default () => {
       webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
       priceGroupPass: process.env.STRIPE_PRICE_GROUP_PASS,
       mode: getStripeMode(process.env.STRIPE_SECRET_KEY),
+      automaticTax: flag(process.env.STRIPE_AUTOMATIC_TAX),
     },
     payments: {
       // The 5-minute reconcile sweep. Off under Jest unless asked for; on everywhere else.

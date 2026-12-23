@@ -35,6 +35,7 @@ export class FakePaymentProvider implements PaymentProvider {
     type: 'one_time',
     active: true,
     livemode: false,
+    taxBehavior: 'exclusive',
   };
   expireResult: ExpireResult = 'expired';
   retrieveResult: CheckoutSessionDetails = {

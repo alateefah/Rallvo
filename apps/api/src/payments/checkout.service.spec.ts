@@ -14,7 +14,9 @@ const payment = {
 const p2002 = () =>
   new Prisma.PrismaClientKnownRequestError('x', { code: 'P2002', clientVersion: 'test' });
 
-function build(opts: { findMany?: jest.Mock } = {}) {
+function build(
+  opts: { findMany?: jest.Mock; automaticTax?: boolean; taxBehavior?: string | null } = {},
+) {
   const provider = {
     getPrice: jest.fn().mockResolvedValue({
       unitAmount: 1499,
@@ -22,6 +24,7 @@ function build(opts: { findMany?: jest.Mock } = {}) {
       type: 'one_time',
       active: true,
       livemode: false,
+      taxBehavior: opts.taxBehavior === undefined ? 'exclusive' : opts.taxBehavior,
     }),
     createCheckout: jest.fn().mockResolvedValue({ sessionId: 'cs_1', url: 'https://x.test/c' }),
   };
@@ -29,7 +32,8 @@ function build(opts: { findMany?: jest.Mock } = {}) {
     payment: { findMany: opts.findMany ?? jest.fn().mockResolvedValue([]), update: jest.fn() },
   };
   const config = {
-    get: (key: string) => (key === 'stripe.priceGroupPass' ? 'price_x' : undefined),
+    get: (key: string) =>
+      ({ 'stripe.priceGroupPass': 'price_x', 'stripe.automaticTax': opts.automaticTax })[key],
     getOrThrow: (key: string) =>
       ({ appEnv: 'local', webUrl: 'https://web.test', 'stripe.priceGroupPass': 'price_x' })[key],
   };
@@ -77,5 +81,28 @@ describe('CheckoutService.start', () => {
     const { service, begin } = build({ findMany });
     await expect(service.start('org1', 'o1')).rejects.toThrow('db down');
     expect(begin).not.toHaveBeenCalled();
+  });
+
+  it.each(['inclusive', 'unspecified', null])(
+    'refuses a Price whose tax behavior is %s: 503, no Payment, no session',
+    async (taxBehavior) => {
+      const { service, begin, provider } = build({ taxBehavior });
+      await expect(service.start('org1', 'o1')).rejects.toMatchObject({ status: 503 });
+      expect(begin).not.toHaveBeenCalled();
+      expect(provider.createCheckout).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])('automatic tax config %s is passed to the provider as %s', async (config, sent) => {
+    const { service, begin, provider } = build({ automaticTax: config });
+    begin.mockResolvedValue({ payment, reused: true });
+    await service.start('org1', 'o1');
+    expect(provider.createCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ automaticTax: sent }),
+    );
   });
 });

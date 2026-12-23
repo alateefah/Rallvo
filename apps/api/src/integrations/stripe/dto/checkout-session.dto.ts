@@ -9,6 +9,8 @@ export interface PriceInfo {
   type: 'one_time' | 'recurring';
   active: boolean;
   livemode: boolean;
+  /** Stripe's `tax_behavior`; null when absent or not recognised. */
+  taxBehavior: 'exclusive' | 'inclusive' | 'unspecified' | null;
 }
 
 export interface SessionLookup {

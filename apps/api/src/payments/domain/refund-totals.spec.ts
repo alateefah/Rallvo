@@ -26,6 +26,11 @@ describe('refundStatusFor', () => {
     expect(refundStatusFor(1499, 2000)).toBe('refunded');
   });
 
+  it('measures a full refund against the tax-inclusive amount charged', () => {
+    expect(refundStatusFor(1694, 1499)).toBe('partially_refunded');
+    expect(refundStatusFor(1694, 1694)).toBe('refunded');
+  });
+
   it('never calls anything refunded when the charged amount is unknown or zero', () => {
     expect(refundStatusFor(null, 500)).toBeNull();
     expect(refundStatusFor(0, 0)).toBeNull();
