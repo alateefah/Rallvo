@@ -18,22 +18,21 @@ const MOMENTS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="scroll-mt-6 bg-cream">
-      <div className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-28">
-        <p className="eyebrow text-coral-ink">How it works</p>
-        <h2 className="mt-4 max-w-2xl text-4xl font-bold tracking-tight md:text-5xl">
-          “Wait, who has Mia?” Now you can just check.
+    <section id="how" className="scroll-mt-6 bg-ink font-home-sans">
+      <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+        <h2 className="max-w-[18ch] font-home-display font-normal text-cream text-[clamp(2rem,3.5vw+0.5rem,3.5rem)] leading-[1.1]">
+          “Wait, who has Mia?” Now you can just check
         </h2>
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
+        <div className="mt-12 border-t-[1.5px] border-coral">
           {MOMENTS.map((moment) => (
             <div
               key={moment.lead}
-              className="rounded-3xl border border-line-soft bg-white p-7 shadow-soft"
+              className="grid gap-4 border-b border-ink-rule py-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-12"
             >
-              <p className="text-lg font-bold">{moment.pain}</p>
-              <div className="mt-5 border-t border-line-soft pt-5">
-                <p className="font-bold text-teal-deep">{moment.lead}</p>
-                <p className="mt-1 leading-7 text-ink/75">{moment.body}</p>
+              <p className="font-home-display text-2xl text-cream">{moment.pain}</p>
+              <div>
+                <p className="font-medium text-cream">{moment.lead}</p>
+                <p className="mt-1 leading-7 text-mint-ink">{moment.body}</p>
               </div>
             </div>
           ))}

@@ -1,31 +1,15 @@
 import Link from 'next/link';
+import { HOME_BUTTON_PRIMARY, HOME_BUTTON_SECONDARY } from './home-styles';
 import { formatCad, GROUP_PASS } from '@rallvo/shared';
 
-function Check({ className }: { className: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className={`mt-0.5 h-[18px] w-[18px] shrink-0 ${className}`}
-    >
-      <path
-        d="M5 12l5 5 9-10"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+const H2 =
+  'font-home-display font-normal text-cream text-[clamp(2rem,3.5vw+0.5rem,3.5rem)] leading-[1.1]';
 
-function Points({ items, checkClass }: { items: string[]; checkClass: string }) {
+function Points({ items }: { items: string[] }) {
   return (
-    <ul className="mt-6 flex flex-col gap-3 leading-6">
+    <ul className="mt-8 border-t border-sage leading-7 text-mint-ink">
       {items.map((item) => (
-        <li key={item} className="flex gap-2.5">
-          <Check className={checkClass} />
+        <li key={item} className="border-b border-ink-rule py-4">
           {item}
         </li>
       ))}
@@ -49,36 +33,29 @@ export function AudienceSplit() {
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
-      <div className="grid gap-5 md:grid-cols-2">
-        <div id="families" className="flex scroll-mt-6 flex-col rounded-3xl bg-sand p-7 md:p-10">
-          <p className="eyebrow text-coral-deep">For families</p>
-          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight">
-            Everyone on the trip knows who has the kids.
-          </h2>
-          <Points items={familyPoints} checkClass="text-coral-deep" />
+    <section className="border-t border-ink-rule bg-ink-2 font-home-sans">
+      <div className="mx-auto grid max-w-7xl gap-16 px-5 py-20 md:grid-cols-2 md:gap-12 md:px-8 md:py-28">
+        <div id="families" className="flex scroll-mt-6 flex-col">
+          <h2 className={H2}>For families</h2>
+          <p className="mt-4 text-lg text-cream">Everyone on the trip knows who has the kids</p>
+          <Points items={familyPoints} />
           <Link
             href="/demo"
-            className="mt-8 inline-flex min-h-12 items-center self-start rounded-full bg-ink px-6 py-3 font-bold text-white"
+            className={`mt-8 inline-flex items-center self-start ${HOME_BUTTON_PRIMARY}`}
           >
-            Explore the demo →
+            Explore the demo
           </Link>
         </div>
 
-        <div
-          id="partners"
-          className="flex scroll-mt-6 flex-col rounded-3xl bg-ink p-7 text-white md:p-10"
-        >
-          <p className="eyebrow text-coral-light">For resorts &amp; attractions</p>
-          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight">
-            A calmer day for families, and for your staff.
-          </h2>
-          <Points items={resortPoints} checkClass="text-coral-light" />
+        <div id="partners" className="flex scroll-mt-6 flex-col">
+          <h2 className={H2}>For resorts &amp; attractions</h2>
+          <p className="mt-4 text-lg text-cream">A calmer day for families, and for your staff</p>
+          <Points items={resortPoints} />
           <Link
             href="#contact"
-            className="mt-8 inline-flex min-h-12 items-center self-start rounded-full bg-white px-6 py-3 font-bold text-ink"
+            className={`mt-8 inline-flex items-center self-start ${HOME_BUTTON_SECONDARY}`}
           >
-            Talk to us about a pilot →
+            Talk to us about a pilot
           </Link>
         </div>
       </div>

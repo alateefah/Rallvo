@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import { formatCad, GROUP_PASS } from '@rallvo/shared';
 import HomePage, { metadata, viewport } from './page';
 import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import PrivacyPage from './privacy/page';
@@ -48,17 +49,31 @@ describe('HomePage with the API configured', () => {
   });
 
   it('spot-checks the approved copy', () => {
-    render(<HomePage />);
+    const { container } = render(<HomePage />);
     for (const heading of [
       'Who has the kids, and since when',
-      'Everyone on the trip knows who has the kids.',
-      'A calmer day for families, and for your staff.',
-      '“Wait, who has Mia?” Now you can just check.',
+      'For families',
+      '“Wait, who has Mia?” Now you can just check',
       'Bring Rallvo to your guests.',
       'Questions',
     ]) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     }
+    expect(
+      within(container.querySelector('#partners') as HTMLElement).getByRole('heading', {
+        level: 2,
+        name: 'For resorts & attractions',
+      }),
+    ).toBeInTheDocument();
+    for (const lead of [
+      'Everyone on the trip knows who has the kids',
+      'A calmer day for families, and for your staff',
+    ]) {
+      expect(screen.getByText(lead)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: lead })).toBeNull();
+    }
+    expect(screen.queryByText('How it works', { selector: 'p' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'How it works' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /^Explore the demo( →)?$/ })).toHaveLength(3);
     expect(
       screen.getByText(
@@ -75,7 +90,7 @@ describe('HomePage with the API configured', () => {
       'href',
       '#contact',
     );
-    expect(screen.getByRole('link', { name: 'Talk to us about a pilot →' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Talk to us about a pilot' })).toHaveAttribute(
       'href',
       '#contact',
     );
@@ -86,6 +101,23 @@ describe('HomePage with the API configured', () => {
     expect(screen.getAllByText('Available when sign-up opens.')).toHaveLength(1);
     expect(screen.getByText('+ applicable taxes')).toBeInTheDocument();
     expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
+  });
+
+  it('keeps every family and resort point', () => {
+    render(<HomePage />);
+    for (const point of [
+      "Start an outing for your trip and invite the adults you're travelling with.",
+      'Ask “Can someone watch Mia?” and see who said yes, and when.',
+      'Every update says who shared it and how long ago. Old ones are marked out of date.',
+      "Children don't need a phone or an account.",
+      `One payment of ${formatCad(GROUP_PASS.amountMinor)} covers the whole group for up to ${GROUP_PASS.maxDurationDays} days.`,
+      'Families who split up between pools, dining and activities stay coordinated in one place.',
+      "Works alongside your kids' club, lifeguards and staff procedures, never instead of them.",
+      'Nothing to install or hand out: guests use their own phones.',
+      "We're choosing a few pilot partners. Start with one property.",
+    ]) {
+      expect(screen.getByText(point)).toBeInTheDocument();
+    }
   });
 
   it('keeps the sections in the approved order', () => {
