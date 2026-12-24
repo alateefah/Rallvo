@@ -1,20 +1,20 @@
 import Link from 'next/link';
 import { Brand } from '@/components/brand';
-import { HOME_BUTTON_SECONDARY, HOME_FOCUS } from './home-styles';
+import { GALLERY_BUTTON_QUIET, GALLERY_FOCUS } from './home-styles';
 import type { SiteTone } from './site-footer';
 
-const NAV_LINK = `font-medium text-mint-ink transition-colors hover:text-cream motion-reduce:transition-none ${HOME_FOCUS}`;
+const NAV_LINK = `font-medium text-ink-soft transition-colors hover:text-ink motion-reduce:transition-none ${GALLERY_FOCUS}`;
 
 export function SiteNav({ tone = 'default' }: { tone?: SiteTone }) {
-  if (tone === 'dark') {
+  if (tone === 'home') {
     return (
-      <div className="border-b border-ink-rule bg-ink text-cream">
+      <div className="border-b border-rule bg-cream text-ink">
         <nav
           aria-label="Site"
           className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-8"
         >
-          <Link href="/" aria-label="Rallvo home" className={HOME_FOCUS}>
-            <Brand inverse />
+          <Link href="/" aria-label="Rallvo home" className={GALLERY_FOCUS}>
+            <Brand weight="medium" />
           </Link>
           <div className="hidden items-center gap-8 text-sm md:flex">
             <Link href="#how" className={NAV_LINK}>
@@ -30,10 +30,7 @@ export function SiteNav({ tone = 'default' }: { tone?: SiteTone }) {
               Pricing
             </Link>
           </div>
-          <Link
-            href="/demo"
-            className={`inline-flex items-center text-sm ${HOME_BUTTON_SECONDARY}`}
-          >
+          <Link href="/demo" className={`inline-flex items-center text-sm ${GALLERY_BUTTON_QUIET}`}>
             Try the demo
           </Link>
         </nav>

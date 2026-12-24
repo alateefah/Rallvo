@@ -1,6 +1,14 @@
-export function Brand({ inverse = false }: { inverse?: boolean }) {
+export function Brand({
+  inverse = false,
+  weight = 'bold',
+}: {
+  inverse?: boolean;
+  weight?: 'bold' | 'medium';
+}) {
   return (
-    <span className="inline-flex items-center gap-2 font-bold tracking-tight">
+    <span
+      className={`inline-flex items-center gap-2 ${weight === 'medium' ? 'font-medium' : 'font-bold'} tracking-tight`}
+    >
       <span
         className={`grid h-9 w-9 place-items-center rounded-full ${
           inverse ? 'bg-cream text-ink' : 'bg-ink text-cream'

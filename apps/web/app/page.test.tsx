@@ -17,6 +17,8 @@ const ALLOWED = [
   '/terms',
   '/',
   'mailto:hello@rallvo.com',
+  'https://commons.wikimedia.org/wiki/File:Swimming_Pool_in_a_hotel_in_Tamil_Nadu_03.jpg',
+  'https://creativecommons.org/licenses/by-sa/4.0/',
 ];
 const original = process.env.NEXT_PUBLIC_API_URL;
 

@@ -26,7 +26,7 @@ export const viewport: Viewport = { themeColor: '#17352F' };
 export default function HomePage() {
   return (
     <div data-testid="home" className={`${homeFontVariables} font-home-sans bg-ink text-mint-ink`}>
-      <SiteNav tone="dark" />
+      <SiteNav tone="home" />
       <main>
         <Hero />
         <AudienceSplit />
@@ -35,7 +35,7 @@ export default function HomePage() {
         <ContactSection apiUrl={getContactApiUrl()} />
         <Questions />
       </main>
-      <SiteFooter tone="dark" />
+      <SiteFooter tone="home" />
     </div>
   );
 }
