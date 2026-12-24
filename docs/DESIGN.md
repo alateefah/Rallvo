@@ -53,20 +53,61 @@ failures.
 Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
 Lower values fail contrast.
 
+### 3.1 Gallery surfaces (homepage)
+
+The homepage uses the **Gallery** direction (approved 2026-12-24, see §9): a light cream page with
+hairline rules, the outing card on a matted resort photograph, one `sand` panel and one ink band
+(contact). App screens keep today's palette.
+
+| Token         | Hex       | Use                                                      | Contrast                                           |
+| ------------- | --------- | -------------------------------------------------------- | -------------------------------------------------- |
+| `cream`       | `#FBFAF6` | Page ground                                              |                                                    |
+| `card`        | `#FFFEFB` | The photo mat, the outing card, the contact form card    |                                                    |
+| `rule`        | `#DCD5C5` | Hairlines between rows and sections. Decorative only     |                                                    |
+| `ink`         | `#17352F` | Headings, strong text, primary button fill, the ink band | 12.67:1 on `cream`                                 |
+| `ink-soft`    | `#2F4943` | Body text                                                | 9.33:1 on `cream`, 8.00:1 on `sand`                |
+| `muted`       | `#5B6B66` | Labels, captions, secondary text                         | 5.38:1 on `cream`, 4.61:1 on `sand`                |
+| `on-ink`      | `#DCE5E1` | Body text on the ink band                                | 10.30:1 on `ink`                                   |
+| `coral-ink`   | `#C33613` | Link underlines and the focus ring on light grounds      | 5.21:1 on `cream`; not for text on `sand` (4.47:1) |
+| `coral-light` | `#F3947D` | Link underline and focus ring on the ink band            | 5.89:1 on `ink`                                    |
+
+Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The out-of-date row is the
+§5 style: `stale` on `stale-tint` (6.75:1) with the dashed `stale-border`. One soft card shadow is allowed on
+the photo mat, the outing card and the contact form card, nowhere else.
+
 ## 4. Type, spacing, shape
 
-- **Font:** Arial / Helvetica, the system sans. No web font yet.
+- **Fonts** (homepage now; other screens move over as their mockups are approved, and keep Arial
+  until then):
+  - **Sentient Light (300)** for headings, children's names, the price and figures; Regular (400)
+    only where a size needs it. Never bold: hierarchy comes from size and colour.
+  - **Hanken Grotesk** for everything else: 400 body, 500 labels, emphasis and buttons. No 700.
+  - **IBM Plex Mono 400** only for report ages and times ("2 min ago", "Out of date"). This is the
+    product's signature detail: every report age uses it.
+  - Hanken Grotesk and Plex Mono load with `next/font/google`. Sentient (Fontshare, ITF Free Font
+    License) is downloaded at build time (an uncached step, checksums pinned) into a git-ignored
+    folder and loaded with a CSS `@font-face`; its files are never committed (the licence forbids
+    publishing them) and never modified. A failed download fails production builds; elsewhere the
+    build continues and headings fall back to Georgia.
 - **Sizes:**
-  - page title 26–30 px bold (36–40 px on marketing pages);
-  - section title 16–22 px bold;
-  - body 15–16 px, line height 1.5;
-  - small text 12–14 px, never below 12 px;
-  - eyebrow 12 px, weight 800, uppercase, letter spacing 0.16em.
-- **Touch targets:** at least 44 px tall. Primary buttons are 48 px, fully rounded.
-- **Radius:** inputs and small cards 12 px, cards 16 px, large panels 24–32 px, badges full pill.
+  - page title 26–30 px (48–92 px fluid for the homepage headline);
+  - section title 32–56 px fluid on the homepage, 16–22 px in the app;
+  - body 16–17 px, line height 1.6;
+  - small text 13–14 px, never below 12 px.
+- **Labels:** sentence case, untracked, a step smaller than body, in `muted` on the homepage or
+  `slate` in the app. **No eyebrows** (small uppercase labels above headings) and no letter-spaced capitals.
+- **Headings** end without a full stop.
+- **Touch targets:** at least 44 px tall. Primary buttons are 48 px with a **4 px radius**.
+- **Radius:** buttons and badges-with-text 4 px, inputs 0–4 px, cards and panels 0–4 px. Only status
+  dots and avatars are fully round. Sections are separated by 1 px rules, not floating cards.
+- **Shadows:** on the homepage only the one soft card shadow (§3.1); no other shadows.
 - **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
 - **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
-  `coral-tint`, with `role="alert"`, and say what to do next.
+  `coral-tint`, with `role="alert"`, and say what to do next. On the homepage the form sits in a
+  white card on the ink band: underline-only fields (1 px `line` bottom border), the same light
+  error styles (sent: `teal-deep` on `teal-tint`), 4 px radius, and a 2 px `coral-ink` focus ring.
+- **Scope:** the font, label and radius rules above apply to the homepage now. Other screens keep
+  their current look (Arial, the `.eyebrow` class) until their own mockups are approved.
 
 ## 5. Status language and badges
 
@@ -127,3 +168,4 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Homepage pricing section                                                                            | Approved 2026-12-21, built | same                                              |
 | Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22        | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
 | Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
+| Homepage redesign: Gallery direction (Hallmark, option A), type, labels and radius rules            | Approved 2026-12-24        | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |

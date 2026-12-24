@@ -5,8 +5,11 @@
       "cache": false,
       "persistent": true
     },
+    "fonts": {
+      "cache": false
+    },
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "fonts"],
       "outputs": [".next/**", "dist/**"]
     },
     "lint": {

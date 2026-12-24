@@ -1,0 +1,93 @@
+import { render, screen, within } from '@testing-library/react';
+import { Brand } from '@/components/brand';
+import { PHOTO_CREDIT } from './photo-credit';
+import { SiteFooter } from './site-footer';
+import { SiteNav } from './site-nav';
+
+describe('SiteFooter', () => {
+  it("default footer renders today's markup", () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-06-01'));
+    const { container } = render(<SiteFooter />);
+    jest.useRealTimers();
+    expect(container.innerHTML).toMatchSnapshot();
+  });
+  it('default footer is unchanged: tagline shown', () => {
+    render(<SiteFooter />);
+    expect(screen.getByText('Better experiences, together.')).toBeInTheDocument();
+  });
+  it('home footer drops the tagline and keeps the links and copyright', () => {
+    render(<SiteFooter tone="home" />);
+    expect(screen.queryByText('Better experiences, together.')).toBeNull();
+    for (const name of ['Privacy', 'Terms', 'hello@rallvo.com'])
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+    expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
+  });
+  it('home footer shows the photo credit with its two links', () => {
+    render(<SiteFooter tone="home" />);
+    const credit = screen.getByText(/Pool photograph/);
+    expect(credit.textContent).toBe(
+      'Pool photograph: \u201CSwimming Pool in a hotel in Tamil Nadu 03\u201D by Kritzolina, CC BY-SA 4.0, resized and colour-treated, via Wikimedia Commons',
+    );
+    expect(
+      screen.getByRole('link', { name: '\u201CSwimming Pool in a hotel in Tamil Nadu 03\u201D' }),
+    ).toHaveAttribute('href', PHOTO_CREDIT.fileUrl);
+    expect(screen.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+      'href',
+      PHOTO_CREDIT.licenceUrl,
+    );
+  });
+  it('default footer has no photo credit', () => {
+    render(<SiteFooter />);
+    expect(screen.queryByText(/Pool photograph/)).toBeNull();
+  });
+});
+
+describe('SiteNav', () => {
+  it("default nav renders today's markup", () => {
+    const { container } = render(<SiteNav />);
+    expect(container.innerHTML).toMatchSnapshot();
+  });
+  it('home nav keeps the four links and Try the demo, on cream with a hairline', () => {
+    const { container } = render(<SiteNav tone="home" />);
+    const bar = container.firstElementChild as HTMLElement;
+    expect(bar.className).toContain('bg-cream');
+    expect(bar.className).toContain('border-rule');
+    expect(bar.className).not.toContain('bg-ink');
+    expect(bar).toContainElement(screen.getByRole('navigation', { name: 'Site' }));
+    for (const name of [
+      'How it works',
+      'Families',
+      'Resorts & attractions',
+      'Pricing',
+      'Try the demo',
+    ])
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+  });
+});
+
+describe('home tone', () => {
+  it('every link in the home nav and footer has the coral-ink focus outline', () => {
+    const { container } = render(
+      <>
+        <SiteNav tone="home" />
+        <SiteFooter tone="home" />
+      </>,
+    );
+    const links = within(container).getAllByRole('link');
+    expect(links.length).toBeGreaterThanOrEqual(10);
+    for (const link of links) expect(link.className).toContain('focus-visible:outline-coral-ink');
+  });
+  it('home nav and footer use no bold weight', () => {
+    const { container } = render(
+      <>
+        <SiteNav tone="home" />
+        <SiteFooter tone="home" />
+      </>,
+    );
+    expect(container.querySelector('.font-bold, .font-semibold')).toBeNull();
+  });
+  it('Brand keeps font-bold by default', () => {
+    const { container } = render(<Brand />);
+    expect(container.querySelector('.font-bold')).not.toBeNull();
+  });
+});

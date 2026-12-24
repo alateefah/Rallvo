@@ -1,3 +1,5 @@
+import { GALLERY_FOCUS } from './home-styles';
+
 const QUESTIONS = [
   [
     'Does Rallvo track children?',
@@ -15,19 +17,22 @@ const QUESTIONS = [
 
 export function Questions() {
   return (
-    <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
-      <div className="grid gap-10 lg:grid-cols-[.55fr_1.45fr]">
-        <h2 className="text-4xl font-bold">Questions</h2>
-        <div className="divide-y divide-line-soft border-y border-line-soft">
+    <section className="border-t border-rule bg-cream">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-8 md:py-28">
+        <h2 className="font-home-display text-4xl font-light text-ink">Questions</h2>
+        <div className="border-t border-ink">
           {QUESTIONS.map(([question, answer]) => (
-            <details key={question} className="group py-5">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-bold">
+            <details key={question} className="group border-b border-rule py-5">
+              <summary
+                className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-home-display text-xl font-light text-ink ${GALLERY_FOCUS}`}
+              >
                 {question}
-                <span className="text-coral-ink transition group-open:rotate-45" aria-hidden="true">
-                  +
+                <span className="text-coral-ink" aria-hidden="true">
+                  <span className="group-open:hidden">+</span>
+                  <span className="hidden group-open:inline">–</span>
                 </span>
               </summary>
-              <p className="max-w-2xl pt-3 leading-7 text-ink/75">{answer}</p>
+              <p className="max-w-[56ch] pt-3 leading-7 text-ink-soft">{answer}</p>
             </details>
           ))}
         </div>

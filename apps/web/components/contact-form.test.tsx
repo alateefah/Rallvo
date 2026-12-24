@@ -177,4 +177,89 @@ describe('ContactForm', () => {
       '/privacy',
     );
   });
+
+  it('field errors use the light error style with role alert', async () => {
+    const user = userEvent.setup();
+    render(<ContactForm apiUrl="https://api.example.com" />);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const alert = screen.getAllByRole('alert')[0];
+    expect(alert).toHaveClass('text-coral-deep', 'bg-coral-tint', 'rounded');
+  });
+
+  it('a 429 shows the same light style', async () => {
+    const user = userEvent.setup();
+    submit.mockResolvedValue({ kind: 'rate_limited' });
+    const { container } = render(<ContactForm apiUrl="https://api.example.com" />);
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('alert');
+    const failed = container.querySelector('#contact-failed') as HTMLElement;
+    expect(failed).toHaveClass('text-coral-deep', 'bg-coral-tint', 'rounded');
+    expect(screen.getByRole('link', { name: 'hello@rallvo.com' })).toHaveAttribute(
+      'href',
+      'mailto:hello@rallvo.com',
+    );
+  });
+
+  it('the sent message is a light status panel that wraps long names', async () => {
+    const user = userEvent.setup();
+    submit.mockResolvedValue({ kind: 'sent' });
+    const { container } = render(<ContactForm apiUrl="https://api.example.com" />);
+    await fillAll(user, 'A'.repeat(CONTACT_LIMITS.name));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('status');
+    const sent = container.querySelector('#contact-sent') as HTMLElement;
+    expect(sent).toHaveAttribute('role', 'status');
+    expect(sent).toHaveClass('break-words', 'text-teal-deep', 'bg-teal-tint', 'rounded');
+    const first = sent.querySelector('p') as HTMLElement;
+    expect(first).toHaveClass('font-medium');
+    expect(first).not.toHaveClass('font-bold');
+    expect(first).not.toHaveClass('font-semibold');
+  });
+
+  it('controls use the coral-ink outline and no ring', () => {
+    render(<ContactForm apiUrl="https://api.example.com" />);
+    const controls = [
+      screen.getByLabelText('Your name'),
+      screen.getByLabelText('Message (optional)'),
+      screen.getByRole('button', { name: 'Send' }),
+    ];
+    for (const el of controls) {
+      expect(el).toHaveClass('focus-visible:ring-0', 'focus-visible:outline-coral-ink');
+      expect(el).toHaveClass('disabled:opacity-50');
+      expect(el).not.toHaveClass('focus-visible:ring-2');
+    }
+    expect(controls[2]).toHaveClass('bg-ink');
+  });
+
+  it('fields are underlined light inputs', () => {
+    render(<ContactForm apiUrl="https://api.example.com" />);
+    for (const label of ['Your name', 'Message (optional)']) {
+      expect(screen.getByLabelText(label)).toHaveClass(
+        'rounded-none',
+        'border-0',
+        'border-b',
+        'border-line',
+        'bg-transparent',
+        'text-ink',
+      );
+    }
+  });
+
+  it('the privacy line is muted with a coral-ink underlined link', () => {
+    render(<ContactForm apiUrl="https://api.example.com" />);
+    const link = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(link).toHaveClass('decoration-coral-ink');
+    expect(link.parentElement).toHaveClass('text-muted');
+  });
+
+  it('uses no bold weights anywhere in the form', async () => {
+    const user = userEvent.setup();
+    submit.mockResolvedValue({ kind: 'failed' });
+    const { container } = render(<ContactForm apiUrl="https://api.example.com" />);
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('alert');
+    expect(container.querySelector('.font-bold, .font-semibold')).toBeNull();
+  });
 });

@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CONTACT_LIMITS } from '@rallvo/shared';
+import {
+  GALLERY_BUTTON_PRIMARY,
+  GALLERY_FOCUS,
+  GALLERY_LINK,
+} from '@/components/landing/home-styles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,15 +21,16 @@ import {
 const FIELD_ORDER: ContactField[] = ['name', 'email', 'organisation', 'message'];
 const EMPTY: ContactInput = { name: '', email: '', organisation: '', message: '', website: '' };
 
-const ERROR_CLASS = 'mt-2 rounded-xl bg-coral-tint px-3 py-2 text-sm text-coral-deep';
-const TEXTAREA_CLASS =
-  'min-h-28 w-full rounded-xl border border-line bg-white px-3.5 py-3 text-base text-ink placeholder:text-slate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-60 aria-[invalid=true]:border-coral-deep';
+const ERROR_CLASS = 'mt-2 rounded bg-coral-tint px-3 py-2 text-sm text-coral-deep';
+const FIELD_CLASS = `rounded-none border-0 border-b border-line bg-transparent px-0 text-ink hover:border-ink focus-visible:border-ink placeholder:text-muted aria-[invalid=true]:border-coral-deep disabled:opacity-50 ${GALLERY_FOCUS}`;
+const TEXTAREA_CLASS = `min-h-28 w-full py-3 text-base ${FIELD_CLASS}`;
+const LABEL_CLASS = 'text-sm font-medium text-ink';
 
 function FailedLine() {
   return (
     <>
       That didn&apos;t go through. Try again, or email{' '}
-      <a href="mailto:hello@rallvo.com" className="font-bold underline">
+      <a href="mailto:hello@rallvo.com" className={GALLERY_LINK}>
         hello@rallvo.com
       </a>
       .
@@ -36,7 +42,7 @@ function RateLimitedLine() {
   return (
     <>
       Too many messages. Please email{' '}
-      <a href="mailto:hello@rallvo.com" className="font-bold underline">
+      <a href="mailto:hello@rallvo.com" className={GALLERY_LINK}>
         hello@rallvo.com
       </a>{' '}
       instead.
@@ -102,9 +108,9 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
         id="contact-sent"
         role="status"
         tabIndex={-1}
-        className="break-words rounded-2xl bg-teal-tint p-6 text-teal-deep"
+        className="break-words rounded bg-teal-tint p-6 text-teal-deep"
       >
-        <p className="font-bold">Thanks, {sent.name}. Your message is with us.</p>
+        <p className="font-medium">Thanks, {sent.name}. Your message is with us.</p>
         <p className="mt-1">We&apos;ll reply by email to {sent.email}.</p>
       </div>
     );
@@ -128,23 +134,42 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="contact-name">Your name</Label>
-        <Input autoComplete="name" {...fieldProps('name')} />
-        {error('name')}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <div className="space-y-2">
+          <Label className={LABEL_CLASS} htmlFor="contact-name">
+            Your name
+          </Label>
+          <Input className={FIELD_CLASS} autoComplete="name" {...fieldProps('name')} />
+          {error('name')}
+        </div>
+        <div className="space-y-2">
+          <Label className={LABEL_CLASS} htmlFor="contact-email">
+            Work email
+          </Label>
+          <Input
+            className={FIELD_CLASS}
+            type="email"
+            autoComplete="email"
+            {...fieldProps('email')}
+          />
+          {error('email')}
+        </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="contact-email">Work email</Label>
-        <Input type="email" autoComplete="email" {...fieldProps('email')} />
-        {error('email')}
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="contact-organisation">Resort or attraction</Label>
-        <Input autoComplete="organization" {...fieldProps('organisation')} />
+        <Label className={LABEL_CLASS} htmlFor="contact-organisation">
+          Resort or attraction
+        </Label>
+        <Input
+          className={FIELD_CLASS}
+          autoComplete="organization"
+          {...fieldProps('organisation')}
+        />
         {error('organisation')}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="contact-message">Message (optional)</Label>
+        <Label className={LABEL_CLASS} htmlFor="contact-message">
+          Message (optional)
+        </Label>
         <textarea className={TEXTAREA_CLASS} {...fieldProps('message')} />
         {error('message')}
       </div>
@@ -164,12 +189,16 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
           {failed === 'rate_limited' ? <RateLimitedLine /> : <FailedLine />}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={sending}>
+      <Button
+        type="submit"
+        className={`w-full md:w-auto ${GALLERY_BUTTON_PRIMARY}`}
+        disabled={sending}
+      >
         {sending ? 'Sending…' : 'Send'}
       </Button>
-      <p className="text-sm text-slate">
+      <p className="text-sm text-muted">
         We use your details only to reply to you. See our{' '}
-        <a href="/privacy" className="font-bold underline">
+        <a href="/privacy" className={GALLERY_LINK}>
           Privacy policy
         </a>
         .
