@@ -39,13 +39,25 @@ export interface QueryRedactor {
  * @param paramValues the request's route parameter values (`req.params`). Error
  *   messages built from them, such as "no outing for <id>", get them redacted in
  *   logs and Sentry too, since a path value can be an email or a name.
+ * @param bodyValues the request body's top-level string values, redacted the same way.
  */
 export function buildQueryRedactor(
   rawUrl: string,
   path: string,
   paramValues: readonly string[] = [],
+  bodyValues: readonly string[] = [],
 ): QueryRedactor {
   const sensitiveValues: string[] = [];
+  // Submitted fields (a contact form's name and email) can be echoed by a failing database call;
+  // the trimmed, lower-cased and JSON-escaped forms are what the service stores or an error quotes.
+  for (const value of bodyValues) {
+    const trimmed = value.trim();
+    // The JSON-escaped form is how a validation error quotes a value holding a quote or newline.
+    const escaped = JSON.stringify(trimmed).slice(1, -1);
+    for (const form of [value, trimmed, trimmed.toLowerCase(), escaped]) {
+      if (form.length >= MIN_BARE_VALUE_LENGTH) sensitiveValues.push(form);
+    }
+  }
   for (const value of paramValues) {
     for (const form of [value, safeDecode(value), encodeURIComponent(value)]) {
       if (form.length >= MIN_BARE_VALUE_LENGTH) sensitiveValues.push(form);

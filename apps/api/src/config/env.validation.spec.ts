@@ -190,6 +190,24 @@ describe('validateEnv', () => {
         );
         expect(() => validateEnv({ APP_ENV: 'local' })).not.toThrow();
       });
+
+      it.each(['false', '0', 'true', '', ' ', '-1', '1.5', 'yes'])(
+        'refuses TRUST_PROXY=%j on staging and production',
+        (value) => {
+          for (const appEnv of ['staging', 'production']) {
+            expect(() => validateEnv({ ...deployed, APP_ENV: appEnv, TRUST_PROXY: value })).toThrow(
+              /TRUST_PROXY/,
+            );
+          }
+        },
+      );
+
+      it.each(['1', '2', '10'])('accepts TRUST_PROXY=%s on staging and production', (value) => {
+        expect(() => validateEnv({ ...deployed, TRUST_PROXY: value })).not.toThrow();
+        expect(() =>
+          validateEnv({ ...deployed, APP_ENV: 'production', TRUST_PROXY: value }),
+        ).not.toThrow();
+      });
     });
 
     it('rejects an unknown APP_ENV', () => {
@@ -315,7 +333,7 @@ describe('validateEnv', () => {
       expect(() => validateEnv(staging)).toThrow(/TRUST_PROXY must be set/);
       expect(() => validateEnv({ ...staging, TRUST_PROXY: '' })).toThrow(/TRUST_PROXY must be set/);
       expect(() => validateEnv({ ...staging, TRUST_PROXY: '1' })).not.toThrow();
-      expect(() => validateEnv({ ...staging, TRUST_PROXY: 'false' })).not.toThrow();
+      expect(() => validateEnv({ ...staging, TRUST_PROXY: 'false' })).toThrow(/TRUST_PROXY/);
       // Not required locally. Required on staging and production even with the organizer app off.
       expect(() => validateEnv({ ...staging, APP_ENV: 'local' })).not.toThrow();
       expect(() => validateEnv({ ...staging, ORGANIZER_APP_ENABLED: 'false' })).toThrow(

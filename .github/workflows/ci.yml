@@ -39,12 +39,13 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      # Fails until the founder fills in apps/web/lib/legal.ts.
       - run: pnpm test
-        env:
-          LEGAL_VALUES_REQUIRED: '1'
       - run: pnpm test:integration
       - run: pnpm build
       # Local dev runs the API with @rallvo/shared loaded from TypeScript source.
       - run: node -e "require('@rallvo/shared')"
         working-directory: apps/api
+      # Last, so every other check reports first. Fails until the founder fills in apps/web/lib/legal.ts.
+      - run: pnpm --filter @rallvo/web exec jest lib/legal.test.ts
+        env:
+          LEGAL_VALUES_REQUIRED: '1'

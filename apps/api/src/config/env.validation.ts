@@ -169,8 +169,17 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
     // Behind a load balancer every client would otherwise share one IP: one rate-limit bucket.
     problems.push('TRUST_PROXY must be set explicitly on staging and production');
   }
-  if (isSet(trustProxy) && trustProxy !== 'false' && !/^\d+$/.test(String(trustProxy))) {
-    problems.push('TRUST_PROXY must be false or a number of proxy hops');
+  if (isSet(trustProxy)) {
+    if (appEnv !== 'local') {
+      if (!/^[1-9]\d*$/.test(String(trustProxy))) {
+        // false, 0 or true would key every visitor to the load balancer's IP (or trust any header).
+        problems.push(
+          'TRUST_PROXY must be a positive number of proxy hops (e.g. 1) on staging and production',
+        );
+      }
+    } else if (trustProxy !== 'false' && !/^\d+$/.test(String(trustProxy))) {
+      problems.push('TRUST_PROXY must be false or a number of proxy hops');
+    }
   }
   validatePositiveInt(env, 'MAX_FUTURE_UNPAID_OUTINGS', problems);
   validatePositiveInt(env, 'OUTING_CREATES_PER_HOUR', problems);

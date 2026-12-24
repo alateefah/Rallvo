@@ -68,11 +68,15 @@ describe('submitContactRequest', () => {
   it.each([
     ['400 without fields', 400, { message: 'bad' }],
     ['403', 403, {}],
-    ['429', 429, {}],
     ['500', 500, {}],
   ])('returns failed for %s', async (_label, status, body) => {
     respond(status, body);
     expect(await submitContactRequest(URL_BASE, input)).toEqual({ kind: 'failed' });
+  });
+
+  it('returns rate_limited for 429', async () => {
+    respond(429, {});
+    expect(await submitContactRequest(URL_BASE, input)).toEqual({ kind: 'rate_limited' });
   });
 
   it('returns failed for a non-JSON body', async () => {

@@ -1,7 +1,10 @@
 import type { ContactErrors, ContactField, ContactInput } from './contact-validation';
 
 export type ContactResult =
-  { kind: 'sent' } | { kind: 'invalid'; fields: ContactErrors } | { kind: 'failed' };
+  | { kind: 'sent' }
+  | { kind: 'invalid'; fields: ContactErrors }
+  | { kind: 'rate_limited' }
+  | { kind: 'failed' };
 
 const FIELDS: ContactField[] = ['name', 'email', 'organisation', 'message'];
 
@@ -50,6 +53,7 @@ export async function submitContactRequest(
       signal: controller.signal,
     });
     if (response.ok) return { kind: 'sent' };
+    if (response.status === 429) return { kind: 'rate_limited' };
     if (response.status === 400) {
       const fields = pickFields(await response.json());
       if (fields) return { kind: 'invalid', fields };

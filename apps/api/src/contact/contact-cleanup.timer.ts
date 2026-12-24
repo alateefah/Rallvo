@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CONTACT_RETENTION_MONTHS } from '@rallvo/shared';
 import { CLOCK } from '../common/clock';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -52,14 +53,19 @@ export class ContactCleanupTimer implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     try {
       // A transaction-scoped advisory lock is released with the transaction, whichever pooled
-      // connection ran it. The delete itself uses another connection.
+      // connection ran it. The delete runs on the same transaction client, so the lock really
+      // covers it.
       await this.prisma.$transaction(
         async (tx) => {
           const rows = await tx.$queryRaw<
             Array<{ locked: boolean }>
           >`SELECT pg_try_advisory_xact_lock(${CONTACT_CLEANUP_LOCK_KEY}::bigint) AS locked`;
           if (rows[0]?.locked !== true) return;
-          const deleted = await this.contact.deleteExpired(this.now());
+          const deleted = await this.contact.deleteExpired(
+            this.now(),
+            CONTACT_RETENTION_MONTHS,
+            tx,
+          );
           this.logger.log({ event: 'contact_cleanup', deleted });
         },
         { timeout: SWEEP_TIMEOUT_MS, maxWait: 5_000 },

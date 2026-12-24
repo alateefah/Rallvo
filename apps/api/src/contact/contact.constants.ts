@@ -6,6 +6,13 @@ export const CONTACT_THROTTLE = {
   email: { limit: 3, ttl: 24 * 60 * 60 * 1000 },
 };
 
+/**
+ * One ceiling for every caller together, so a botnet of fresh IPs and emails still hits it. Counts
+ * stored enquiries only (honeypot hits and invalid bodies never reach it). Injected through
+ * CONTACT_TOTAL_CAP so tests can lower it.
+ */
+export const CONTACT_TOTAL_LIMIT = { limit: 50, ttl: 24 * 60 * 60 * 1000 };
+
 /** How long a request waits for the notification email before answering 202 anyway. */
 export const CONTACT_NOTIFY_TIMEOUT_MS = 10_000;
 
@@ -29,3 +36,6 @@ export const CONTACT_CLEANUP_STARTUP_DELAY_MS = 60_000;
 export const CONTACT_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 /** Arbitrary key shared by every API instance; only one at a time holds it. Not RECONCILE_LOCK_KEY. */
 export const CONTACT_CLEANUP_LOCK_KEY = 872_141_904;
+
+/** Provider token for the shared WindowCap. */
+export const CONTACT_TOTAL_CAP = Symbol('CONTACT_TOTAL_CAP');

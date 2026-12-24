@@ -32,11 +32,23 @@ function FailedLine() {
   );
 }
 
+function RateLimitedLine() {
+  return (
+    <>
+      Too many messages. Please email{' '}
+      <a href="mailto:hello@rallvo.com" className="font-bold underline">
+        hello@rallvo.com
+      </a>{' '}
+      instead.
+    </>
+  );
+}
+
 export function ContactForm({ apiUrl }: { apiUrl: string }) {
   const [values, setValues] = useState<ContactInput>(EMPTY);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'failed' | 'rate_limited' | null>(null);
   const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
   const inFlight = useRef(false);
   // Focus is requested through state so it runs after the render that shows its target.
@@ -59,7 +71,7 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
     if (inFlight.current) return;
     const clientErrors = validateContact(values);
     setErrors(clientErrors);
-    setFailed(false);
+    setFailed(null);
     if (Object.keys(clientErrors).length > 0) {
       focusFirst(clientErrors);
       return;
@@ -75,7 +87,7 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
         setErrors(result.fields);
         focusFirst(result.fields);
       } else {
-        setFailed(true);
+        setFailed(result.kind === 'rate_limited' ? 'rate_limited' : 'failed');
         setFocusRequest({ id: 'contact-failed' });
       }
     } finally {
@@ -149,7 +161,7 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
       </div>
       {failed && (
         <p id="contact-failed" role="alert" tabIndex={-1} className={ERROR_CLASS}>
-          <FailedLine />
+          {failed === 'rate_limited' ? <RateLimitedLine /> : <FailedLine />}
         </p>
       )}
       <Button type="submit" className="w-full" disabled={sending}>

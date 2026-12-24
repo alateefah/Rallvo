@@ -48,7 +48,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const paramValues = Object.values(request.params ?? {}).filter(
       (value): value is string => typeof value === 'string',
     );
-    const redactor = buildQueryRedactor(rawUrl, path, paramValues);
+    const body: unknown = request.body;
+    const bodyValues =
+      typeof body === 'object' && body !== null && !Array.isArray(body)
+        ? Object.values(body).filter((value): value is string => typeof value === 'string')
+        : [];
+    const redactor = buildQueryRedactor(rawUrl, path, paramValues, bodyValues);
 
     const status =
       exception instanceof HttpException

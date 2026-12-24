@@ -20,7 +20,7 @@ function capturePinoLines(): { lines: Record<string, unknown>[] } {
   return { lines };
 }
 
-function hostFor(url = '/x'): ArgumentsHost {
+function hostFor(url = '/x', body?: unknown): ArgumentsHost {
   const response = { status: () => ({ json: jest.fn() }) };
   const request = {
     method: 'GET',
@@ -29,6 +29,7 @@ function hostFor(url = '/x'): ArgumentsHost {
     path: url.split('?')[0],
     route: { path: '/x' },
     params: {},
+    body,
   };
   return {
     switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }),
@@ -60,5 +61,18 @@ describe('HttpExceptionFilter logging through pino', () => {
     expect(line).toContain('lookup failed');
     expect(line).toContain('[redacted]');
     expect(line).not.toContain('secret');
+  });
+
+  it('logs no submitted body value, plain or JSON-escaped, from an error that echoes them', () => {
+    const body = { name: 'Leaky Larry', email: 'larry@example.com', message: 'Line "one"\ntwo' };
+    const echoed = `failed for ${body.name} <${body.email}> ${JSON.stringify(body.message).slice(1, -1)}`;
+    new HttpExceptionFilter().catch(new Error(echoed), hostFor('/v1/contact', body));
+
+    expect(lines).toHaveLength(1);
+    const line = JSON.stringify(lines[0]);
+    for (const secret of [body.name, body.email, JSON.stringify(body.message).slice(1, -1)]) {
+      expect(line).not.toContain(secret);
+    }
+    expect(line).toContain('[redacted]');
   });
 });

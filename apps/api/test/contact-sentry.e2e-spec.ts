@@ -2,12 +2,18 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@rallvo/database';
 import * as Sentry from '@sentry/nestjs';
+import pino from 'pino';
+import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { createApp } from '../src/app.setup';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { EMAIL_PROVIDER } from '../src/integrations/email/email-provider';
+import { buildHttpLoggerOptions } from '../src/logging/logger-options';
+import { HTTP_LOGGER } from '../src/logging/logging.constants';
 import { buildSentryOptions } from '../src/observability/sentry-options';
 
+const secrets = ['Leaky Larry', 'larry@example.com'];
 const FRONTEND_URL = 'https://app.example.test';
 const ENV: Record<string, string> = {
   APP_ENV: 'local',
@@ -21,9 +27,14 @@ const ENV: Record<string, string> = {
   TRUST_PROXY: '1',
 };
 
+// Built here, away from the secrets, so Sentry's source-context lines for the throwing frame
+// cannot quote the test's own literals.
+const failure = (message: string): Error => new Error(message);
+
 describe('Contact Sentry event (integration)', () => {
   const prisma = new PrismaClient();
   const envelopes: unknown[] = [];
+  const logLines: string[] = [];
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -43,6 +54,16 @@ describe('Contact Sentry event (integration)', () => {
     });
     for (const [k, v] of Object.entries(ENV)) process.env[k] = v;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(HTTP_LOGGER)
+      .useValue(
+        pinoHttp({
+          ...buildHttpLoggerOptions({}),
+          // A real pino logger (the test environment would otherwise silence it).
+          logger: pino({ level: 'info' }, {
+            write: (line: string) => logLines.push(line),
+          } as never),
+        }),
+      )
       .overrideProvider(EMAIL_PROVIDER)
       .useValue({
         send: async () => {
@@ -95,5 +116,33 @@ describe('Contact Sentry event (integration)', () => {
     expect(event.request?.data).toBeUndefined();
     expect(event.request?.headers).toBeUndefined();
     expect(event.user).toBeUndefined();
+  });
+
+  it('a database failure answers 500 and leaks neither name nor email to Sentry or logs', async () => {
+    const prismaService = app.get(PrismaService);
+    jest
+      .spyOn(prismaService.contactRequest, 'create')
+      .mockRejectedValue(failure(`insert failed for ${secrets[0]} <${secrets[1]}>`));
+    envelopes.length = 0;
+    logLines.length = 0;
+    const res = await request(app.getHttpServer())
+      .post('/v1/contact')
+      .set('Origin', FRONTEND_URL)
+      .set('X-Forwarded-For', '10.9.9.10')
+      .send({
+        name: secrets[0],
+        email: secrets[1],
+        organisation: 'Splash Bay',
+        message: 'Secret plan',
+      });
+    await Sentry.flush(2000);
+    jest.restoreAllMocks();
+    expect(res.status).toBe(500);
+    const everything = JSON.stringify(envelopes) + logLines.join('') + JSON.stringify(res.body);
+    // The sink really receives the filter's error line, so "nothing logged" is meaningful.
+    expect(logLines.join('')).toContain('Server error 500');
+    for (const secret of [...secrets, 'Secret plan']) {
+      expect(everything).not.toContain(secret);
+    }
   });
 });

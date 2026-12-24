@@ -8,6 +8,8 @@ import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { createApp } from '../src/app.setup';
+import { CONTACT_TOTAL_CAP } from '../src/contact/contact.constants';
+import { WindowCap } from '../src/contact/domain/window-cap';
 import { EMAIL_PROVIDER } from '../src/integrations/email/email-provider';
 import { FakeEmailProvider } from '../src/integrations/email/fake-email.provider';
 import { buildHttpLoggerOptions } from '../src/logging/logger-options';
@@ -20,6 +22,7 @@ jest.mock('@sentry/nestjs', () => ({
 
 const FRONTEND_URL = 'https://app.example.test';
 const NOTIFY_TO = 'pilots@example.com';
+const LIFTED_CAP = () => new WindowCap(1_000_000, 24 * 60 * 60 * 1000, () => new Date());
 const BASE_ENV: Record<string, string> = {
   APP_ENV: 'local',
   ORGANIZER_APP_ENABLED: 'false',
@@ -42,6 +45,8 @@ interface Harness {
 async function buildApp(
   env: Record<string, string>,
   provider?: { send: FakeEmailProvider['send'] },
+  /** Replaces the shared daily cap; the main suites lift it so their request count never matters. */
+  cap?: WindowCap,
 ): Promise<Harness> {
   const saved: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(env)) {
@@ -55,7 +60,9 @@ async function buildApp(
     ...buildHttpLoggerOptions({}),
     logger: pino({ level: 'info' }, sink as never),
   });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (cap) builder.overrideProvider(CONTACT_TOTAL_CAP).useValue(cap);
+  const moduleRef = await builder
     .overrideProvider(EMAIL_PROVIDER)
     .useValue(provider ?? fake)
     .overrideProvider(HTTP_LOGGER)
@@ -105,7 +112,7 @@ describe('Contact (integration)', () => {
   const count = () => prisma.contactRequest.count();
 
   beforeAll(async () => {
-    h = await buildApp(BASE_ENV);
+    h = await buildApp(BASE_ENV, undefined, LIFTED_CAP());
   });
   afterAll(async () => {
     await h.close();
@@ -197,11 +204,14 @@ describe('Contact (integration)', () => {
     },
   );
 
-  it('honeypot hits raise one PII-free Sentry warning', async () => {
+  it('honeypot hits send no Sentry event: a structured log line only', async () => {
     const spy = jest.mocked(Sentry.captureMessage);
     await post({ ...validBody(), website: 'http://spam.example.com' }).expect(202);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith('Contact honeypot hit', { level: 'warning' });
+    expect(spy).not.toHaveBeenCalled();
+    const line = h.logs.find((l) => JSON.stringify(l).includes('contact_honeypot'));
+    expect(line).toBeDefined();
+    expect(JSON.stringify(h.logs)).not.toContain('Test Person');
+    expect(JSON.stringify(h.logs)).not.toContain('spam.example.com');
   });
 
   it('a filled honeypot returns 202 and stores and sends nothing, even with invalid fields', async () => {
@@ -285,6 +295,42 @@ describe('Contact notification failure (integration)', () => {
     for (const secret of ['Zed Zebra', 'zed@example.com', 'Zebra Falls', 'We run a lake park']) {
       expect(logs).not.toContain(secret);
     }
+  });
+});
+
+describe('Contact overall cap (integration)', () => {
+  const prisma = new PrismaClient();
+  let h: Harness;
+  const post = poster(() => h);
+
+  beforeAll(async () => {
+    h = await buildApp(BASE_ENV); // the real 50 per day cap
+    await prisma.contactRequest.deleteMany();
+  });
+  afterAll(async () => {
+    await h.close();
+    await prisma.$disconnect();
+  });
+
+  it('honeypot hits and invalid bodies never use the cap; the 51st stored enquiry gets 429', async () => {
+    for (let i = 0; i < 55; i++) {
+      await post({ ...validBody(), website: 'http://spam.example.com' }).expect(202);
+    }
+    for (let i = 0; i < 55; i++) await post(validBody({ name: '' })).expect(400);
+    // Fresh IP and email each time: only the shared cap can stop these.
+    for (let i = 0; i < 50; i++) await post(validBody()).expect(202);
+    const res = await post(validBody()).expect(429);
+    expect(res.body).toMatchObject({ statusCode: 429, path: '/v1/contact' });
+    expect(await prisma.contactRequest.count()).toBe(50);
+  });
+
+  it('does not touch sign-in', async () => {
+    await request(h.app.getHttpServer())
+      .post('/v1/auth/sign-in')
+      .set('X-Forwarded-For', freshIp())
+      .set('Origin', FRONTEND_URL)
+      .send({ email: freshEmail() })
+      .expect((res) => expect(res.status).not.toBe(429));
   });
 });
 

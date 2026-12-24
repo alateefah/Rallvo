@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@rallvo/database';
 import { CONTACT_RETENTION_MONTHS } from '@rallvo/shared';
 import { EMAIL_PROVIDER, type EmailProvider } from '../integrations/email/email-provider';
 import { PrismaService } from '../prisma/prisma.service';
 import { reportContactNotifyFailed } from './contact-alerts';
 import { contactNotificationEmail } from './contact-emails';
 import { CONTACT_NOTIFY_TIMEOUT_MS } from './contact.constants';
+import { isReplyToUsable } from './domain/is-reply-to-usable';
 import { retentionCutoff } from './domain/retention-cutoff';
 import type { CreateContactRequestDto } from './dto/create-contact-request.dto';
 
@@ -45,7 +47,8 @@ export class ContactService {
       try {
         await this.email.send({
           to: notifyTo,
-          replyTo: dto.email,
+          // Only a plain address goes in the header; any other stays in the body.
+          ...(isReplyToUsable(dto.email) && { replyTo: dto.email }),
           ...contactNotificationEmail(row),
         });
       } catch {
@@ -77,15 +80,20 @@ export class ContactService {
 
   /**
    * Deletes enquiries strictly older than the retention period (a row exactly at the cutoff is
-   * kept). Returns the count; 0 without a query while retention is not set.
+   * kept). Returns the count; 0 without a query while retention is not set. Pass `db` to run the
+   * delete on a transaction client (the cleanup sweep does, so it shares the lock's connection).
    */
-  async deleteExpired(now: Date, months: number = CONTACT_RETENTION_MONTHS): Promise<number> {
+  async deleteExpired(
+    now: Date,
+    months: number = CONTACT_RETENTION_MONTHS,
+    db: Pick<Prisma.TransactionClient, 'contactRequest'> = this.prisma,
+  ): Promise<number> {
     const cutoff = retentionCutoff(now, months);
     if (!cutoff) {
       this.logger.warn({ event: 'contact_cleanup_skipped', reason: 'retention_not_set' });
       return 0;
     }
-    const { count } = await this.prisma.contactRequest.deleteMany({
+    const { count } = await db.contactRequest.deleteMany({
       where: { createdAt: { lt: cutoff } },
     });
     return count;

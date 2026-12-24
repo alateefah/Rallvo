@@ -9,8 +9,10 @@ jest.mock('@sentry/nestjs');
 const dto = { name: 'Pilot Person', email: 'pilot@example.com', organisation: 'Splash Bay' };
 const ID = 'req-1';
 
-function build(opts: { send: jest.Mock; notifyTo?: string | undefined }) {
-  const create = jest.fn().mockResolvedValue({ id: ID, ...dto, message: null });
+function build(opts: { send: jest.Mock; notifyTo?: string | undefined; email?: string }) {
+  const create = jest
+    .fn()
+    .mockResolvedValue({ id: ID, ...dto, email: opts.email ?? dto.email, message: null });
   const update = jest.fn().mockResolvedValue({});
   const prisma = { contactRequest: { create, update } };
   const config = { get: jest.fn().mockReturnValue(opts.notifyTo) } as unknown as ConfigService;
@@ -48,6 +50,16 @@ describe('ContactService', () => {
       data: { notifiedAt: expect.any(Date) },
     });
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it('a non-ASCII address sends no replyTo, and the body still holds the address', async () => {
+    const send = jest.fn().mockResolvedValue(undefined);
+    const email = 'josé@resort.ca';
+    const { service } = build({ send, notifyTo: 'pilots@example.com', email });
+    await service.submit({ ...dto, email });
+    const msg = send.mock.calls[0][0];
+    expect(msg).not.toHaveProperty('replyTo');
+    expect(msg.text).toContain(email);
   });
 
   it('a failing send never throws, leaves notifiedAt, alerts once, and logs no PII', async () => {

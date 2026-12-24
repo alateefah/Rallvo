@@ -1,3 +1,4 @@
+import { CONTACT_RETENTION_MONTHS } from '@rallvo/shared';
 import { Logger } from '@nestjs/common';
 import { CONTACT_CLEANUP_INTERVAL_MS, CONTACT_CLEANUP_STARTUP_DELAY_MS } from './contact.constants';
 import { ContactCleanupTimer } from './contact-cleanup.timer';
@@ -14,7 +15,7 @@ function timerWith(opts: { enabled: boolean; locked?: boolean; deleteExpired?: j
     { deleteExpired } as never,
     () => NOW,
   );
-  return { timer, deleteExpired, prisma };
+  return { timer, deleteExpired, prisma, tx };
 }
 
 describe('ContactCleanupTimer', () => {
@@ -34,13 +35,13 @@ describe('ContactCleanupTimer', () => {
   });
 
   it('runs one sweep shortly after boot', async () => {
-    const { timer, deleteExpired } = timerWith({ enabled: true });
+    const { timer, deleteExpired, tx } = timerWith({ enabled: true });
     timer.onModuleInit();
     await jest.advanceTimersByTimeAsync(CONTACT_CLEANUP_STARTUP_DELAY_MS - 1);
     expect(deleteExpired).not.toHaveBeenCalled();
     await jest.advanceTimersByTimeAsync(1);
     expect(deleteExpired).toHaveBeenCalledTimes(1);
-    expect(deleteExpired).toHaveBeenCalledWith(NOW);
+    expect(deleteExpired).toHaveBeenCalledWith(NOW, CONTACT_RETENTION_MONTHS, tx);
     timer.onModuleDestroy();
   });
 
@@ -99,6 +100,12 @@ describe('ContactCleanupTimer', () => {
       timeout: 4 * 60_000,
       maxWait: 5_000,
     });
+  });
+
+  it('runs the delete on the lock-holding transaction client, not the main client', async () => {
+    const { timer, deleteExpired, tx } = timerWith({ enabled: true });
+    await timer.tick();
+    expect(deleteExpired.mock.calls[0]?.[2]).toBe(tx);
   });
 
   it('skips the sweep when another instance holds the lock', async () => {

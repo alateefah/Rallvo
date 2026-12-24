@@ -92,6 +92,23 @@ describe('ContactForm', () => {
     expect(screen.getByLabelText('Work email')).toHaveValue('sam@example.com');
   });
 
+  it('rate_limited shows the email-instead message with a mailto link and keeps the values', async () => {
+    const user = userEvent.setup();
+    submit.mockResolvedValue({ kind: 'rate_limited' });
+    render(<ContactForm apiUrl="https://api.example.com" />);
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Too many messages. Please email hello@rallvo.com instead.');
+    expect(alert).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'hello@rallvo.com' })).toHaveAttribute(
+      'href',
+      'mailto:hello@rallvo.com',
+    );
+    expect(screen.getByLabelText('Your name')).toHaveValue('Sam Lee');
+    expect(screen.getByLabelText('Work email')).toHaveValue('sam@example.com');
+  });
+
   it('failed, then retry, then success', async () => {
     const user = userEvent.setup();
     submit.mockResolvedValueOnce({ kind: 'failed' }).mockResolvedValueOnce({ kind: 'sent' });
