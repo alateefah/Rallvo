@@ -345,4 +345,33 @@ describe('HttpExceptionFilter', () => {
       expect(json.mock.calls[2][0]).not.toHaveProperty('field');
     });
   });
+
+  describe('field errors', () => {
+    const run = (exception: unknown) => {
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(exception, hostFor(json));
+      return json.mock.calls[0][0] as Record<string, unknown>;
+    };
+
+    it('keeps a 400 fields map of strings', () => {
+      const body = run(
+        new BadRequestException({ message: 'Check', fields: { name: 'Enter your name.' } }),
+      );
+      expect(body.fields).toEqual({ name: 'Enter your name.' });
+    });
+
+    it('drops fields with a bad key or a non-string value', () => {
+      expect(run(new BadRequestException({ message: 'x', fields: { 'bad key': 'a' } })).fields).toBeUndefined();
+      expect(run(new BadRequestException({ message: 'x', fields: { name: 1 } })).fields).toBeUndefined();
+      expect(run(new BadRequestException({ message: 'x', fields: ['a'] })).fields).toBeUndefined();
+    });
+
+    it('never puts fields on a 500', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const body = run(
+        new InternalServerErrorException({ message: 'x', fields: { name: 'Enter your name.' } }),
+      );
+      expect(body.fields).toBeUndefined();
+    });
+  });
 });

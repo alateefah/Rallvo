@@ -1,0 +1,25 @@
+import { CONTACT_LIMITS } from '@rallvo/shared';
+
+/** Per-route overrides of the global `ip` / `email` throttlers. */
+export const CONTACT_THROTTLE = {
+  ip: { limit: 5, ttl: 60 * 60 * 1000 },
+  email: { limit: 3, ttl: 24 * 60 * 60 * 1000 },
+};
+
+/** How long a request waits for the notification email before answering 202 anyway. */
+export const CONTACT_NOTIFY_TIMEOUT_MS = 10_000;
+
+export const CONTACT_FIELDS_MESSAGE = 'Check the highlighted fields.';
+export const CONTACT_INVALID_MESSAGE = 'Invalid contact request';
+
+export const NAME_REQUIRED = 'Enter your name.';
+export const EMAIL_REQUIRED = 'Enter your email so we can reply.';
+export const EMAIL_INVALID = 'Enter a valid email address.';
+export const ORGANISATION_REQUIRED = 'Enter your resort or attraction.';
+export const MESSAGE_INVALID = 'Enter your message as text.';
+export const tooLong = (limit: number): string => `Use ${limit} characters or fewer.`;
+
+export const NAME_TOO_LONG = tooLong(CONTACT_LIMITS.name);
+export const EMAIL_TOO_LONG = tooLong(CONTACT_LIMITS.email);
+export const ORGANISATION_TOO_LONG = tooLong(CONTACT_LIMITS.organisation);
+export const MESSAGE_TOO_LONG = tooLong(CONTACT_LIMITS.message);

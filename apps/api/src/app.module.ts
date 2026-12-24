@@ -6,6 +6,7 @@ import { OriginCheckMiddleware } from './common/origin-check.middleware';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
+import { ContactModule } from './contact/contact.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
 import { OutingsModule } from './outings/outings.module';
@@ -27,6 +28,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     RateLimitModule,
     AuthModule,
+    ContactModule,
     OutingsModule,
     PaymentsModule,
   ],
