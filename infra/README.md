@@ -63,7 +63,11 @@ environment, so no other branch may be able to create that environment first.
 
 ## (c) Bootstrap: state bucket and deploy role
 
-The bootstrap root creates the Terraform state bucket and the GitHub OIDC deploy role. It starts on
+The bootstrap root creates the Terraform state bucket and the GitHub OIDC deploy role. The role
+trusts the repository by its **immutable** GitHub id (`github_repo` in `variables.tf`), because this
+repository uses GitHub's immutable OIDC subject. If the deploy fails with "Not authorized to perform
+sts:AssumeRoleWithWebIdentity", compare `github_repo` with
+`gh api repos/alateefah/Rallvo/actions/oidc/customization/sub`. It starts on
 local state, then moves its state into the bucket it created.
 
 ```bash
@@ -441,10 +445,13 @@ tasks are healthy. Add a column first, deploy, and only drop or rename in a late
 
 For the `staging` environment (branch `staging`, `staging.rallvo.com`):
 
-| Variable                | Value                            |
-| ----------------------- | -------------------------------- |
-| `ORGANIZER_APP_ENABLED` | `true`                           |
-| `NEXT_PUBLIC_API_URL`   | `https://api.staging.rallvo.com` |
+| Variable                            | Value                            |
+| ----------------------------------- | -------------------------------- |
+| `ORGANIZER_APP_ENABLED`             | `true`                           |
+| `NEXT_PUBLIC_ORGANIZER_APP_ENABLED` | `true`                           |
+| `NEXT_PUBLIC_API_URL`               | `https://api.staging.rallvo.com` |
+| `NEXT_PUBLIC_APP_URL`               | `https://staging.rallvo.com`     |
+| `NEXT_PUBLIC_SITE_ENV`              | `staging`                        |
 
 Redeploy the web app after setting them. `NEXT_PUBLIC_API_URL` has no `/v1`. See docs/deployment.md
 for the other web variables. Never put a backend secret in Vercel.
