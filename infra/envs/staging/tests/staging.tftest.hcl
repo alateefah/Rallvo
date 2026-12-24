@@ -52,6 +52,16 @@ override_resource {
 }
 
 override_resource {
+  target = module.api_service.aws_iam_role.migrate_exec
+  values = { arn = "arn:aws:iam::111111111111:role/migrate-exec" }
+}
+
+override_resource {
+  target = module.api_service.aws_iam_role.dbbootstrap_exec
+  values = { arn = "arn:aws:iam::111111111111:role/dbbootstrap-exec" }
+}
+
+override_resource {
   target = module.api_service.aws_iam_role.app_task
   values = { arn = "arn:aws:iam::111111111111:role/task" }
 }

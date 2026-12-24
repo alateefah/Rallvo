@@ -76,9 +76,10 @@ variable "db_host" {
   type        = string
 }
 
-variable "ses_identity_arn" {
-  description = "SES identity the API may send from."
+variable "ses_from_domain" {
+  description = "Domain the API may send as (ses:FromAddress must end in @this)."
   type        = string
+  default     = "rallvo.com"
 }
 
 variable "ses_configuration_set_arn" {

@@ -32,6 +32,15 @@ run "budget_amount_and_alerts" {
   }
 }
 
+run "budget_ignores_credits_and_refunds" {
+  command = apply
+
+  assert {
+    condition     = aws_budgets_budget.monthly.cost_types[0].include_credit == false && aws_budgets_budget.monthly.cost_types[0].include_refund == false
+    error_message = "budget must exclude credits and refunds"
+  }
+}
+
 run "health_alarm" {
   command = apply
 

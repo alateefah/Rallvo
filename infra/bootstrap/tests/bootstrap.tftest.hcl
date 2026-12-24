@@ -121,9 +121,19 @@ run "passrole_is_limited" {
         "arn:aws:iam::111111111111:role/rallvo-api-staging-task",
         "arn:aws:iam::111111111111:role/rallvo-api-migrate-staging-task",
         "arn:aws:iam::111111111111:role/rallvo-api-staging-exec",
+        "arn:aws:iam::111111111111:role/rallvo-api-migrate-staging-exec",
       ])
     )
-    error_message = "iam:PassRole must be limited to exactly the three task/exec roles"
+    error_message = "iam:PassRole must be limited to exactly the two task roles and the app and migrate exec roles"
+  }
+
+  assert {
+    condition = !anytrue([
+      for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
+      anytrue([for r in try(tolist(s.Resource), [s.Resource]) : strcontains(r, "dbbootstrap")])
+      if s.Action == "iam:PassRole"
+    ])
+    error_message = "the deploy role must not be able to pass the dbbootstrap exec role"
   }
 
   assert {
@@ -165,9 +175,44 @@ run "runtask_scoped_to_cluster" {
     condition = alltrue([
       for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
       s.Condition.ArnEquals["ecs:cluster"] == "arn:aws:ecs:us-east-1:111111111111:cluster/rallvo-staging"
-      if contains(["ecs:RunTask", "ecs:DescribeTasks"], s.Action)
+      if contains(["ecs:RunTask", "ecs:DescribeTasks", "ecs:StopTask"], s.Action)
     ])
     error_message = "RunTask and DescribeTasks must be conditioned on the rallvo-staging cluster"
+  }
+}
+
+run "stoptask_scoped_to_cluster" {
+  command = apply
+
+  assert {
+    condition = (
+      length([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s if s.Action == "ecs:StopTask"]) == 1
+      && toset(flatten([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s.Resource if s.Action == "ecs:StopTask"]))
+      == toset(["arn:aws:ecs:us-east-1:111111111111:task/rallvo-staging/*"])
+    )
+    error_message = "ecs:StopTask must be allowed once, on rallvo-staging tasks only"
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
+      s.Condition.ArnEquals["ecs:cluster"] == "arn:aws:ecs:us-east-1:111111111111:cluster/rallvo-staging"
+      if s.Action == "ecs:StopTask"
+    ])
+    error_message = "ecs:StopTask must be conditioned on the rallvo-staging cluster"
+  }
+}
+
+run "describeservices_scoped_to_service" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement :
+      contains(s.Action, "ecs:DescribeServices") && s.Resource == "arn:aws:ecs:us-east-1:111111111111:service/rallvo-staging/rallvo-api"
+      if can(tolist(s.Action)) && contains(tolist(s.Action), "ecs:DescribeServices")
+    ])
+    error_message = "ecs:DescribeServices must be scoped to the rallvo-api service"
   }
 }
 

@@ -6,12 +6,13 @@ locals {
   oidc_host  = "token.actions.githubusercontent.com"
 
   # ARNs of resources created later (envs/staging), built from the fixed names.
-  ecr_repo_arn   = "arn:aws:ecr:${local.region}:${local.account_id}:repository/rallvo-api"
-  cluster_arn    = "arn:aws:ecs:${local.region}:${local.account_id}:cluster/rallvo-staging"
-  service_arn    = "arn:aws:ecs:${local.region}:${local.account_id}:service/rallvo-staging/rallvo-api"
-  log_group_arn  = "arn:aws:logs:${local.region}:${local.account_id}:log-group:/rallvo/staging/api:*"
-  task_def_arns  = [for f in ["rallvo-api-staging", "rallvo-api-migrate-staging"] : "arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${f}:*"]
-  pass_role_arns = [for r in ["rallvo-api-staging-task", "rallvo-api-migrate-staging-task", "rallvo-api-staging-exec"] : "arn:aws:iam::${local.account_id}:role/${r}"]
+  ecr_repo_arn  = "arn:aws:ecr:${local.region}:${local.account_id}:repository/rallvo-api"
+  cluster_arn   = "arn:aws:ecs:${local.region}:${local.account_id}:cluster/rallvo-staging"
+  service_arn   = "arn:aws:ecs:${local.region}:${local.account_id}:service/rallvo-staging/rallvo-api"
+  log_group_arn = "arn:aws:logs:${local.region}:${local.account_id}:log-group:/rallvo/staging/api:*"
+  task_def_arns = [for f in ["rallvo-api-staging", "rallvo-api-migrate-staging"] : "arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${f}:*"]
+  # The db-bootstrap execution role (reads the database master secret) is deliberately absent.
+  pass_role_arns = [for r in ["rallvo-api-staging-task", "rallvo-api-migrate-staging-task", "rallvo-api-staging-exec", "rallvo-api-migrate-staging-exec"] : "arn:aws:iam::${local.account_id}:role/${r}"]
 }
 
 # ---------- Terraform state bucket ----------
@@ -161,6 +162,16 @@ resource "aws_iam_role_policy" "deploy" {
         Sid      = "EcsDescribeTasks"
         Effect   = "Allow"
         Action   = "ecs:DescribeTasks"
+        Resource = "arn:aws:ecs:${local.region}:${local.account_id}:task/rallvo-staging/*"
+        Condition = {
+          ArnEquals = { "ecs:cluster" = local.cluster_arn }
+        }
+      },
+      {
+        # Stops a migration task that outlived the workflow's timeout.
+        Sid      = "EcsStopMigrate"
+        Effect   = "Allow"
+        Action   = "ecs:StopTask"
         Resource = "arn:aws:ecs:${local.region}:${local.account_id}:task/rallvo-staging/*"
         Condition = {
           ArnEquals = { "ecs:cluster" = local.cluster_arn }

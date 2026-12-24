@@ -1,4 +1,13 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "111111111111" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-1" }
+  }
+}
 
 override_resource {
   target = aws_acm_certificate.api
@@ -16,6 +25,16 @@ override_resource {
 override_resource {
   target = aws_iam_role.exec
   values = { arn = "arn:aws:iam::111111111111:role/exec" }
+}
+
+override_resource {
+  target = aws_iam_role.migrate_exec
+  values = { arn = "arn:aws:iam::111111111111:role/migrate-exec" }
+}
+
+override_resource {
+  target = aws_iam_role.dbbootstrap_exec
+  values = { arn = "arn:aws:iam::111111111111:role/dbbootstrap-exec" }
 }
 
 override_resource {
@@ -45,7 +64,6 @@ variables {
   alb_sg_id                       = "sg-alb"
   task_sg_id                      = "sg-task"
   db_host                         = "db.example.internal"
-  ses_identity_arn                = "arn:aws:ses:us-east-1:111111111111:identity/rallvo.com"
   ses_configuration_set_arn       = "arn:aws:ses:us-east-1:111111111111:configuration-set/rallvo-staging"
   migrate_database_url_secret_arn = "arn:aws:secretsmanager:us-east-1:111111111111:secret:m"
   db_master_secret_arn            = "arn:aws:secretsmanager:us-east-1:111111111111:secret:root"
@@ -78,7 +96,7 @@ run "names_match_bootstrap_deploy_role" {
     error_message = "task families must match bootstrap"
   }
   assert {
-    condition     = aws_iam_role.exec.name == "rallvo-api-staging-exec" && aws_iam_role.app_task.name == "rallvo-api-staging-task" && aws_iam_role.migrate_task.name == "rallvo-api-migrate-staging-task"
+    condition     = aws_iam_role.exec.name == "rallvo-api-staging-exec" && aws_iam_role.migrate_exec.name == "rallvo-api-migrate-staging-exec" && aws_iam_role.dbbootstrap_exec.name == "rallvo-api-dbbootstrap-staging-exec" && aws_iam_role.app_task.name == "rallvo-api-staging-task" && aws_iam_role.migrate_task.name == "rallvo-api-migrate-staging-task"
     error_message = "role names must match bootstrap"
   }
   assert {
@@ -142,6 +160,15 @@ run "service_ignores_task_definition" {
   }
 }
 
+run "target_group_has_no_create_before_destroy" {
+  command = apply
+
+  assert {
+    condition     = aws_lb_target_group.api.name == "rallvo-staging-api"
+    error_message = "target group keeps its fixed name (alarms and deploy rely on it)"
+  }
+}
+
 run "listeners" {
   command = apply
 
@@ -155,24 +182,48 @@ run "listeners" {
   }
 }
 
-run "exec_role_reads_only_given_secrets" {
+run "exec_roles_read_only_their_own_secrets" {
   command = apply
 
   assert {
-    condition = toset(flatten([
-      for s in jsondecode(aws_iam_role_policy.exec_secrets.policy).Statement : s.Resource
-      ])) == toset([
+    condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.exec_secrets.policy).Statement : s.Resource])) == toset([
       "arn:aws:secretsmanager:us-east-1:111111111111:secret:a",
+    ])
+    error_message = "app exec role must read exactly the secret_env secrets"
+  }
+  assert {
+    condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.migrate_exec_secrets.policy).Statement : s.Resource])) == toset([
       "arn:aws:secretsmanager:us-east-1:111111111111:secret:m",
+    ])
+    error_message = "migrate exec role must read exactly the migrator DATABASE_URL secret"
+  }
+  assert {
+    condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.dbbootstrap_exec_secrets.policy).Statement : s.Resource])) == toset([
       "arn:aws:secretsmanager:us-east-1:111111111111:secret:root",
       "arn:aws:secretsmanager:us-east-1:111111111111:secret:ra",
       "arn:aws:secretsmanager:us-east-1:111111111111:secret:rm",
     ])
-    error_message = "exec role must read exactly the five secrets"
+    error_message = "dbbootstrap exec role must read exactly the master and two role secrets"
   }
   assert {
-    condition     = jsondecode(aws_iam_role_policy.exec_secrets.policy).Statement[0].Action == "secretsmanager:GetSecretValue" || jsondecode(aws_iam_role_policy.exec_secrets.policy).Statement[0].Action == ["secretsmanager:GetSecretValue"]
+    condition = alltrue([
+      for p in [aws_iam_role_policy.exec_secrets.policy, aws_iam_role_policy.migrate_exec_secrets.policy, aws_iam_role_policy.dbbootstrap_exec_secrets.policy] :
+      jsondecode(p).Statement[0].Action == "secretsmanager:GetSecretValue"
+    ])
     error_message = "only GetSecretValue is allowed"
+  }
+}
+
+run "task_definitions_use_their_own_exec_role" {
+  command = apply
+
+  assert {
+    condition     = aws_ecs_task_definition.app.execution_role_arn == aws_iam_role.exec.arn && aws_ecs_task_definition.migrate.execution_role_arn == aws_iam_role.migrate_exec.arn && aws_ecs_task_definition.dbbootstrap.execution_role_arn == aws_iam_role.dbbootstrap_exec.arn
+    error_message = "each task definition must use its own execution role"
+  }
+  assert {
+    condition     = length(toset([aws_iam_role.exec.arn, aws_iam_role.migrate_exec.arn, aws_iam_role.dbbootstrap_exec.arn])) == 3
+    error_message = "the three execution roles must be distinct"
   }
 }
 
@@ -181,10 +232,14 @@ run "task_roles" {
 
   assert {
     condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.app_task_ses.policy).Statement : s.Resource])) == toset([
-      "arn:aws:ses:us-east-1:111111111111:identity/rallvo.com",
+      "arn:aws:ses:us-east-1:111111111111:identity/*",
       "arn:aws:ses:us-east-1:111111111111:configuration-set/rallvo-staging",
     ])
-    error_message = "app task may send only via the identity and configuration set"
+    error_message = "app task may send via identities in this account (sandbox checks the recipient) and the configuration set"
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.app_task_ses.policy).Statement[0].Condition.StringLike["ses:FromAddress"] == "*@rallvo.com"
+    error_message = "app task may send only as @rallvo.com"
   }
   assert {
     condition     = toset(flatten([for s in jsondecode(aws_iam_role_policy.app_task_ses.policy).Statement : s.Action])) == toset(["ses:SendEmail", "ses:SendRawEmail"])

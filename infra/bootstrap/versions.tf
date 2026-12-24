@@ -10,8 +10,10 @@ terraform {
 
   # State starts LOCAL (this root creates the bucket, so it cannot use it yet).
   # After the first apply, migrate state into the bucket:
-  #   1. Uncomment the backend block below and set `bucket` to the `state_bucket` output.
-  #   2. Run `terraform init -migrate-state` and answer "yes" to copy the local state.
+  #   1. Uncomment the backend block below. Leave `bucket` as the placeholder and never write the
+  #      account id into this file (do not commit the edit).
+  #   2. Run `terraform init -migrate-state -backend-config="bucket=<state_bucket output>"` and
+  #      answer "yes" to copy the local state.
   #   3. Confirm with `terraform state list`, then delete terraform.tfstate*.
   # `use_lockfile` gives S3-native locking (Terraform >= 1.10); no DynamoDB table is needed.
   #

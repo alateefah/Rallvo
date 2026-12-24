@@ -78,8 +78,9 @@ jobs:
               echo "$ref already exists; not rebuilding"
               return
             fi
-            docker buildx build --platform linux/arm64 --target "$target" \
-              -f apps/api/Dockerfile -t "$ref" --push .
+            # No attestations: each tag must be a single image manifest, not an index.
+            docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
+              --target "$target" -f apps/api/Dockerfile -t "$ref" --push .
           }
           build_push runtime "${SHA}"
           build_push migrate "${SHA}-migrate"
@@ -129,6 +130,14 @@ jobs:
             done
           fi
 
+          # Stop a task that outlived the poll, so it cannot keep migrating behind a failed deploy.
+          if [ -n "$task_arn" ] && [ "$(jq -r '.tasks[0].lastStatus // ""' describe-tasks.json)" != "STOPPED" ]; then
+            echo "::error::migration timed out; stopping $task_arn"
+            aws ecs stop-task --cluster "$CLUSTER" --task "$task_arn" --reason "deploy timeout" --output json > /dev/null || true
+            aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task_arn" || true
+            exit 1
+          fi
+
           # Fails (exit 1) unless exactly one task stopped with container exit code 0.
           if ! bash infra/scripts/migrate-result.sh run-task.json describe-tasks.json; then
             if [ -n "$task_arn" ]; then
@@ -167,4 +176,22 @@ jobs:
           set -euo pipefail
           aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
             --task-definition "$TASK_DEFINITION" --output json > /dev/null
-          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+
+          # Poll until the new task definition is the PRIMARY deployment and it has completed.
+          # Fails if the new task definition's deployment is FAILED (the circuit breaker rolls back,
+          # and the rollback becomes PRIMARY, so the failed deployment is matched by task
+          # definition, not by status) or after 20 minutes.
+          for _ in $(seq 1 80); do
+            aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --output json > describe-service.json
+            primary="$(jq -r --arg td "$TASK_DEFINITION" '[.services[0].deployments[] | select(.status == "PRIMARY" and .taskDefinition == $td) | .rolloutState] | first // ""' describe-service.json)"
+            failed="$(jq -r --arg td "$TASK_DEFINITION" '[.services[0].deployments[] | select(.taskDefinition == $td and .rolloutState == "FAILED")] | length' describe-service.json)"
+            echo "new deployment: primary=${primary:-none} failed=$failed"
+            if [ "$failed" != "0" ]; then
+              echo "::error::rollout FAILED"
+              exit 1
+            fi
+            [ "$primary" = "COMPLETED" ] && exit 0
+            sleep 15
+          done
+          echo "::error::rollout did not complete within 20 minutes"
+          exit 1

@@ -3,6 +3,7 @@
 # records are an output for the founder to create by hand.
 
 data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
 
 locals {
   cluster_name   = "${var.name_prefix}-${var.env}"
@@ -13,17 +14,6 @@ locals {
 
   app_image     = "${aws_ecr_repository.api.repository_url}:${var.bootstrap_image_tag}"
   migrate_image = "${aws_ecr_repository.api.repository_url}:${var.bootstrap_image_tag}-migrate"
-
-  # Exactly the secrets the execution role may read (the ":key::" suffix is not part of the ARN).
-  secret_arns = distinct(concat(
-    values(var.secret_env),
-    [
-      var.migrate_database_url_secret_arn,
-      var.db_master_secret_arn,
-      var.db_role_secret_arns.app,
-      var.db_role_secret_arns.migrator,
-    ],
-  ))
 
   ecs_tasks_trust = jsonencode({
     Version = "2012-10-17"
@@ -110,13 +100,44 @@ resource "aws_cloudwatch_log_group" "api" {
 }
 
 # ---------- IAM ----------
+# Three execution roles, one per task, each reading only its own secrets (the ":key::" suffix is
+# not part of the ARN). The deploy role may pass only the app and migrate ones: a pipeline
+# compromise must not be able to start a task that reads the database master secret.
+locals {
+  exec_roles = {
+    app         = { name = "${local.app_family}-exec", secrets = distinct(values(var.secret_env)) }
+    migrate     = { name = "${local.migrate_family}-exec", secrets = [var.migrate_database_url_secret_arn] }
+    dbbootstrap = { name = "${local.boot_family}-exec", secrets = [var.db_master_secret_arn, var.db_role_secret_arns.app, var.db_role_secret_arns.migrator] }
+  }
+}
+
 resource "aws_iam_role" "exec" {
-  name               = "${local.app_family}-exec"
+  name               = local.exec_roles.app.name
+  assume_role_policy = local.ecs_tasks_trust
+}
+
+resource "aws_iam_role" "migrate_exec" {
+  name               = local.exec_roles.migrate.name
+  assume_role_policy = local.ecs_tasks_trust
+}
+
+resource "aws_iam_role" "dbbootstrap_exec" {
+  name               = local.exec_roles.dbbootstrap.name
   assume_role_policy = local.ecs_tasks_trust
 }
 
 resource "aws_iam_role_policy_attachment" "exec_managed" {
   role       = aws_iam_role.exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy_attachment" "migrate_exec_managed" {
+  role       = aws_iam_role.migrate_exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy_attachment" "dbbootstrap_exec_managed" {
+  role       = aws_iam_role.dbbootstrap_exec.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
@@ -128,7 +149,33 @@ resource "aws_iam_role_policy" "exec_secrets" {
     Statement = [{
       Effect   = "Allow"
       Action   = "secretsmanager:GetSecretValue"
-      Resource = local.secret_arns
+      Resource = local.exec_roles.app.secrets
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "migrate_exec_secrets" {
+  name = "read-secrets"
+  role = aws_iam_role.migrate_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetSecretValue"
+      Resource = local.exec_roles.migrate.secrets
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "dbbootstrap_exec_secrets" {
+  name = "read-secrets"
+  role = aws_iam_role.dbbootstrap_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetSecretValue"
+      Resource = local.exec_roles.dbbootstrap.secrets
     }]
   })
 }
@@ -144,9 +191,18 @@ resource "aws_iam_role_policy" "app_task_ses" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["ses:SendEmail", "ses:SendRawEmail"]
-      Resource = [var.ses_identity_arn, var.ses_configuration_set_arn]
+      Effect = "Allow"
+      Action = ["ses:SendEmail", "ses:SendRawEmail"]
+      # In the SES sandbox, SendEmail is also authorised against the recipient's verified
+      # identity, so every identity in this account is allowed; the From condition keeps the
+      # API sending only as Rallvo.
+      Resource = [
+        "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/*",
+        var.ses_configuration_set_arn,
+      ]
+      Condition = {
+        StringLike = { "ses:FromAddress" = "*@${var.ses_from_domain}" }
+      }
     }]
   })
 }
@@ -189,7 +245,7 @@ resource "aws_ecs_task_definition" "migrate" {
   network_mode             = "awsvpc"
   cpu                      = "256"
   memory                   = "512"
-  execution_role_arn       = aws_iam_role.exec.arn
+  execution_role_arn       = aws_iam_role.migrate_exec.arn
   task_role_arn            = aws_iam_role.migrate_task.arn
 
   runtime_platform {
@@ -215,7 +271,7 @@ resource "aws_ecs_task_definition" "dbbootstrap" {
   network_mode             = "awsvpc"
   cpu                      = "256"
   memory                   = "512"
-  execution_role_arn       = aws_iam_role.exec.arn
+  execution_role_arn       = aws_iam_role.dbbootstrap_exec.arn
   task_role_arn            = aws_iam_role.migrate_task.arn
 
   runtime_platform {
@@ -287,10 +343,6 @@ resource "aws_lb_target_group" "api" {
     interval            = 15
     healthy_threshold   = 2
     unhealthy_threshold = 3
-  }
-
-  lifecycle {
-    create_before_destroy = true
   }
 }
 

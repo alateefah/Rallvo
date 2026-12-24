@@ -226,27 +226,29 @@ echo "$ECR_URL"
 aws ecr get-login-password --region us-east-1 --profile rallvo-staging \
   | docker login --username AWS --password-stdin "${ECR_URL%%/*}"
 
-docker buildx build --platform linux/arm64 --target migrate \
+docker buildx build --platform linux/arm64 --provenance=false --sbom=false --target migrate \
   -f apps/api/Dockerfile -t "$ECR_URL:bootstrap-migrate" --push .
 
-docker buildx build --platform linux/arm64 --target runtime \
+docker buildx build --platform linux/arm64 --provenance=false --sbom=false --target runtime \
   -f apps/api/Dockerfile -t "$ECR_URL:bootstrap" --push .
 ```
 
-An ECR lifecycle rule keeps these two `bootstrap` tags, so the cleanup of old images never removes
+`--provenance=false --sbom=false` keeps each tag a single image manifest (no attestation index), so
+the ECR lifecycle rules count and expire images predictably. An ECR lifecycle rule keeps these two `bootstrap` tags, so the cleanup of old images never removes
 them. The images only need to exist; the first deploy replaces them.
 
 **2. Generate the two database role passwords.** `openssl rand -hex 32` is URL-safe. Each password
-is generated inside the command and never printed:
+is generated inside the command, never printed, and passed on stdin (never as `"$(...)"` on the
+command line, where it would show in the process list):
 
 ```bash
-aws secretsmanager put-secret-value --profile rallvo-staging \
-  --secret-id rallvo/staging/db/app \
-  --secret-string "$(openssl rand -hex 32 | jq -Rc '{password: .}')"
+openssl rand -hex 32 | jq -Rc '{password: .}' \
+  | aws secretsmanager put-secret-value --profile rallvo-staging \
+      --secret-id rallvo/staging/db/app --secret-string file:///dev/stdin
 
-aws secretsmanager put-secret-value --profile rallvo-staging \
-  --secret-id rallvo/staging/db/migrator \
-  --secret-string "$(openssl rand -hex 32 | jq -Rc '{password: .}')"
+openssl rand -hex 32 | jq -Rc '{password: .}' \
+  | aws secretsmanager put-secret-value --profile rallvo-staging \
+      --secret-id rallvo/staging/db/migrator --secret-string file:///dev/stdin
 ```
 
 **3. Run the `db-bootstrap` task once.** It creates the `rallvo_migrator` and `rallvo_app` roles,
@@ -421,6 +423,11 @@ access:
    for them; bounces and complaints go to an SNS topic and are alerted on; no marketing mail.
 3. AWS usually answers within a day. Until it does, only verified addresses can receive staging mail.
 
+The API's task role may send through any SES identity in the account (restricted to
+`*@rallvo.com` senders and the staging configuration set). While SES is in the sandbox, SES also
+checks permission against the recipient's verified identity, so a policy limited to the `rallvo.com`
+identity would be denied.
+
 **Alert check.** After the identity is verified, send one test to the SES mailbox simulator,
 through the configuration set. It always bounces, and the bounce alert email must reach the
 `alert_email` inbox within a few minutes (you confirmed the subscription in step e):
@@ -496,8 +503,9 @@ aws ecs describe-services --profile rallvo-staging --cluster rallvo-staging --se
 **Fargate Spot.** Staging's API runs on Fargate Spot. A rare Spot interruption stops the task and ECS
 starts a replacement; the health alarm may blip. This is expected on staging.
 
-**A stuck migration.** If a deploy's migration step times out (20 minutes), the one-off task may
-still be running. The deploy role cannot stop tasks; this is by design. Stop it yourself:
+**A stuck migration.** If a deploy's migration step times out (20 minutes), the workflow stops the
+one-off task itself (`aws ecs stop-task`, reason "deploy timeout"), waits for it to stop, then fails.
+If that step could not run (for example the workflow was cancelled), stop the task by hand:
 
 ```bash
 aws ecs list-tasks --profile rallvo-staging --cluster rallvo-staging \
@@ -536,7 +544,7 @@ for the other web variables. Never put a backend secret in Vercel.
 
 - `curl -fsS https://api.staging.rallvo.com/health` answers ok.
 - A sign-in email arrives from `noreply@rallvo.com`. In the message source, DKIM shows `pass` (and
-  SPF passes for `bounce-staging.rallvo.com`). While SES is in the sandbox, use a verified
+  SPF passes for `bounce-staging.rallvo.com`). While SES is in the sandbox (see step h), use a verified
   address.
 - A Stripe test-mode checkout (card `4242 4242 4242 4242`) on staging goes to paid through the real
   webhook: the Stripe endpoint shows 2xx deliveries.

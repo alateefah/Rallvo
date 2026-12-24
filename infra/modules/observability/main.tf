@@ -17,6 +17,12 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
 
+  # Track real usage, not the bill after Activate credits and refunds.
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
   dynamic "notification" {
     for_each = [
       { threshold = 80, type = "ACTUAL" },

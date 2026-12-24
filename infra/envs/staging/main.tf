@@ -78,6 +78,5 @@ module "api_service" {
     migrator = aws_secretsmanager_secret.this["db/migrator"].arn
   }
   db_host                   = module.database.endpoint
-  ses_identity_arn          = module.email.identity_arn
   ses_configuration_set_arn = module.email.configuration_set_arn
 }
