@@ -39,7 +39,10 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # Fails until the founder fills in apps/web/lib/legal.ts.
       - run: pnpm test
+        env:
+          LEGAL_VALUES_REQUIRED: '1'
       - run: pnpm test:integration
       - run: pnpm build
       # Local dev runs the API with @rallvo/shared loaded from TypeScript source.
