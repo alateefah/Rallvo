@@ -1,5 +1,12 @@
 import { DEMO_OUTINGS } from './scenarios';
-import { QUESTION_REPLY_LABELS, UPDATE_REPLY_LABELS, storyClock, viewAt } from './engine';
+import {
+  KNOWN_PLACES,
+  QUESTION_REPLY_LABELS,
+  UPDATE_REPLY_LABELS,
+  placeAfterComma,
+  storyClock,
+  viewAt,
+} from './engine';
 import type { DemoOuting } from './types';
 import { BANNED_COPY } from './copy-rules';
 
@@ -47,7 +54,9 @@ describe('Splash Bay, moment 1: Can someone watch Mia?', () => {
   it('"I can see them" never counts as being with the child', () => {
     const mia = card(s, 3, 'mia');
     expect(mia.badge).toBe('With you');
-    expect(mia.detail).toBe('Aunt Maya can see her · By the steps · just now');
+    expect(mia.report).toBe('Aunt Maya can see her, by the steps');
+    expect(mia.reportAge).toBe('just now');
+    expect(mia.askForUpdate).toBe(false);
   });
 
   it('"With me now" adds Aunt Maya alongside you', () => {
@@ -75,15 +84,20 @@ describe('Splash Bay, moment 1: Can someone watch Mia?', () => {
     const { timeline } = viewAt(s, 3);
     expect(timeline[0]).toMatchObject({
       clock: '2:11 pm',
-      text: "Aunt Maya can see Mia · By the steps · “I'm on the bench right next to her”",
+      text: 'Aunt Maya can see Mia, by the steps',
+      quote: "I'm on the bench right next to her",
     });
-    expect(timeline[1]!.text).toBe("Uncle Daniel isn't with Mia · “At the wave pool with Ellie”");
+    expect(timeline[1]).toMatchObject({
+      text: "Uncle Daniel isn't with Mia",
+      quote: 'At the wave pool with Ellie',
+    });
     expect(timeline[2]!.text).toMatch(/^You asked about Mia: “Taking Theo/);
+    expect(timeline[2]!.quote).toBeNull();
   });
 
   it('uses "You" grammar in the timeline', () => {
     const { timeline } = viewAt(s, 5);
-    expect(timeline[0]!.text).toBe("You're no longer with Mia");
+    expect(timeline[0]).toMatchObject({ text: "You're no longer with Mia", quote: null });
   });
 });
 
@@ -94,11 +108,11 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
 
   it("starts with Ellie's 25-minute-old report out of date, not as with Uncle Daniel", () => {
     const ellie = card(s, M2, 'ellie');
-    expect(ellie.badge).toBe('Out of date · 25 min');
+    expect(ellie.badge).toBe('Out of date · 25 min ago');
     expect(ellie.tone).toBe('stale');
-    expect(ellie.detail).toBe(
-      'Uncle Daniel was with her · Courtyard · 25 min ago. Ask for an update.',
-    );
+    expect(ellie.report).toBe('Uncle Daniel was with her, courtyard');
+    expect(ellie.reportAge).toBe('25 min ago');
+    expect(ellie.askForUpdate).toBe(true);
   });
 
   it('a recent report stays current', () => {
@@ -111,20 +125,23 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
 
   it('"Saw them earlier" never makes the card current', () => {
     expect(card(s, M2 + 3, 'ellie').tone).toBe('stale');
-    expect(card(s, M2 + 3, 'ellie').badge).toBe('Out of date · 26 min');
+    expect(card(s, M2 + 3, 'ellie').badge).toBe('Out of date · 26 min ago');
   });
 
   it('"I can see them" makes the card current as a sighting, not as with someone', () => {
     const ellie = card(s, M2 + 4, 'ellie');
     expect(ellie.badge).toBe('Aunt Maya can see her');
     expect(ellie.tone).toBe('seen');
-    expect(ellie.detail).toBe('Aunt Maya can see her · By the fountain · just now');
+    expect(ellie.report).toBe('Aunt Maya can see her, by the fountain');
+    expect(ellie.reportAge).toBe('just now');
+    expect(ellie.askForUpdate).toBe(false);
   });
 
   it("adds the evening's starting reports above a divider that labels the earlier moment", () => {
     const { timeline } = viewAt(s, M2);
     expect(timeline.slice(0, 4).map((t) => t.clock)).toEqual(['6:40 pm', '6:30 pm', '6:15 pm', '']);
-    expect(timeline[3]!.text).toBe('Earlier · Water park');
+    expect(timeline[3]!.text).toBe('Earlier: water park');
+    expect(timeline[3]!.quote).toBeNull();
     // The water park entries are still there below it: one timeline for the whole outing.
     expect(timeline.some((t) => t.text === "You're no longer with Mia")).toBe(true);
   });
@@ -144,6 +161,32 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
     });
     expect(view.question).toBeNull();
     expect(view.clock).toBe('6:40 pm');
+  });
+});
+
+describe('starting reports and update replies', () => {
+  it('joins a place that has its own comma', () => {
+    expect(viewAt(outing('splash-bay'), 0).timeline.map((t) => t.text)).toContain(
+      "You're with Mia, outdoor pool, by the steps",
+    );
+  });
+
+  it('a child with no report says so, with no age', () => {
+    const s = outing('splash-bay');
+    const noReport: DemoOuting = {
+      ...s,
+      children: s.children.map((c) => ({ ...c, report: null, withAdults: [] })),
+    };
+    const mia = viewAt(noReport, 0).children[0]!;
+    expect(mia.report).toBe('No update yet in this outing');
+    expect(mia.reportAge).toBeNull();
+    expect(mia.askForUpdate).toBe(false);
+  });
+
+  it('puts the typed note of an update reply in quote', () => {
+    const s = outing('riverside-festival');
+    const entries = viewAt(s, s.steps.length).timeline.filter((t) => t.text === "Priya: I'm in");
+    expect(entries.map((t) => t.quote)).toContain('Save me a spot');
   });
 });
 
@@ -222,8 +265,9 @@ describe('"No longer with me" by the last adult with the child', () => {
   it('badge and detail agree that nobody is with her now', () => {
     const mia = card(s, 4, 'mia');
     expect(mia.badge).toBe("No one has said they're with her");
-    expect(mia.detail).toBe('Aunt Maya was with her · By the steps · 2 min ago');
-    expect(mia.detail).not.toMatch(/is with/);
+    expect(mia.report).toBe('Aunt Maya was with her, by the steps');
+    expect(mia.reportAge).toBe('2 min ago');
+    expect(mia.report).not.toMatch(/is with/);
   });
 });
 
@@ -234,7 +278,7 @@ describe('typed notes', () => {
       for (let n = 0; n <= s.steps.length; n += 1) {
         for (const c of viewAt(s, n).children) {
           for (const note of notes) {
-            expect(c.detail).not.toContain(note);
+            expect(c.report).not.toContain(note);
             expect(c.badge).not.toContain(note);
           }
         }
@@ -258,6 +302,58 @@ describe('an adult\'s latest reply replaces their own earlier "With me now"', ()
   it.each(['not_with_me', 'can_see', 'checking'] as const)('after %s', (reply) => {
     expect(card(withThen(reply), 3, 'mia').badge).toBe('With Aunt Maya');
     expect(card(withThen(reply), 4, 'mia').badge).not.toMatch(/^With /);
+  });
+});
+
+describe('no middle dots in structured strings', () => {
+  it('report, badges and timeline text carry no " · "', () => {
+    for (const s of DEMO_OUTINGS) {
+      for (let n = 0; n <= s.steps.length; n += 1) {
+        const v = viewAt(s, n);
+        for (const c of v.children) {
+          expect(c.report).not.toContain(' · ');
+          if (c.tone !== 'stale') expect(c.badge).not.toContain(' · ');
+        }
+        for (const p of v.people) expect(p.badge).not.toContain(' · ');
+        for (const t of v.timeline) expect(t.text).not.toContain(' · ');
+      }
+    }
+  });
+});
+
+describe('places', () => {
+  it('scenario places are exactly the known list', () => {
+    const collected: string[] = [];
+    for (const s of DEMO_OUTINGS) {
+      collected.push(s.firstMoment.setting);
+      for (const c of s.children) if (c.report?.place) collected.push(c.report.place);
+      for (const step of s.steps) {
+        if (step.kind === 'reply' && step.place) collected.push(step.place);
+        if (step.kind === 'scene') {
+          collected.push(step.moment.setting);
+          for (const c of step.children) if (c.report?.place) collected.push(c.report.place);
+        }
+      }
+    }
+    expect(new Set(collected)).toEqual(new Set(KNOWN_PLACES));
+  });
+
+  it('lower-cases only the first letter after a comma or colon', () => {
+    expect(placeAfterComma('Room 214')).toBe('room 214');
+    expect(placeAfterComma('Outdoor pool, by the steps')).toBe('outdoor pool, by the steps');
+    expect(KNOWN_PLACES.map(placeAfterComma)).toEqual([
+      'by the fountain',
+      'by the steps',
+      'courtyard',
+      'outdoor pool',
+      'outdoor pool, by the steps',
+      'room 214',
+      'wave pool',
+      'water park',
+      'back at the hotel',
+      'main gate',
+      'main stage',
+    ]);
   });
 });
 
@@ -289,10 +385,10 @@ describe('every outing', () => {
       for (let n = 0; n <= s.steps.length; n += 1) {
         const v = viewAt(s, n);
         const text = [
-          ...v.children.flatMap((c) => [c.badge, c.detail]),
+          ...v.children.flatMap((c) => [c.badge, c.report, c.reportAge ?? '']),
           ...v.people.flatMap((p) => [p.badge, p.note ?? '']),
           ...(v.question?.rows ?? []).flatMap((r) => [r.label, r.note ?? '']),
-          ...v.timeline.map((t) => t.text),
+          ...v.timeline.flatMap((t) => [t.text, t.quote ?? '']),
         ].join('\n');
         expect(text).not.toMatch(BANNED_COPY);
       }

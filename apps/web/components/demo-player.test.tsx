@@ -80,9 +80,9 @@ describe('DemoPlayer', () => {
     );
     expect(screen.getByTestId('moment')).toHaveTextContent('back at the hotel');
     expect(screen.getByRole('status')).toHaveTextContent('Same outing, same Group Pass.');
-    expect(screen.getByTestId('status-ellie')).toHaveTextContent('Out of date · 25 min');
+    expect(screen.getByTestId('status-ellie')).toHaveTextContent('Out of date · 25 min ago');
     expect(screen.queryByTestId('question')).not.toBeInTheDocument();
-    expect(screen.getByTestId('timeline')).toHaveTextContent('Earlier · Water park');
+    expect(screen.getByTestId('timeline')).toHaveTextContent('Earlier: water park');
   });
 
   it('ends the outing with its end line', () => {

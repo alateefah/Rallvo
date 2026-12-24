@@ -192,7 +192,9 @@ function ChildCardView({ child }: { child: ChildCard }) {
         </Badge>
       </div>
       <p data-testid={`report-${child.id}`} className="mt-1.5 text-xs text-ink/75">
-        {child.detail}
+        {child.reportAge
+          ? `${child.report}, ${child.reportAge}${child.askForUpdate ? '. Ask for an update.' : ''}`
+          : child.report}
       </p>
     </li>
   );
@@ -487,7 +489,10 @@ export function DemoPlayer() {
                     className={`absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full ${DOT[item.tone]}`}
                     aria-hidden="true"
                   />
-                  <p className="text-sm leading-6 text-white/85">{item.text}</p>
+                  <p className="text-sm leading-6 text-white/85">
+                    {item.text}
+                    {item.quote ? ` “${item.quote}”` : ''}
+                  </p>
                   <p className="mt-1 text-xs text-white/70">{item.clock}</p>
                 </li>
               ),

@@ -18,7 +18,7 @@ test('demo plays the Splash Bay outing through both moments', async ({ page }) =
   await next.click();
   await next.click();
   await expect(page.getByTestId('moment-heading')).toContainText('Moment 2 of 2');
-  await expect(page.getByTestId('status-ellie')).toHaveText(/Out of date · 25 min/);
+  await expect(page.getByTestId('status-ellie')).toHaveText(/Out of date · 25 min ago/);
   await expect(page.getByTestId('report-ellie')).toContainText('Ask for an update');
 });
 
