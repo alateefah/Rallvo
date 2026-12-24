@@ -8,6 +8,7 @@ import { PinIcon } from './icons';
 import { Avatar } from './demo/avatar';
 import { ActivityPanel } from './demo/activity-panel';
 import { ChildrenCard } from './demo/children-card';
+import { GALLERY_BUTTON_PRIMARY, GALLERY_BUTTON_QUIET, GALLERY_FOCUS } from './landing/home-styles';
 
 /** Time each step stays on screen while playing. */
 export const STEP_MS = 3500;
@@ -15,15 +16,15 @@ export const STEP_MS = 3500;
 /** The quick replies an adult can tap, with the one they chose highlighted. */
 function QuickReplies({ options, chosen }: { options: string[]; chosen: string }) {
   return (
-    <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Quick replies">
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label="Quick replies">
       {options.map((option) => {
         const isChosen = option === chosen;
         return (
           <li
             key={option}
             aria-current={isChosen ? 'true' : undefined}
-            className={`rounded-full border px-2.5 py-1 text-xs font-bold ${
-              isChosen ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white text-ink/70'
+            className={`rounded border px-2.5 py-1.5 text-xs ${
+              isChosen ? 'border-ink bg-ink text-cream' : 'border-line text-ink-soft'
             }`}
           >
             {option}
@@ -65,12 +66,12 @@ export function describeStep(step: DemoStep): string {
 /** What just happened, as the viewer would see it on their phone. */
 function Moment({ intro, step }: { intro: string; step: DemoStep | null }) {
   if (!step || step.kind === 'scene') {
-    return <p className="text-sm leading-6 text-ink/80">{intro}</p>;
+    return <p className="text-base leading-7 text-ink-soft">{intro}</p>;
   }
   if (step.kind === 'note') return null;
 
   const typed = (text: string) => (
-    <p className="mt-2 rounded-2xl rounded-tl-sm bg-cream px-3 py-2 text-sm leading-6">
+    <p className="mt-3 font-home-display text-xl font-light leading-snug text-ink">
       <span className="sr-only">Typed: </span>“{text}”
     </p>
   );
@@ -94,7 +95,7 @@ function Moment({ intro, step }: { intro: string; step: DemoStep | null }) {
             chosen={QUESTION_REPLY_LABELS[step.reply]}
           />
           {step.place && (
-            <p className="mt-2 text-xs font-bold text-ink/75">
+            <p className="mt-3 text-sm text-ink">
               <span className="sr-only">Place: </span>
               <PinIcon className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
               {step.place}
@@ -127,7 +128,7 @@ function Moment({ intro, step }: { intro: string; step: DemoStep | null }) {
     <div className="flex items-start gap-3" aria-hidden="true">
       <Avatar name={step.by} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">{action}</p>
+        <p className="font-medium text-ink">{action}</p>
         {body}
       </div>
     </div>
@@ -186,22 +187,19 @@ export function DemoPlayer() {
   const caption = step ? step.caption : 'Press Play, or step through it yourself.';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="eyebrow text-coral-ink">Fictional demonstration</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-            See how Rallvo works
-          </h1>
-        </div>
-        <span className="rounded-full border border-coral/30 bg-coral/10 px-3 py-1.5 text-xs font-bold text-coral-deep">
-          Simulated • No real data
-        </span>
+    <div className="py-10 md:py-14">
+      <div>
+        <h1 className="font-home-display text-[clamp(2rem,1.4rem+2.4vw,3rem)] font-light leading-tight text-ink">
+          See how Rallvo works
+        </h1>
+        <p className="mt-3 text-sm text-muted">
+          A fictional demonstration. Simulated, with no real data.
+        </p>
       </div>
 
       <div
         data-testid="disclaimer"
-        className="rounded-2xl border border-coral/20 bg-coral/[0.06] px-4 py-3 text-sm leading-6 text-ink/75"
+        className="mt-6 max-w-[72ch] border-y border-rule py-4 text-sm leading-6 text-ink-soft"
       >
         This is a demonstration with fictional people. Rallvo is not a substitute for adult
         supervision, emergency response, or venue safety procedures.
@@ -211,7 +209,7 @@ export function DemoPlayer() {
         role="tablist"
         aria-label="Demo outings"
         onKeyDown={onTabKey}
-        className="mt-5 flex flex-wrap gap-2"
+        className="mt-8 grid grid-cols-2 gap-2 min-[481px]:flex min-[481px]:flex-wrap"
       >
         {DEMO_OUTINGS.map((s, index) => {
           const selected = s.id === outing.id;
@@ -228,12 +226,12 @@ export function DemoPlayer() {
               }}
               aria-controls="demo-panel"
               onClick={() => choose(s.id)}
-              className={`rounded-2xl px-4 py-2.5 text-left transition ${
-                selected ? 'bg-ink text-white' : 'border border-ink/15 bg-white text-ink/80'
+              className={`min-h-11 rounded border px-4 py-3 text-left transition-colors motion-reduce:transition-none ${GALLERY_FOCUS} ${
+                selected ? 'border-ink bg-ink text-cream' : 'border-line bg-card text-ink'
               }`}
             >
-              <span className="block text-sm font-bold">{s.name}</span>
-              <span className={`block text-xs ${selected ? 'text-white/80' : 'text-ink/75'}`}>
+              <span className="block font-home-display text-xl font-light">{s.name}</span>
+              <span className={`block text-xs ${selected ? 'text-on-ink' : 'text-muted'}`}>
                 {s.kind}
               </span>
             </button>
@@ -245,46 +243,52 @@ export function DemoPlayer() {
         id="demo-panel"
         role="tabpanel"
         aria-labelledby={`tab-${outing.id}`}
-        className="mt-5 grid gap-5 lg:grid-cols-[1.35fr_.65fr]"
+        className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-14"
       >
-        <section className="rounded-3xl border border-ink/10 bg-white p-4 shadow-soft md:p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-xl font-bold">{outing.name}</h2>
-              <p className="mt-1 text-sm text-ink/75">
-                {outing.group} · {outing.kind} · one Group Pass covers the whole outing
-              </p>
-            </div>
-            <span className="text-sm font-bold text-ink/75" data-testid="story-clock">
+        <section>
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="font-home-display text-[1.75rem] font-light leading-tight text-ink">
+              {outing.name}
+            </h2>
+            <span className="font-home-mono text-[0.9375rem] text-ink" data-testid="story-clock">
               {view.clock}
             </span>
           </div>
+          <p className="mt-2 text-sm text-muted">
+            {outing.group}, a {outing.kind.charAt(0).toLowerCase()}
+            {outing.kind.slice(1)}. One Group Pass covers the whole outing.
+          </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-bold text-ink/75">In this group</span>
+          <p className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+            <span className="text-muted">In this group</span>
             {outing.adults.map((adult) => (
-              <span key={adult} className="rounded-full bg-sky px-3 py-1.5 font-bold">
+              <span key={adult} className="font-medium text-ink">
                 {adult}
               </span>
             ))}
-          </div>
+          </p>
 
-          <div className="mt-5 flex flex-wrap items-baseline gap-x-2" data-testid="moment-heading">
+          <div
+            className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1"
+            data-testid="moment-heading"
+          >
             {view.moment.total > 1 && (
-              <span className="text-xs font-bold uppercase tracking-wide text-coral-ink">
+              <span className="text-sm text-muted">
                 Moment {view.moment.index} of {view.moment.total}
               </span>
             )}
-            <h3 className="font-bold">{view.moment.title}</h3>
-            <span className="text-sm text-ink/75">· {view.moment.setting}</span>
+            <h3 className="font-home-display text-[1.375rem] font-light leading-tight text-ink">
+              {view.moment.title}
+            </h3>
+            <span className="text-sm text-muted">{view.moment.setting}</span>
           </div>
 
-          <div className="mt-3 rounded-2xl border border-ink/10 p-4" data-testid="moment">
+          <div className="mt-4 rounded-sm border border-rule p-6" data-testid="moment">
             <Moment intro={view.moment.intro} step={step} />
             <p
               role="status"
               aria-live="polite"
-              className="mt-3 rounded-lg bg-teal/10 px-3 py-2 text-sm font-bold text-teal-deep"
+              className="mt-6 border-t border-ink pt-4 font-medium text-teal-deep"
             >
               {step && step.kind !== 'note' && step.kind !== 'scene' && (
                 <span className="sr-only">{describeStep(step)}. </span>
@@ -293,7 +297,7 @@ export function DemoPlayer() {
             </p>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -305,7 +309,7 @@ export function DemoPlayer() {
                 setCount((c) => (c >= total ? 1 : c + 1));
                 setPlaying(true);
               }}
-              className="rounded-xl bg-teal px-4 py-2.5 text-sm font-bold text-white"
+              className={GALLERY_BUTTON_PRIMARY}
             >
               {playing ? 'Pause' : finished ? 'Play again' : 'Play'}
             </button>
@@ -317,7 +321,7 @@ export function DemoPlayer() {
               }}
               // aria-disabled, not disabled: a disabled button drops keyboard focus.
               aria-disabled={count === 0}
-              className="rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm font-bold aria-disabled:opacity-50"
+              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50`}
             >
               Back
             </button>
@@ -328,48 +332,53 @@ export function DemoPlayer() {
                 setCount((c) => Math.min(total, c + 1));
               }}
               aria-disabled={finished}
-              className="rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm font-bold aria-disabled:opacity-50"
+              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50`}
             >
               Next
             </button>
-            <span className="ml-auto text-xs font-bold text-ink/75" data-testid="progress">
+            <span
+              className="w-full font-home-mono text-[0.8125rem] text-muted min-[481px]:ml-auto min-[481px]:w-auto"
+              data-testid="progress"
+            >
               Step {count} of {total}
             </span>
           </div>
 
           {view.update && (
-            <div className="mt-5 rounded-2xl border border-teal/30 bg-teal-tint/60 p-4">
-              <p className="text-xs font-bold text-teal-deep">
+            <div className="mt-8 rounded-sm border border-teal bg-teal-tint p-4">
+              <p className="text-xs font-medium text-teal-deep">
                 Group update from {view.update.postedBy}
               </p>
-              <p className="mt-1 font-bold">{view.update.text}</p>
+              <p className="mt-1 font-medium text-ink">{view.update.text}</p>
             </div>
           )}
 
           {view.question && (
-            <div
-              className="mt-5 rounded-2xl border border-ink/10 bg-cream/60 p-4"
-              data-testid="question"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold">
+            <div className="mt-8" data-testid="question">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-ink pb-3">
+                <p className="font-home-display text-xl font-light text-ink">
                   {view.question.askedBy === 'You' ? 'Your' : `${view.question.askedBy}'s`} question
                   about {view.question.childName}
                 </p>
-                <span className="text-xs font-bold text-ink/75">
+                <span className="text-sm text-muted">
                   {view.question.sorted
                     ? 'All sorted'
                     : `${view.question.repliedCount} of ${view.question.rows.length} replied`}
                 </span>
               </div>
-              <ul className="mt-3 space-y-1.5 text-sm">
+              <ul>
                 {view.question.rows.map((row) => (
-                  <li key={row.adult} className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">{row.adult}</span>
-                    <span className={row.replied ? 'text-ink' : 'italic text-ink/75'}>
-                      {row.label}
+                  <li
+                    key={row.adult}
+                    className="grid gap-x-4 gap-y-1 border-b border-rule py-3 text-sm min-[481px]:grid-cols-[130px_minmax(0,1fr)]"
+                  >
+                    <span className="font-medium text-ink">{row.adult}</span>
+                    <span>
+                      <span className={row.replied ? 'text-ink-soft' : 'italic text-slate'}>
+                        {row.label}
+                      </span>
+                      {row.note && <span className="text-muted"> “{row.note}”</span>}
                     </span>
-                    {row.note && <span className="text-xs text-ink/75">“{row.note}”</span>}
                   </li>
                 ))}
               </ul>

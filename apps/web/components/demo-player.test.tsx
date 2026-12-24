@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { DEMO_OUTINGS } from '@/lib/demo/scenarios';
 import { BANNED_COPY } from '@/lib/demo/copy-rules';
+import { GALLERY_BUTTON_PRIMARY, GALLERY_BUTTON_QUIET } from './landing/home-styles';
 import { DemoPlayer, STEP_MS } from './demo-player';
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -23,14 +24,93 @@ describe('DemoPlayer', () => {
     expect(tab(SPLASH)).toHaveAttribute('aria-selected', 'true');
     expect(tab(SPLASH)).toHaveTextContent('Family weekend');
     expect(screen.getByRole('heading', { name: SPLASH })).toBeInTheDocument();
-    expect(screen.getByText(/one Group Pass covers the whole outing/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Saturday at Splash Bay, a family weekend. One Group Pass covers the whole outing.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('moment-heading')).toHaveTextContent(
-      'Moment 1 of 2Can someone watch Mia?· Water park',
+      'Moment 1 of 2Can someone watch Mia?Water park',
     );
     expect(screen.getByTestId('moment')).toHaveTextContent('Theo needs the bathroom');
     expect(screen.getByTestId('status-mia')).toHaveTextContent('With you');
     expect(screen.getByTestId('progress')).toHaveTextContent(`Step 0 of ${TOTAL}`);
     expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows the plain fiction line and no eyebrow or pill', () => {
+    const { container } = render(<DemoPlayer />);
+    expect(
+      screen.getByText('A fictional demonstration. Simulated, with no real data.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Fictional demonstration')).not.toBeInTheDocument();
+    expect(screen.queryByText('Simulated • No real data')).not.toBeInTheDocument();
+    expect(container.querySelector('.eyebrow')).toBeNull();
+  });
+
+  it('builds the outing sub-line from group and kind', () => {
+    render(<DemoPlayer />);
+    fireEvent.click(tab(FESTIVAL));
+    const riverside = DEMO_OUTINGS.find((o) => o.id === 'riverside-festival')!;
+    expect(
+      screen.getByText(
+        `${riverside.group}, a friends' night out. One Group Pass covers the whole outing.`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('has no uppercase or middle-dot in the moment heading', () => {
+    render(<DemoPlayer />);
+    const heading = screen.getByTestId('moment-heading');
+    expect(heading.textContent).not.toContain('·');
+    expect(heading.querySelector('.uppercase')).toBeNull();
+  });
+
+  it('shows the intro on step 0 and on a scene step', () => {
+    render(<DemoPlayer />);
+    expect(screen.getByTestId('moment')).toHaveTextContent(splash.firstMoment.intro);
+    for (let i = 0; i <= MOMENT_1; i += 1) next();
+    const scene = splash.steps[MOMENT_1] as Extract<
+      (typeof splash.steps)[number],
+      { kind: 'scene' }
+    >;
+    expect(screen.getByTestId('moment')).toHaveTextContent(scene.moment.intro);
+  });
+
+  it('resets to Play and step 0 when switching outing while playing', () => {
+    jest.useFakeTimers();
+    render(<DemoPlayer />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(tab(FESTIVAL));
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(screen.getByTestId('progress')).toHaveTextContent('Step 0 of');
+  });
+
+  it('uses the Gallery buttons, an ink chosen reply and mono clock and counter', () => {
+    render(<DemoPlayer />);
+    const classesOf = (css: string) => css.split(' ').filter((c) => !c.includes(':'));
+    for (const c of classesOf(GALLERY_BUTTON_PRIMARY)) {
+      expect(screen.getByRole('button', { name: 'Play' })).toHaveClass(c);
+    }
+    for (const name of ['Back', 'Next']) {
+      for (const c of classesOf(GALLERY_BUTTON_QUIET)) {
+        expect(screen.getByRole('button', { name })).toHaveClass(c);
+      }
+    }
+    expect(screen.getByTestId('progress')).toHaveClass('font-home-mono');
+    expect(screen.getByTestId('story-clock')).toHaveClass('font-home-mono');
+    next();
+    next();
+    const chosen = within(screen.getByTestId('moment'))
+      .getAllByRole('listitem', { hidden: true })
+      .find((li) => li.getAttribute('aria-current') === 'true')!;
+    expect(chosen).toHaveClass('bg-ink');
+  });
+
+  it('uses no bold type anywhere in the player', () => {
+    const { container } = render(<DemoPlayer />);
+    for (let i = 0; i < TOTAL; i += 1) next();
+    expect(container.querySelector('.font-bold')).toBeNull();
   });
 
   it('shows who asked and what they typed', () => {
@@ -76,7 +156,7 @@ describe('DemoPlayer', () => {
 
     expect(tab(SPLASH)).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('moment-heading')).toHaveTextContent(
-      'Moment 2 of 2Where is Ellie?· Back at the hotel',
+      'Moment 2 of 2Where is Ellie?Back at the hotel',
     );
     expect(screen.getByTestId('moment')).toHaveTextContent('back at the hotel');
     expect(screen.getByRole('status')).toHaveTextContent('Same outing, same Group Pass.');

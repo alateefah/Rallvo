@@ -49,6 +49,9 @@ describe('ChildrenCard', () => {
     expect(screen.getByTestId('report-mia').textContent).toBe(
       'Aunt Maya is with her, by the steps, just now.',
     );
+    const visible = screen.getByTestId('report-mia').cloneNode(true) as Element;
+    visible.querySelectorAll('.sr-only').forEach((n) => n.remove());
+    expect(visible.textContent).toBe('Aunt Maya is with her, by the steps');
     const tag = screen.getByTestId('report-age-mia');
     expect(tag).toHaveTextContent('just now');
     expect(tag).toHaveAttribute('aria-hidden', 'true');

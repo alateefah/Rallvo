@@ -52,8 +52,13 @@ function ChildRow({ child }: { child: ChildCard }) {
         className={`col-start-1 row-start-2 text-sm ${stale ? 'text-stale' : 'text-ink-soft'}`}
       >
         {child.report}
-        {child.reportAge && <span className="sr-only">, {child.reportAge}</span>}
-        {child.reportAge && '.'}
+        {child.reportAge && (
+          <span className="sr-only">
+            , {child.reportAge}
+            {!stale && '.'}
+          </span>
+        )}
+        {child.reportAge && stale && '.'}
         {child.askForUpdate && ' Ask for an update.'}
       </p>
     </li>
