@@ -55,10 +55,10 @@ function ChildRow({ child }: { child: ChildCard }) {
         {child.reportAge && (
           <span className="sr-only">
             , {child.reportAge}
-            {!stale && '.'}
+            {!child.askForUpdate && '.'}
           </span>
         )}
-        {child.reportAge && stale && '.'}
+        {child.reportAge && child.askForUpdate && '.'}
         {child.askForUpdate && ' Ask for an update.'}
       </p>
     </li>

@@ -15,7 +15,7 @@ export function ActivityPanel({ timeline }: { timeline: TimelineEntry[] }) {
             // Divider between two moments of the same outing.
             <li
               key={item.id}
-              className="border-t border-on-ink/35 py-3 font-home-sans text-[0.8125rem] font-medium text-coral-light"
+              className="py-3 font-home-sans text-[0.8125rem] font-medium text-coral-light"
             >
               {item.text}
             </li>

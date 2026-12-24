@@ -29,7 +29,7 @@ export const UPDATE_REPLY_LABELS: Record<UpdateReply, string> = {
   at_meeting_point: 'At the meeting point',
 };
 
-/** Drives the colour of a badge or timeline dot (see docs/DESIGN.md §5). */
+/** Drives the badge colour (see docs/DESIGN.md §5). */
 export type Tone = 'with' | 'seen' | 'stale' | 'none';
 
 export interface ChildCard {

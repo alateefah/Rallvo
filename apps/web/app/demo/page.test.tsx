@@ -17,6 +17,7 @@ describe('DemoPage', () => {
     expect(wrapper).toHaveClass('font-home-sans', 'bg-cream');
     expect(screen.getByRole('link', { name: 'Rallvo home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Back to Rallvo' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Back to Rallvo' })).toHaveClass('min-h-11');
     expect(screen.getByTestId('player-stub')).toBeInTheDocument();
     expect(viewport.themeColor).toBe('#FBFAF6');
     expect(metadata.title).toBe('How Rallvo works');

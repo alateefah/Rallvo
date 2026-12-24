@@ -75,6 +75,16 @@ describe('ChildrenCard', () => {
     );
   });
 
+  it('shows the visible full stop before Ask for an update on a non-stale card too', () => {
+    render(<ChildrenCard childCards={[{ ...mia, askForUpdate: true }]} people={[]} />);
+    const clone = screen.getByTestId('report-mia').cloneNode(true) as Element;
+    clone.querySelectorAll('.sr-only').forEach((n) => n.remove());
+    expect(clone.textContent).toBe('Aunt Maya is with her, by the steps. Ask for an update.');
+    expect(screen.getByTestId('report-mia').textContent).toBe(
+      'Aunt Maya is with her, by the steps, just now. Ask for an update.',
+    );
+  });
+
   it('shows a child with no report as just the report text', () => {
     render(<ChildrenCard childCards={[noReport]} people={[]} />);
     expect(screen.getByTestId('report-theo').textContent).toBe('No update yet in this outing');

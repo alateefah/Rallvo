@@ -30,7 +30,7 @@ export default function DemoPage() {
           <Link href="/" aria-label="Rallvo home" className={GALLERY_FOCUS}>
             <Brand weight="medium" />
           </Link>
-          <Link href="/" className={`text-sm ${GALLERY_LINK}`}>
+          <Link href="/" className={`inline-flex min-h-11 items-center text-sm ${GALLERY_LINK}`}>
             Back to Rallvo
           </Link>
         </nav>

@@ -321,7 +321,7 @@ export function DemoPlayer() {
               }}
               // aria-disabled, not disabled: a disabled button drops keyboard focus.
               aria-disabled={count === 0}
-              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50`}
+              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`}
             >
               Back
             </button>
@@ -332,7 +332,7 @@ export function DemoPlayer() {
                 setCount((c) => Math.min(total, c + 1));
               }}
               aria-disabled={finished}
-              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50`}
+              className={`${GALLERY_BUTTON_QUIET} aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`}
             >
               Next
             </button>

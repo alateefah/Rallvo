@@ -71,6 +71,14 @@ test('Riverside has no horizontal scroll at 320px', async ({ browser }) => {
   await page.context().close();
 });
 
+test('Splash Bay moment 2 has no horizontal scroll at 320px', async ({ browser }) => {
+  const page = await openDemo(browser, { width: 320, height: 640 });
+  await goToSplashBayMomentTwo(page);
+  await settle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.context().close();
+});
+
 test('type rules: no tracked capitals, no heavy weights, Sentient stays light, mono matches', async ({
   browser,
 }) => {

@@ -38,7 +38,7 @@ describe('ActivityPanel', () => {
   it('renders the divider in sentence case, with no dots', () => {
     const { container } = render(<ActivityPanel timeline={timeline} />);
     const divider = screen.getByText('Earlier: water park');
-    expect(divider.closest('li')).toHaveClass('border-t');
+    expect(divider.closest('li')).not.toHaveClass('border-t');
     expect(container.querySelector('.uppercase')).toBeNull();
     expect(container.querySelector('.rounded-full')).toBeNull();
   });

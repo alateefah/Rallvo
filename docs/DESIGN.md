@@ -76,7 +76,8 @@ the Activity panel. App screens keep today's palette.
 
 Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The out-of-date row is the
 §5 style: `stale` on `stale-tint` (6.75:1) with the dashed `stale-border`. One soft card shadow is allowed on
-the photo mat, the outing card and the contact form card, nowhere else.
+the photo mat, the outing card, the contact form card and, on `/demo`, the Children/People card,
+nowhere else.
 
 ## 4. Type, spacing, shape
 
@@ -104,7 +105,8 @@ the photo mat, the outing card and the contact form card, nowhere else.
 - **Touch targets:** at least 44 px tall. Primary buttons are 48 px with a **4 px radius**.
 - **Radius:** buttons and badges-with-text 4 px, inputs 0–4 px, cards and panels 0–4 px. Only status
   dots and avatars are fully round. Sections are separated by 1 px rules, not floating cards.
-- **Shadows:** on the homepage only the one soft card shadow (§3.1); no other shadows.
+- **Shadows:** on the homepage only the one soft card shadow, and on `/demo` only the Children/People card
+  (§3.1); no other shadows.
 - **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
 - **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
   `coral-tint`, with `role="alert"`, and say what to do next. On the homepage the form sits in a
