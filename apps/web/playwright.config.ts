@@ -35,6 +35,7 @@ export default defineConfig({
         EMAIL_FROM: 'Rallvo <noreply@example.test>',
         SENTRY_DSN: '',
         PAYMENTS_RECONCILE_ENABLED: 'false',
+        CONTACT_CLEANUP_ENABLED: 'false',
       },
     },
     {

@@ -23,3 +23,9 @@ export const NAME_TOO_LONG = tooLong(CONTACT_LIMITS.name);
 export const EMAIL_TOO_LONG = tooLong(CONTACT_LIMITS.email);
 export const ORGANISATION_TOO_LONG = tooLong(CONTACT_LIMITS.organisation);
 export const MESSAGE_TOO_LONG = tooLong(CONTACT_LIMITS.message);
+
+/** The first cleanup sweep runs this long after boot, then every interval. */
+export const CONTACT_CLEANUP_STARTUP_DELAY_MS = 60_000;
+export const CONTACT_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+/** Arbitrary key shared by every API instance; only one at a time holds it. Not RECONCILE_LOCK_KEY. */
+export const CONTACT_CLEANUP_LOCK_KEY = 872_141_904;

@@ -114,4 +114,20 @@ describe('ContactService', () => {
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(lines.join('\n')).toContain('contact_notify_failed');
   });
+
+  describe('deleteExpired', () => {
+    it('warns and queries nothing while retention is not set (0)', async () => {
+      const deleteMany = jest.fn();
+      const service = new ContactService(
+        { contactRequest: { deleteMany } } as never,
+        { get: jest.fn() } as unknown as ConfigService,
+        { send: jest.fn() },
+      );
+      expect(await service.deleteExpired(new Date('2030-06-01T00:00:00Z'), 0)).toBe(0);
+      expect(deleteMany).not.toHaveBeenCalled();
+      expect(lines).toContain(
+        JSON.stringify({ event: 'contact_cleanup_skipped', reason: 'retention_not_set' }),
+      );
+    });
+  });
 });
