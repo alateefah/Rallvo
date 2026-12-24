@@ -124,6 +124,25 @@ describe('HomePage with the API configured', () => {
     }
   });
 
+  it('styles the audience split and How it works for the gallery look', () => {
+    const { container } = render(<HomePage />);
+    expect(container.querySelector('#partners')).toHaveClass('bg-sand');
+    expect(screen.getByRole('link', { name: 'Talk to us about a pilot' }).className).toContain(
+      'hover:bg-card',
+    );
+    const nums = [
+      ...(container.querySelector('#how') as HTMLElement).querySelectorAll('[aria-hidden="true"]'),
+    ];
+    expect(nums.map((n) => n.textContent)).toEqual(['01', '02', '03']);
+    for (const text of [
+      'Five adults, three kids, one water park, and the updates are spread across four group chats.',
+      'You need two minutes for the bathroom with Theo, but someone has to stay with Mia.',
+      '“I saw her by the slides.” That was forty minutes ago.',
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+  });
+
   it('keeps the sections in the approved order', () => {
     const { container } = render(<HomePage />);
     const ids = [...container.querySelectorAll('#families,#partners,#how,#pricing,#contact')].map(

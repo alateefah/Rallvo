@@ -1,15 +1,15 @@
 import Link from 'next/link';
-import { HOME_BUTTON_PRIMARY, HOME_BUTTON_SECONDARY } from './home-styles';
+import { GALLERY_BUTTON_PRIMARY, GALLERY_BUTTON_QUIET_ON_SAND } from './home-styles';
 import { formatCad, GROUP_PASS } from '@rallvo/shared';
 
 const H2 =
-  'font-home-display font-normal text-cream text-[clamp(2rem,3.5vw+0.5rem,3.5rem)] leading-[1.1]';
+  'font-home-display font-light text-ink text-[clamp(2rem,2.5vw+1rem,3.5rem)] leading-[1.1]';
 
 function Points({ items }: { items: string[] }) {
   return (
-    <ul className="mt-8 border-t border-sage leading-7 text-mint-ink">
+    <ul className="mt-8 border-t border-ink leading-7">
       {items.map((item) => (
-        <li key={item} className="border-b border-ink-rule py-4">
+        <li key={item} className="border-b border-rule py-4 text-ink-soft">
           {item}
         </li>
       ))}
@@ -33,27 +33,27 @@ export function AudienceSplit() {
   ];
 
   return (
-    <section className="border-t border-ink-rule bg-ink-2 font-home-sans">
+    <section className="border-t border-rule bg-cream font-home-sans">
       <div className="mx-auto grid max-w-7xl gap-16 px-5 py-20 md:grid-cols-2 md:gap-12 md:px-8 md:py-28">
         <div id="families" className="flex scroll-mt-6 flex-col">
           <h2 className={H2}>For families</h2>
-          <p className="mt-4 text-lg text-cream">Everyone on the trip knows who has the kids</p>
+          <p className="mt-4 text-lg text-ink">Everyone on the trip knows who has the kids</p>
           <Points items={familyPoints} />
           <Link
             href="/demo"
-            className={`mt-8 inline-flex items-center self-start ${HOME_BUTTON_PRIMARY}`}
+            className={`mt-8 inline-flex items-center self-start ${GALLERY_BUTTON_PRIMARY}`}
           >
             Explore the demo
           </Link>
         </div>
 
-        <div id="partners" className="flex scroll-mt-6 flex-col">
+        <div id="partners" className="flex scroll-mt-6 flex-col rounded bg-sand p-6 md:p-10">
           <h2 className={H2}>For resorts &amp; attractions</h2>
-          <p className="mt-4 text-lg text-cream">A calmer day for families, and for your staff</p>
+          <p className="mt-4 text-lg text-ink">A calmer day for families, and for your staff</p>
           <Points items={resortPoints} />
           <Link
             href="#contact"
-            className={`mt-8 inline-flex items-center self-start ${HOME_BUTTON_SECONDARY}`}
+            className={`mt-8 inline-flex items-center self-start ${GALLERY_BUTTON_QUIET_ON_SAND}`}
           >
             Talk to us about a pilot
           </Link>
