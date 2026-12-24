@@ -8,11 +8,20 @@ output "ses_dns_records" {
   value       = module.email.dns_records
 }
 
-output "api_cname_record" {
-  description = "Final DNS step, after the full apply: point the API hostname at the ALB."
+output "api_caa_record" {
+  description = "Step 1 DNS, before the certificate is validated: let Amazon issue the API certificate. Vercel's default CAA records for rallvo.com allow only other issuers."
   value = {
     name  = local.domain
-    type  = "CNAME"
+    type  = "CAA"
+    value = "0 issue \"amazon.com\""
+  }
+}
+
+output "api_alias_record" {
+  description = "Final DNS step, after the full apply: point the API hostname at the ALB. ALIAS, not CNAME, because a CNAME cannot sit next to the CAA record."
+  value = {
+    name  = local.domain
+    type  = "ALIAS"
     value = module.api_service.alb_dns_name
   }
 }

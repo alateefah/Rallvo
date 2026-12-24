@@ -123,10 +123,15 @@ terraform apply \
   -target=module.email
 terraform output acm_validation_records
 terraform output ses_dns_records
+terraform output api_caa_record
 ```
 
 Add these records in **Vercel** (the DNS stays there): Domains, `rallvo.com`, DNS Records.
 
+- The CAA record from `api_caa_record`: type `CAA`, name `api.staging`, value `0 issue "amazon.com"`.
+  **Without it the certificate fails with `CAA_ERROR`:** Vercel publishes CAA records for
+  `rallvo.com` that allow only Let's Encrypt, Google and Sectigo to issue certificates. This record
+  allows Amazon for the API name only; Vercel's own certificates are unaffected.
 - The ACM validation CNAME from `acm_validation_records`.
 - The 3 DKIM CNAMEs, and the `bounce-staging` MX and SPF TXT records from `ses_dns_records`.
 
@@ -149,13 +154,22 @@ terraform apply
 It waits in "certificate validation" until the ACM record has propagated, up to 45 minutes. This is
 normal; leave it running. The RDS instance takes about 10 minutes more.
 
+If it stops with `CAA_ERROR`, the CAA record above was missing. ACM never retries a failed
+certificate, so add the CAA record, then request a new certificate and finish the apply:
+
+```bash
+terraform apply -replace=module.api_service.aws_acm_certificate.api
+```
+
 When it finishes, add the final record in Vercel:
 
 ```bash
-terraform output api_cname_record
+terraform output api_alias_record
 ```
 
-That is a CNAME for `api.staging.rallvo.com` pointing at the load balancer.
+That is an **ALIAS** record for `api.staging` pointing at the load balancer (value without a
+trailing dot). Use ALIAS, not CNAME: a CNAME cannot sit next to the CAA record, and the CAA record
+must stay so the certificate can renew.
 
 **Second plan check.** Run the plan again. It must say "No changes":
 

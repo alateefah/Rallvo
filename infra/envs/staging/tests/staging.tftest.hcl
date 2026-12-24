@@ -180,8 +180,12 @@ run "dns_outputs_split" {
   command = apply
 
   assert {
-    condition     = output.api_cname_record.name == "api.staging.rallvo.com" && output.api_cname_record.type == "CNAME" && output.api_cname_record.value == "rallvo-staging-123.us-east-1.elb.amazonaws.com"
-    error_message = "api cname record must point at the ALB"
+    condition     = output.api_alias_record.name == "api.staging.rallvo.com" && output.api_alias_record.type == "ALIAS" && output.api_alias_record.value == "rallvo-staging-123.us-east-1.elb.amazonaws.com"
+    error_message = "api alias record must point at the ALB"
+  }
+  assert {
+    condition     = output.api_caa_record == { name = "api.staging.rallvo.com", type = "CAA", value = "0 issue \"amazon.com\"" }
+    error_message = "api CAA record must allow amazon.com to issue the certificate"
   }
   assert {
     condition     = output.acm_validation_records == [{ name = "_x.api.staging.rallvo.com.", type = "CNAME", value = "_y.acm-validations.aws." }]

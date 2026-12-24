@@ -46,8 +46,8 @@ tfout() {
 has_value() {
   local n
   n="$(awsc secretsmanager list-secret-version-ids --secret-id "rallvo/staging/$1" \
-    --query 'length(Versions || `[]`)' --output text)"
-  [ "$n" != "0" ]
+    --query 'length(Versions || `[]`)' --output text | tr -d '[:space:]')"
+  [ -n "$n" ] && [ "$n" != "0" ]
 }
 # Stores stdin as the secret value. The value never appears on a command line.
 put_secret() {
@@ -137,6 +137,16 @@ get_secret db/migrator | "$SCRIPTS/build-database-url.sh" rallvo_migrator "$DB_H
 echo "MIGRATOR_DATABASE_URL: stored"
 
 step "6. Values you paste (typing is hidden; press Enter on an empty line to skip for now)"
+# Removes what a paste can carry around the value: bracketed-paste markers, CR, spaces, tabs.
+clean_paste() {
+  local v="$1"
+  v="${v//$'\e[200~'/}"
+  v="${v//$'\e[201~'/}"
+  v="${v//$'\r'/}"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  printf '%s' "$v"
+}
 # ask <secret> <prompt> <check-name>
 ask() {
   local secret="$1" prompt="$2" check="$3" value=""
@@ -148,6 +158,7 @@ ask() {
     printf '%s: ' "$prompt"
     IFS= read -rs value || value=""
     echo
+    value="$(clean_paste "$value")"
     if [ -z "$value" ]; then
       echo "$secret: skipped, still empty (run this script again to fill it)"
       return 0
@@ -172,9 +183,9 @@ echo "STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_GROUP_PASS come from Stripe in step
 step "7. Secret check (number of stored versions; 0 means still empty)"
 for s in db/app db/migrator DATABASE_URL MIGRATOR_DATABASE_URL STRIPE_SECRET_KEY \
   STRIPE_WEBHOOK_SECRET STRIPE_PRICE_GROUP_PASS SENTRY_DSN CONTACT_NOTIFY_TO; do
-  printf '%s: ' "$s"
-  awsc secretsmanager list-secret-version-ids --secret-id "rallvo/staging/$s" \
-    --query 'length(Versions || `[]`)' --output text
+  n="$(awsc secretsmanager list-secret-version-ids --secret-id "rallvo/staging/$s" \
+    --query 'length(Versions || `[]`)' --output text | tr -d '[:space:]')"
+  printf '%s: %s\n' "$s" "${n:-?}"
 done
 echo
 echo "Done. Every line must show 1 or more before the first deploy (the two Stripe values fill in step g)."

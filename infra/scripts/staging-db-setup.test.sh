@@ -42,7 +42,7 @@ arg() { local want="$1"; shift; while [ $# -gt 0 ]; do [ "$1" = "$want" ] && { p
 file() { local id; id="$(arg --secret-id "$@")"; printf '%s/secrets/%s' "$FAKE_STATE" "${id//\//_}"; }
 [ "$1" = "--profile" ] && shift 2
 case "$1 $2" in
-  "secretsmanager list-secret-version-ids") [ -f "$(file "$@")" ] && echo 1 || echo 0 ;;
+  "secretsmanager list-secret-version-ids") [ -f "$(file "$@")" ] && printf "1${FAKE_CR:-}\n" || printf "0${FAKE_CR:-}\n" ;;
   "secretsmanager put-secret-value") cat >"$(file "$@")" ;;
   "secretsmanager get-secret-value") cat "$(file "$@")" ;;
   "ecr describe-images") [ -n "${FAKE_IMAGES_EXIST:-}" ] ;;
@@ -129,8 +129,22 @@ run "$S5" "sk_live_NOPE"$'\n\n\n\n' --skip-images
 [ "$RC" -eq 0 ] && [ ! -f "$S5/secrets/rallvo_staging_STRIPE_SECRET_KEY" ] && ok "live Stripe key refused" || bad "live key accepted"
 case "$OUT" in *sk_live_NOPE*) bad "refused key was echoed" ;; *) ok "refused key not echoed" ;; esac
 
-# 6. Unknown flag.
-run "$WORK/s6" "" --bogus
+# 6. A count that ends in CR (as the AWS CLI can print on a terminal) still reads as empty, and the
+#    secret check prints name and count on one line.
+S6="$WORK/s6cr"
+FAKE_CR=$'\r' run "$S6" "" --skip-images
+APP6="$(secret "$S6" db_app | jq -r .password 2>/dev/null)"
+[ "$RC" -eq 0 ] && [ "${#APP6}" -eq 64 ] && ok "CR in the count does not hide an empty secret" || bad "CR count: password not generated"
+case "$OUT" in *$'DATABASE_URL: 1\n'*) ok "secret check prints name and count on one line" ;; *) bad "secret check line garbled" ;; esac
+
+# 7. Pasted values lose surrounding spaces, CR and bracketed-paste markers.
+S7="$WORK/s7"
+run "$S7" $'\e[200~  '"$KEY"$' \r\e[201~\n'"  $DSN  "$'\n'"$MAIL"$'\r\n' --skip-images
+[ "$(secret "$S7" STRIPE_SECRET_KEY)" = "$KEY" ] && [ "$(secret "$S7" SENTRY_DSN)" = "$DSN" ] \
+  && [ "$(secret "$S7" CONTACT_NOTIFY_TO)" = "$MAIL" ] && ok "pasted values are trimmed before storing" || bad "pasted values not trimmed"
+
+# 8. Unknown flag.
+run "$WORK/s8" "" --bogus
 [ "$RC" -eq 2 ] && ok "unknown flag exits 2" || bad "unknown flag exit $RC"
 
 [ "$failed" -eq 0 ] && echo "staging-db-setup.test.sh: OK" || { echo "staging-db-setup.test.sh: FAILED"; exit 1; }
