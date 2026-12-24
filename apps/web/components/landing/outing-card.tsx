@@ -42,13 +42,13 @@ const TAG_STALE = `text-stale inline-flex items-center gap-1 ${TAG_STACKED}`;
 
 export function OutingCard() {
   return (
-    <div className="relative -mt-24 mx-4 xl:absolute xl:-left-10 xl:-bottom-8 xl:mx-0 xl:mt-0 xl:w-[340px]">
+    <div className="relative -mt-24 mx-4 xl:absolute xl:-left-10 xl:top-1/2 xl:mx-0 xl:mt-0 xl:w-[340px]">
       <div
         role="region"
         aria-label="Example outing (fictional)"
         className="rounded-sm bg-card p-6 shadow-lift"
       >
-        <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-3">
+        <div className="flex flex-col gap-1 border-b border-ink pb-3">
           <span className="font-home-display text-[1.375rem] font-light text-ink">
             Palm Cove, Saturday
           </span>
@@ -81,9 +81,6 @@ export function OutingCard() {
           ))}
         </ul>
       </div>
-      <p className="mt-3 text-xs text-muted">
-        A fictional outing. Every line is what an adult shared, with its age.
-      </p>
     </div>
   );
 }

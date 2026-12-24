@@ -6,7 +6,7 @@ import { OutingCard } from '@/components/landing/outing-card';
 export function Hero() {
   return (
     <section className="bg-cream text-ink">
-      <div className="mx-auto max-w-7xl px-5 pb-12 pt-12 md:px-8 md:pb-16 md:pt-16 xl:pb-24">
+      <div className="mx-auto max-w-7xl px-5 pb-12 pt-12 md:px-8 md:pb-16 md:pt-16 xl:pb-72">
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-12">
           <div>
             <h1 className="font-home-display text-[clamp(2.75rem,4.6vw+0.75rem,5rem)] font-light leading-[1.04] text-ink">
@@ -31,10 +31,11 @@ export function Hero() {
               </Link>
             </div>
           </div>
-          <div className="relative max-w-[520px] lg:max-w-none">
+          <div className="relative max-w-[520px] lg:max-w-none xl:ml-auto xl:w-[74%]">
             <div
               aria-hidden="true"
-              className="rounded-sm bg-card p-4 pb-10 shadow-lift xl:ml-auto xl:w-[74%]"
+              data-testid="hero-print"
+              className="rounded-sm bg-card p-4 pb-10 shadow-lift"
             >
               <div className="relative aspect-[4/5]">
                 <Image

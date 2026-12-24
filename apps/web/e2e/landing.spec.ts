@@ -89,6 +89,38 @@ test('the name and tag never overlap', async ({ page }) => {
   }
 });
 
+test('from 1280 the outing card overlaps the lower half of the photo, as in the mockup', async ({
+  page,
+}) => {
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await settle(page);
+    const print = await page.getByTestId('hero-print').boundingBox();
+    const card = await page
+      .getByRole('region', { name: 'Example outing (fictional)' })
+      .boundingBox();
+    expect(print && card, `boxes at ${width}`).toBeTruthy();
+    // The card starts about halfway down the photo, not level with its top.
+    const startsAt = (card!.y - print!.y) / print!.height;
+    expect(startsAt, `card top at ${width}`).toBeGreaterThan(0.4);
+    expect(startsAt, `card top at ${width}`).toBeLessThan(0.6);
+    // It covers most of the photo's width (the mockup covers 300 of 366 px).
+    const overlap =
+      Math.min(card!.x + card!.width, print!.x + print!.width) - Math.max(card!.x, print!.x);
+    expect(overlap, `horizontal overlap at ${width}`).toBeGreaterThanOrEqual(250);
+    // It starts a little left of the photo, and the heading stays on one line.
+    expect(card!.x, `card left at ${width}`).toBeLessThan(print!.x);
+    const title = await page.getByText('Palm Cove, Saturday').boundingBox();
+    expect(title!.height, `title lines at ${width}`).toBeLessThan(40);
+    // Whatever hangs below the photo stays inside the hero, clear of the next section.
+    const hero = await page.locator('section').first().boundingBox();
+    expect(card!.y + card!.height, `card inside hero at ${width}`).toBeLessThanOrEqual(
+      hero!.y + hero!.height,
+    );
+  }
+});
+
 test('no uppercase tracked labels, no bold', async ({ page }) => {
   await page.goto('/');
   const offenders = await page.locator('[data-testid="home"]').evaluate((home) =>

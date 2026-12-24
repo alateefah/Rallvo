@@ -9,15 +9,11 @@ describe('OutingCard', () => {
     expect(within(region).getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('shows the heading line, with the note outside the card', () => {
+  it('shows the heading line, and no note under the card', () => {
     render(<OutingCard />);
     expect(screen.getByText('Palm Cove, Saturday')).toBeInTheDocument();
     expect(screen.getByText('5 adults in this outing')).toBeInTheDocument();
-    const note = screen.getByText(
-      'A fictional outing. Every line is what an adult shared, with its age.',
-    );
-    const region = screen.getByRole('region', { name: 'Example outing (fictional)' });
-    expect(region).not.toContainElement(note);
+    expect(screen.queryByText(/A fictional outing/)).toBeNull();
   });
 
   it('uses one stacked row layout at every width', () => {
