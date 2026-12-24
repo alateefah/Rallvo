@@ -46,7 +46,7 @@ export function OutingCard() {
       <div
         role="region"
         aria-label="Example outing (fictional)"
-        className="rounded-sm bg-card p-6 shadow-card"
+        className="rounded-sm bg-card p-6 shadow-lift"
       >
         <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-3">
           <span className="font-home-display text-[1.375rem] font-light text-ink">

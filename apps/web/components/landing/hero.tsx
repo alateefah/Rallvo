@@ -34,7 +34,7 @@ export function Hero() {
           <div className="relative max-w-[520px] lg:max-w-none">
             <div
               aria-hidden="true"
-              className="rounded-sm bg-card p-4 pb-10 shadow-card xl:ml-auto xl:w-[74%]"
+              className="rounded-sm bg-card p-4 pb-10 shadow-lift xl:ml-auto xl:w-[74%]"
             >
               <div className="relative aspect-[4/5]">
                 <Image

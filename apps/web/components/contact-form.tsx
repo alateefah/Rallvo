@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CONTACT_LIMITS } from '@rallvo/shared';
-import { HOME_BUTTON_PRIMARY, HOME_FOCUS, HOME_LINK } from '@/components/landing/home-styles';
+import {
+  GALLERY_BUTTON_PRIMARY,
+  GALLERY_FOCUS,
+  GALLERY_LINK,
+} from '@/components/landing/home-styles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,17 +21,16 @@ import {
 const FIELD_ORDER: ContactField[] = ['name', 'email', 'organisation', 'message'];
 const EMPTY: ContactInput = { name: '', email: '', organisation: '', message: '', website: '' };
 
-const ERROR_CLASS =
-  'mt-2 rounded border border-coral-light bg-ink-3 px-3 py-2 text-sm text-coral-light';
-const FIELD_CLASS = `rounded-none border-sage bg-ink-2 text-cream placeholder:text-sage hover:border-mint-ink disabled:opacity-50 aria-[invalid=true]:border-coral-light ${HOME_FOCUS}`;
-const TEXTAREA_CLASS = `min-h-28 w-full rounded-none border px-3.5 py-3 text-base ${FIELD_CLASS}`;
-const LABEL_CLASS = 'text-sm font-medium text-cream';
+const ERROR_CLASS = 'mt-2 rounded bg-coral-tint px-3 py-2 text-sm text-coral-deep';
+const FIELD_CLASS = `rounded-none border-0 border-b border-line bg-transparent px-0 text-ink hover:border-ink focus-visible:border-ink placeholder:text-muted aria-[invalid=true]:border-coral-deep disabled:opacity-50 ${GALLERY_FOCUS}`;
+const TEXTAREA_CLASS = `min-h-28 w-full py-3 text-base ${FIELD_CLASS}`;
+const LABEL_CLASS = 'text-sm font-medium text-ink';
 
 function FailedLine() {
   return (
     <>
       That didn&apos;t go through. Try again, or email{' '}
-      <a href="mailto:hello@rallvo.com" className={HOME_LINK}>
+      <a href="mailto:hello@rallvo.com" className={GALLERY_LINK}>
         hello@rallvo.com
       </a>
       .
@@ -39,7 +42,7 @@ function RateLimitedLine() {
   return (
     <>
       Too many messages. Please email{' '}
-      <a href="mailto:hello@rallvo.com" className={HOME_LINK}>
+      <a href="mailto:hello@rallvo.com" className={GALLERY_LINK}>
         hello@rallvo.com
       </a>{' '}
       instead.
@@ -105,9 +108,9 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
         id="contact-sent"
         role="status"
         tabIndex={-1}
-        className="break-words rounded bg-ink-3 p-6 text-cream"
+        className="break-words rounded bg-teal-tint p-6 text-teal-deep"
       >
-        <p className="font-medium text-cream">Thanks, {sent.name}. Your message is with us.</p>
+        <p className="font-medium">Thanks, {sent.name}. Your message is with us.</p>
         <p className="mt-1">We&apos;ll reply by email to {sent.email}.</p>
       </div>
     );
@@ -188,14 +191,14 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
       )}
       <Button
         type="submit"
-        className={`w-full md:w-auto ${HOME_BUTTON_PRIMARY}`}
+        className={`w-full md:w-auto ${GALLERY_BUTTON_PRIMARY}`}
         disabled={sending}
       >
         {sending ? 'Sending…' : 'Send'}
       </Button>
-      <p className="text-sm text-sage">
+      <p className="text-sm text-muted">
         We use your details only to reply to you. See our{' '}
-        <a href="/privacy" className={HOME_LINK}>
+        <a href="/privacy" className={GALLERY_LINK}>
           Privacy policy
         </a>
         .

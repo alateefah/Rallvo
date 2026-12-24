@@ -57,7 +57,7 @@ export default {
       },
       boxShadow: {
         soft: '0 18px 50px rgba(23, 53, 47, 0.10)',
-        card: '0 0 0 1px rgb(23 53 47 / 0.05), 0.5px 1px 1px rgb(23 53 47 / 0.07), 3px 8px 14px -6px rgb(23 53 47 / 0.12), 14px 36px 64px -28px rgb(23 53 47 / 0.26)',
+        lift: '0 0 0 1px rgb(23 53 47 / 0.05), 0.5px 1px 1px rgb(23 53 47 / 0.07), 3px 8px 14px -6px rgb(23 53 47 / 0.12), 14px 36px 64px -28px rgb(23 53 47 / 0.26)',
       },
     },
   },

@@ -5,6 +5,7 @@ import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import * as styles from '../components/landing/home-styles';
 import PrivacyPage from './privacy/page';
 import TermsPage from './terms/page';
+import config from '../tailwind.config';
 
 const ALLOWED = [
   '/demo',
@@ -40,6 +41,18 @@ describe('HomePage with the API configured', () => {
       expect(ALLOWED).toContain(href);
       expect(href).not.toContain('subject=');
     }
+  });
+
+  it('styles the contact band as ink with a light form card', () => {
+    const { container } = render(<HomePage />);
+    const contact = container.querySelector('#contact') as HTMLElement;
+    expect(contact).toHaveClass('bg-ink');
+    const mail = within(contact)
+      .getAllByRole('link', { name: 'hello@rallvo.com' })
+      .find((a) => !a.closest('.bg-card')) as HTMLElement;
+    expect(mail.className).toContain('decoration-coral-light');
+    const card = contact.querySelector('form')?.closest('.bg-card') as HTMLElement;
+    expect(card).toHaveClass('shadow-lift');
   });
 
   it('every in-page anchor has a matching id', () => {
@@ -222,6 +235,15 @@ describe('HomePage without an API', () => {
     }
   });
 
+  it('puts the no-API line in the light card', () => {
+    const { container } = render(<HomePage />);
+    const card = container.querySelector('#contact .bg-card') as HTMLElement;
+    expect(card).toHaveClass('shadow-lift');
+    expect(within(card).getByRole('link', { name: 'hello@rallvo.com' }).className).toContain(
+      'decoration-coral-ink',
+    );
+  });
+
   it('renders the no-API line and no form', () => {
     const { container } = render(<HomePage />);
     expect(container.querySelector('form')).toBeNull();
@@ -309,5 +331,16 @@ describe('gallery styles', () => {
     expect(styles.GALLERY_BUTTON_QUIET_ON_SAND).toContain('hover:bg-card');
     expect(styles.GALLERY_FOCUS).toContain('outline-coral-ink');
     expect(styles.GALLERY_FOCUS_ON_INK).toContain('outline-coral-light');
+  });
+});
+
+describe('tailwind theme', () => {
+  it('has no key in both colors and boxShadow (shadow-x would also set a shadow colour)', () => {
+    const extend = (config.theme?.extend ?? {}) as {
+      colors?: Record<string, unknown>;
+      boxShadow?: Record<string, unknown>;
+    };
+    const shared = Object.keys(extend.colors ?? {}).filter((k) => k in (extend.boxShadow ?? {}));
+    expect(shared).toEqual([]);
   });
 });
