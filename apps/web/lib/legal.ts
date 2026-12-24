@@ -18,8 +18,8 @@ export const LEGAL: {
   contactRetention: string;
   lastUpdated: string;
 } = {
-  businessName: '',
-  province: '',
+  businessName: 'Rallvo',
+  province: 'Ontario',
   contactRetention: formatRetention(CONTACT_RETENTION_MONTHS),
-  lastUpdated: '',
+  lastUpdated: '24 December 2026',
 };
