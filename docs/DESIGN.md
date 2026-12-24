@@ -126,3 +126,4 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Colour contrast (coral ink)                                                                         | Approved 2026-12-21, built | same                                              |
 | Homepage pricing section                                                                            | Approved 2026-12-21, built | same                                              |
 | Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22        | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
+| Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
