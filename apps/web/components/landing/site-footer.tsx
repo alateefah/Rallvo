@@ -7,7 +7,7 @@ export type SiteTone = 'default' | 'home';
 
 const LINK = 'inline-flex min-h-11 items-center font-semibold text-white';
 
-const HOME_LINK = `inline-flex min-h-11 items-center text-sm ${GALLERY_LINK}`;
+const FOOTER_LINK = `inline-flex min-h-11 items-center text-sm ${GALLERY_LINK}`;
 
 const CREDIT_LINK = `text-muted underline decoration-coral-ink underline-offset-4 ${GALLERY_FOCUS}`;
 
@@ -21,13 +21,13 @@ export function SiteFooter({ tone = 'default' }: { tone?: SiteTone }) {
               <Brand weight="medium" />
             </Link>
             <div className="flex flex-wrap gap-x-6">
-              <Link href="/privacy" className={HOME_LINK}>
+              <Link href="/privacy" className={FOOTER_LINK}>
                 Privacy
               </Link>
-              <Link href="/terms" className={HOME_LINK}>
+              <Link href="/terms" className={FOOTER_LINK}>
                 Terms
               </Link>
-              <a href="mailto:hello@rallvo.com" className={HOME_LINK}>
+              <a href="mailto:hello@rallvo.com" className={FOOTER_LINK}>
                 hello@rallvo.com
               </a>
             </div>

@@ -21,11 +21,14 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title, description },
 };
 
-export const viewport: Viewport = { themeColor: '#17352F' };
+export const viewport: Viewport = { themeColor: '#FBFAF6' };
 
 export default function HomePage() {
   return (
-    <div data-testid="home" className={`${homeFontVariables} font-home-sans bg-ink text-mint-ink`}>
+    <div
+      data-testid="home"
+      className={`${homeFontVariables} font-home-sans bg-cream text-ink-soft`}
+    >
       <SiteNav tone="home" />
       <main>
         <Hero />

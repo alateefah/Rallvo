@@ -30,13 +30,6 @@ export default {
           tint: '#F8E6BF',
           bg: '#FDF6E7',
         },
-        // Homepage "Day sheet" dark-surface tokens (new names only).
-        'ink-2': '#122B26',
-        'ink-3': '#1E423B',
-        'ink-rule': '#2C4D46',
-        'mint-ink': '#D6E2DD',
-        sage: '#9FB5AE',
-        'stale-dark': { DEFAULT: '#F8E6BF', border: '#C9A04A' },
         // Homepage "Gallery" light tokens.
         card: '#FFFEFB',
         rule: '#DCD5C5',

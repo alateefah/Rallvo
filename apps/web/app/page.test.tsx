@@ -5,6 +5,8 @@ import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import * as styles from '../components/landing/home-styles';
 import PrivacyPage from './privacy/page';
 import TermsPage from './terms/page';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import config from '../tailwind.config';
 
 const ALLOWED = [
@@ -91,7 +93,7 @@ describe('HomePage with the API configured', () => {
     }
     expect(screen.queryByText('How it works', { selector: 'p' })).toBeNull();
     expect(screen.getAllByRole('link', { name: 'How it works' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /^Explore the demo( →)?$/ })).toHaveLength(3);
+    expect(screen.getAllByRole('link', { name: 'Explore the demo' })).toHaveLength(3);
     expect(
       screen.getByText(
         'Adults on your trip share who has each child, and when, without giving children another device.',
@@ -201,6 +203,43 @@ describe('HomePage with the API configured', () => {
   });
 });
 
+describe('HomePage page-wide rules', () => {
+  it('has no arrow, no heading ending in a full stop, no eyebrow, no bold', () => {
+    const { container } = render(<HomePage />);
+    expect(container.textContent ?? '').not.toContain('→');
+    for (const h of container.querySelectorAll('h1,h2,h3')) {
+      expect((h.textContent ?? '').trim().endsWith('.')).toBe(false);
+    }
+    expect(container.querySelector('.eyebrow')).toBeNull();
+    expect(container.querySelectorAll('.font-bold,.font-semibold')).toHaveLength(0);
+    for (const el of container.querySelectorAll('.font-home-display')) {
+      expect(el.querySelector('strong')).toBeNull();
+    }
+  });
+
+  it('keeps the Questions copy word for word', () => {
+    render(<HomePage />);
+    const questions: [string, string][] = [
+      [
+        'Does Rallvo track children?',
+        "No. Adults share updates by choice. Rallvo doesn't collect device locations, and children don't need accounts or phones.",
+      ],
+      [
+        'Does Rallvo replace an adult or venue staff?',
+        "No. Rallvo helps adults communicate. It doesn't replace supervision, emergency response or venue safety procedures.",
+      ],
+      [
+        'Who can use it?',
+        'Families travelling together, and the trusted adults with them: parents, grandparents, relatives and friends.',
+      ],
+    ];
+    for (const [q, a] of questions) {
+      expect(screen.getByText(q, { selector: 'summary' })).toBeInTheDocument();
+      expect(screen.getByText(a)).toBeInTheDocument();
+    }
+  });
+});
+
 describe('HomePage hero', () => {
   it('has a decorative photo and no Palm Cove outside the outing card', () => {
     const { container } = render(<HomePage />);
@@ -291,7 +330,7 @@ describe('HomePage metadata', () => {
       type: 'website',
     });
     expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', title, description });
-    expect(viewport.themeColor).toBe('#17352F');
+    expect(viewport.themeColor).toBe('#FBFAF6');
   });
 
   it('leaves the root layout metadata alone, so Privacy and Terms keep their titles', () => {
@@ -306,7 +345,9 @@ describe('HomePage metadata', () => {
     render(<HomePage />);
     const home = screen.getByTestId('home');
     expect(home.className).toContain('font-home-sans');
-    expect(home.className).toContain('bg-ink');
+    expect(home).toHaveClass('bg-cream', 'text-ink-soft');
+    expect(home).not.toHaveClass('bg-ink');
+    expect(home.className).not.toContain('text-mint-ink');
     for (const v of ['Hanken_Grotesk-var', 'IBM_Plex_Mono-var']) {
       expect(home.className).toContain(v);
       expect(document.body.className).not.toContain(v);
@@ -331,6 +372,16 @@ describe('gallery styles', () => {
     expect(styles.GALLERY_BUTTON_QUIET_ON_SAND).toContain('hover:bg-card');
     expect(styles.GALLERY_FOCUS).toContain('outline-coral-ink');
     expect(styles.GALLERY_FOCUS_ON_INK).toContain('outline-coral-light');
+  });
+});
+
+describe('dark leftovers', () => {
+  it('the dark tokens are gone', () => {
+    const source = readFileSync(join(__dirname, '../tailwind.config.ts'), 'utf8');
+    for (const token of ['ink-2', 'ink-3', 'ink-rule', 'mint-ink', 'sage', 'stale-dark']) {
+      expect(source).not.toMatch(new RegExp(`\\b${token}\\b`));
+    }
+    expect(Object.keys(styles).filter((n) => n.startsWith('HOME_'))).toEqual([]);
   });
 });
 
