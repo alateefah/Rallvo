@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import HomePage, { metadata, viewport } from './page';
 import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import PrivacyPage from './privacy/page';
+import TermsPage from './terms/page';
 
 const ALLOWED = [
   '/demo',
@@ -157,6 +158,14 @@ describe('LegalPage landmarks', () => {
   it('has the footer outside the main landmark', () => {
     render(<PrivacyPage />);
     expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('contentinfo'));
+  });
+
+  it.each([
+    ['Privacy', PrivacyPage],
+    ['Terms', TermsPage],
+  ])('%s keeps the default footer with the tagline', (_name, Page) => {
+    render(<Page />);
+    expect(screen.getByText('Better experiences, together.')).toBeInTheDocument();
   });
 });
 
