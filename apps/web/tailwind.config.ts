@@ -30,12 +30,24 @@ export default {
           tint: '#F8E6BF',
           bg: '#FDF6E7',
         },
+        // Homepage "Day sheet" dark-surface tokens (new names only).
+        'ink-2': '#122B26',
+        'ink-3': '#1E423B',
+        'ink-rule': '#2C4D46',
+        'mint-ink': '#D6E2DD',
+        sage: '#9FB5AE',
+        'stale-dark': { DEFAULT: '#F8E6BF', border: '#C9A04A' },
         mist: '#E6E8E6',
         // Borders. `line` is for interactive controls (3:1 on white and cream); `line-soft` is
         // decorative only (dividers, cards).
         line: { DEFAULT: '#857F70', soft: '#E4E1D8' },
         slate: '#3F524D',
         sky: '#DDEFEA',
+      },
+      fontFamily: {
+        'home-display': ['var(--font-home-display)', 'Georgia', 'serif'],
+        'home-sans': ['var(--font-home-sans)', 'system-ui', 'sans-serif'],
+        'home-mono': ['var(--font-home-mono)', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
         soft: '0 18px 50px rgba(23, 53, 47, 0.10)',

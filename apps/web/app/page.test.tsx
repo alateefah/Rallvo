@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import HomePage from './page';
+import HomePage, { metadata, viewport } from './page';
+import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import PrivacyPage from './privacy/page';
 
 const ALLOWED = [
@@ -156,5 +157,45 @@ describe('LegalPage landmarks', () => {
   it('has the footer outside the main landmark', () => {
     render(<PrivacyPage />);
     expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('contentinfo'));
+  });
+});
+
+describe('HomePage metadata', () => {
+  it('has its own title, description and theme colour', () => {
+    const title = 'Rallvo: who has the kids, and since when';
+    const description =
+      'Families on a trip share which adult has each child, and when. Built for travelling families and the resorts that host them.';
+    expect(metadata.title).toEqual({ absolute: title });
+    expect(metadata.description).toBe(description);
+    expect(metadata.openGraph).toMatchObject({
+      title,
+      description,
+      url: '/',
+      siteName: 'Rallvo',
+      type: 'website',
+    });
+    expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', title, description });
+    expect(viewport.themeColor).toBe('#17352F');
+  });
+
+  it('leaves the root layout metadata alone, so Privacy and Terms keep their titles', () => {
+    expect(rootMetadata.title).toEqual({
+      default: 'Rallvo — Better experiences, together',
+      template: '%s | Rallvo',
+    });
+    expect(rootViewport.themeColor).toBe('#FBFAF6');
+  });
+
+  it('puts the font variables on the homepage wrapper, not on body', () => {
+    render(<HomePage />);
+    const home = screen.getByTestId('home');
+    expect(home.className).toContain('font-home-sans');
+    expect(home.className).toContain('bg-ink');
+    for (const v of ['Prata-var', 'Manrope-var', 'IBM_Plex_Mono-var']) {
+      expect(home.className).toContain(v);
+      expect(document.body.className).not.toContain(v);
+    }
+    expect(home).toContainElement(screen.getByRole('main'));
+    expect(home).toContainElement(screen.getByRole('contentinfo'));
   });
 });
