@@ -50,7 +50,7 @@ describe('HomePage with the API configured', () => {
   it('spot-checks the approved copy', () => {
     render(<HomePage />);
     for (const heading of [
-      'Better experiences, together.',
+      'Who has the kids, and since when',
       'Everyone on the trip knows who has the kids.',
       'A calmer day for families, and for your staff.',
       '“Wait, who has Mia?” Now you can just check.',
@@ -59,7 +59,18 @@ describe('HomePage with the API configured', () => {
     ]) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('link', { name: 'Explore the demo →' }).length).toBe(3);
+    expect(screen.getAllByRole('link', { name: /^Explore the demo( →)?$/ })).toHaveLength(3);
+    expect(
+      screen.getByText(
+        'Adults on your trip share who has each child, and when, without giving children another device.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Built for families on a trip, and for the resorts and attractions that host them.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Stay close. Stay in the moment.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Resorts: talk to us' })).toHaveAttribute(
       'href',
       '#contact',
