@@ -57,8 +57,7 @@ long ago** (DESIGN.md §2).
 - Ellie is the stale state, styled exactly as DESIGN.md §5 (the same as `/demo`): the whole row on
   `stale-tint` with a dashed `stale-border`, the status line and tag in `stale`, the clock icon
   `aria-hidden`.
-- Under the card, outside it: **"A fictional outing. Every line is what an adult shared, with its
-  age."** in `muted`, small.
+- No note under the card (founder, 2026-12-24): the card's accessible name, "Example outing (fictional)", already says it is fictional.
 - **Phones (below `md`), as in mockup A:** the print goes full width; the card follows it with a
   96 px upward overlap onto the print's lower part and a 16 px inset on each side. Inside the card each row is name, then the status line, then the shared
   line, with the age tag on the right; below 400 px the tag drops under the lines.
