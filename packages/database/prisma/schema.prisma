@@ -161,3 +161,13 @@ model Entitlement {
 
   @@unique([source, sourceRef])
 }
+
+model ContactRequest {
+  id           String    @id @default(uuid())
+  name         String
+  email        String
+  organisation String
+  message      String?
+  createdAt    DateTime  @default(now())
+  notifiedAt   DateTime?
+}

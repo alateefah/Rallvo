@@ -52,6 +52,20 @@ describe('database (integration)', () => {
     ).resolves.toBeDefined();
   });
 
+  it('stores a ContactRequest with notifiedAt null by default', async () => {
+    const row = await prisma.contactRequest.create({
+      data: {
+        name: 'Test Person',
+        email: `pilot-${Date.now()}@example.com`,
+        organisation: 'Test Resort',
+      },
+    });
+    expect(row.notifiedAt).toBeNull();
+    expect(row.message).toBeNull();
+    expect(row.createdAt).toBeInstanceOf(Date);
+    expect(row.id).toEqual(expect.any(String));
+  });
+
   it('empties application tables between runs but keeps migrations', async () => {
     await seedOuting();
     await truncateTestTables(prisma);

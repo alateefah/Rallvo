@@ -45,3 +45,7 @@ jobs:
       # Local dev runs the API with @rallvo/shared loaded from TypeScript source.
       - run: node -e "require('@rallvo/shared')"
         working-directory: apps/api
+      # Last, so every other check reports first. Fails until the founder fills in apps/web/lib/legal.ts.
+      - run: pnpm --filter @rallvo/web exec jest lib/legal.test.ts
+        env:
+          LEGAL_VALUES_REQUIRED: '1'

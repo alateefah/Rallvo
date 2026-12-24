@@ -61,9 +61,9 @@ describe('API (integration)', () => {
       .get('/health')
       .set('Origin', 'https://evil.example')
       .expect(200);
-    // A fixed origin is always echoed back; the browser rejects the mismatch.
+    // The allowed origin is configured as a list, so the header is sent only on a match.
     // This fails if CORS is ever widened to '*' or to reflect any origin.
-    expect(res.headers['access-control-allow-origin']).toBe(FRONTEND_URL);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('returns the standard error shape for unknown routes', async () => {

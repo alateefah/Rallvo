@@ -14,6 +14,8 @@ jest.mock('@aws-sdk/client-sesv2', () => {
 
 const LINK = 'https://app.example.test/auth/verify?token=secret-token-value';
 const TO = 'person@example.test';
+const REPLY_TO = 'pilot@example.com';
+const PLAIN = { to: TO, subject: 'New enquiry', text: 'Plain body', replyTo: REPLY_TO };
 const msg = () => ({ to: TO, ...signInEmail(LINK) });
 
 describe('email providers', () => {
@@ -33,6 +35,7 @@ describe('email providers', () => {
     expect(out).not.toContain('secret-token-value');
     expect(out).not.toContain(TO);
     expect(out).not.toContain('sign-in link');
+    expect(out).not.toContain(REPLY_TO);
   };
 
   it('SMTP sends through nodemailer using smtpUrl and from, without logging content', async () => {
@@ -43,6 +46,7 @@ describe('email providers', () => {
       from: 'Rallvo <no-reply@example.test>',
     });
     await provider.send(msg());
+    expect(sendMail.mock.calls[0][0]).toHaveProperty('html', expect.stringContaining('15 minutes'));
     expect(nodemailer.createTransport).toHaveBeenCalledWith('smtp://127.0.0.1:1025');
     expect(sendMail).toHaveBeenCalledWith({
       from: 'Rallvo <no-reply@example.test>',
@@ -67,6 +71,48 @@ describe('email providers', () => {
     expect(command.input.Content?.Simple?.Subject?.Data).toBe('Your Rallvo sign-in link');
     expect(command.input.Content?.Simple?.Body?.Text?.Data).toContain(LINK);
     expectNothingSensitiveLogged();
+  });
+
+  it('SMTP sends text only, with Reply-To, when no html is given', async () => {
+    const sendMail = jest.fn().mockResolvedValue({});
+    (nodemailer.createTransport as jest.Mock).mockReturnValue({ sendMail });
+    const from = 'Rallvo <no-reply@example.test>';
+    await new SmtpEmailProvider({ smtpUrl: 'smtp://127.0.0.1:1025', from }).send(PLAIN);
+    expect(sendMail).toHaveBeenCalledWith({
+      from,
+      to: TO,
+      subject: 'New enquiry',
+      text: 'Plain body',
+      replyTo: REPLY_TO,
+    });
+    expect(sendMail.mock.calls[0][0]).not.toHaveProperty('html');
+    expectNothingSensitiveLogged();
+  });
+
+  it('SES sends a Text body only, with ReplyToAddresses, when no html is given', async () => {
+    const send = jest.fn().mockResolvedValue({});
+    (SESv2Client as unknown as jest.Mock).mockImplementation(() => ({ send }));
+    await new SesEmailProvider({ from: 'no-reply@example.test' }).send(PLAIN);
+    const command = send.mock.calls[0][0] as SendEmailCommand;
+    expect(command.input.Content?.Simple?.Body).toEqual({
+      Text: { Data: 'Plain body', Charset: 'UTF-8' },
+    });
+    expect(command.input.Content?.Simple?.Body).not.toHaveProperty('Html');
+    expect(command.input.ReplyToAddresses).toEqual([REPLY_TO]);
+    expectNothingSensitiveLogged();
+  });
+
+  it('sign-in emails carry no Reply-To', async () => {
+    const sendMail = jest.fn().mockResolvedValue({});
+    (nodemailer.createTransport as jest.Mock).mockReturnValue({ sendMail });
+    await new SmtpEmailProvider({ smtpUrl: 'smtp://x', from: 'a@example.test' }).send(msg());
+    expect(sendMail.mock.calls[0][0]).not.toHaveProperty('replyTo');
+    const send = jest.fn().mockResolvedValue({});
+    (SESv2Client as unknown as jest.Mock).mockImplementation(() => ({ send }));
+    await new SesEmailProvider({ from: 'a@example.test' }).send(msg());
+    const input = (send.mock.calls[0][0] as SendEmailCommand).input;
+    expect(input).not.toHaveProperty('ReplyToAddresses');
+    expect(input.Content?.Simple?.Body?.Html?.Data).toContain('15 minutes');
   });
 
   it('Fake does not log content', async () => {

@@ -15,6 +15,7 @@ import { redactError } from '../observability/redact-error';
 import { buildQueryRedactor } from './redact-query';
 
 const ERROR_CODE = /^[a-z_]{1,64}$/;
+const FIELD_KEY = /^[a-zA-Z]{1,32}$/;
 const GENERIC_SERVER_ERROR = 'Internal server error';
 /** The one code a 5xx may carry, so the web can say "payments are unavailable" and not "something broke". */
 const PAYMENTS_UNAVAILABLE = 'payments_unavailable';
@@ -47,7 +48,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const paramValues = Object.values(request.params ?? {}).filter(
       (value): value is string => typeof value === 'string',
     );
-    const redactor = buildQueryRedactor(rawUrl, path, paramValues);
+    const body: unknown = request.body;
+    const bodyValues =
+      typeof body === 'object' && body !== null && !Array.isArray(body)
+        ? Object.values(body).filter((value): value is string => typeof value === 'string')
+        : [];
+    const redactor = buildQueryRedactor(rawUrl, path, paramValues, bodyValues);
 
     const status =
       exception instanceof HttpException
@@ -76,6 +82,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       message: this.clientMessage(exception, status, redactor.replaceUrl),
       ...this.clientCode(exception, status),
+      ...this.clientFields(exception, status),
       path,
       // Set by the logging middleware; lets a user's error report be matched to its log line.
       requestId: (request as Request & { id?: unknown }).id,
@@ -99,6 +106,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : {};
     }
     return field === 'start' || field === 'end' ? { code, field } : { code };
+  }
+
+  /** Per-field messages of a 400 (the contact form), only when it is a plain map of short keys to strings. */
+  private clientFields(exception: unknown, status: number): { fields?: Record<string, string> } {
+    if (status !== HttpStatus.BAD_REQUEST || !(exception instanceof HttpException)) return {};
+    const body = exception.getResponse();
+    if (typeof body !== 'object' || body === null) return {};
+    const { fields } = body as { fields?: unknown };
+    if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return {};
+    const entries = Object.entries(fields);
+    const valid = entries.every(([key, value]) => FIELD_KEY.test(key) && typeof value === 'string');
+    return valid ? { fields: Object.fromEntries(entries) as Record<string, string> } : {};
   }
 
   private clientMessage(

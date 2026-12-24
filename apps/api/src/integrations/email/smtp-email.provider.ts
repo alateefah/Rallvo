@@ -19,7 +19,8 @@ export class SmtpEmailProvider implements EmailProvider {
       to: msg.to,
       subject: msg.subject,
       text: msg.text,
-      html: msg.html,
+      ...(msg.html !== undefined && { html: msg.html }),
+      ...(msg.replyTo !== undefined && { replyTo: msg.replyTo }),
     });
     this.logger.log({ event: 'email_sent', provider: 'smtp' });
   }

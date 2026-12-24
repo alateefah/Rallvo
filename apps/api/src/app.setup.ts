@@ -32,7 +32,7 @@ export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('v1', { exclude: ['health'] });
   // Standard security headers; also removes Express's X-Powered-By.
   app.use(helmet());
-  app.enableCors({ origin: config.getOrThrow<string>('frontendUrl'), credentials: true });
+  app.enableCors({ origin: [config.getOrThrow<string>('frontendUrl')], credentials: true });
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({

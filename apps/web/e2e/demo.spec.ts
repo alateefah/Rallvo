@@ -33,11 +33,10 @@ test('pricing shows the Group Pass without taking payment', async ({ page }) => 
   await page.goto('/');
   const pricing = page.locator('#pricing');
   await expect(pricing.getByTestId('group-pass-price')).toHaveText('C$14.99');
-  await expect(pricing.getByText('Not on sale yet')).toBeVisible();
-  for (const href of await pricing
+  await expect(pricing.getByText('Available when sign-up opens.')).toBeVisible();
+  const hrefs = await pricing
     .locator('a')
-    .evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
-    expect(href).toMatch(/^mailto:/);
-  }
-  await expect(pricing.locator('form, button')).toHaveCount(0);
+    .evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  expect(hrefs).toEqual(['/demo']);
+  await expect(pricing.locator('form')).toHaveCount(0);
 });

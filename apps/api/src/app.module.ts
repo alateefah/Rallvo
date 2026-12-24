@@ -3,8 +3,10 @@ import { ConfigModule } from '@nestjs/config';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { AuthModule } from './auth/auth.module';
 import { OriginCheckMiddleware } from './common/origin-check.middleware';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
+import { ContactModule } from './contact/contact.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
 import { OutingsModule } from './outings/outings.module';
@@ -24,7 +26,9 @@ import { PrismaModule } from './prisma/prisma.module';
     LoggingModule,
     PrismaModule,
     HealthModule,
+    RateLimitModule,
     AuthModule,
+    ContactModule,
     OutingsModule,
     PaymentsModule,
   ],

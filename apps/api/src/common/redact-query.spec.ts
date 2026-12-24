@@ -66,4 +66,27 @@ describe('buildQueryRedactor', () => {
     const redactor = buildQueryRedactor('/v1/outings/42', '/v1/outings/42', ['42']);
     expect(redactor.redactForLog('at line 42')).toBe('at line 42');
   });
+
+  it('redacts submitted body values (and their trimmed, lower-cased forms) from logs only', () => {
+    const redactor = buildQueryRedactor(
+      '/v1/contact',
+      '/v1/contact',
+      [],
+      ['  Leaky Larry ', ' Larry@Example.com', 'ab'],
+    );
+    const text = 'insert failed for Leaky Larry <larry@example.com> ab';
+    expect(redactor.redactForLog(text)).toBe('insert failed for [redacted] <[redacted]> ab');
+    // Client-facing messages keep their words.
+    expect(redactor.replaceUrl(text)).toBe(text);
+  });
+
+  it('redacts the JSON-escaped form of a body value holding a quote or newline', () => {
+    const value = 'He said "hi"\nthen left';
+    const redactor = buildQueryRedactor('/x', '/x', [], [value]);
+    const quoted = JSON.stringify(value).slice(1, -1);
+    expect(quoted).not.toBe(value);
+    expect(redactor.redactForLog(`bad argument message: ${quoted}!`)).toBe(
+      'bad argument message: [redacted]!',
+    );
+  });
 });

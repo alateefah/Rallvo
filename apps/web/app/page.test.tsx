@@ -1,0 +1,160 @@
+import { render, screen } from '@testing-library/react';
+import HomePage from './page';
+import PrivacyPage from './privacy/page';
+
+const ALLOWED = [
+  '/demo',
+  '#contact',
+  '#how',
+  '#families',
+  '#partners',
+  '#pricing',
+  '/privacy',
+  '/terms',
+  '/',
+  'mailto:hello@rallvo.com',
+];
+const original = process.env.NEXT_PUBLIC_API_URL;
+
+afterEach(() => {
+  if (original === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+  else process.env.NEXT_PUBLIC_API_URL = original;
+});
+
+describe('HomePage with the API configured', () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com';
+  });
+
+  it('every link goes somewhere that works', () => {
+    const { container } = render(<HomePage />);
+    const hrefs = [...container.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!);
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const href of hrefs) {
+      expect(ALLOWED).toContain(href);
+      expect(href).not.toContain('subject=');
+    }
+  });
+
+  it('every in-page anchor has a matching id', () => {
+    const { container } = render(<HomePage />);
+    const anchors = [...container.querySelectorAll('a[href^="#"]')].map((a) =>
+      a.getAttribute('href')!.slice(1),
+    );
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const id of anchors) expect(container.querySelector(`#${id}`)).not.toBeNull();
+  });
+
+  it('spot-checks the approved copy', () => {
+    render(<HomePage />);
+    for (const heading of [
+      'Better experiences, together.',
+      'Everyone on the trip knows who has the kids.',
+      'A calmer day for families, and for your staff.',
+      '“Wait, who has Mia?” Now you can just check.',
+      'Bring Rallvo to your guests.',
+      'Questions',
+    ]) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole('link', { name: 'Explore the demo →' }).length).toBe(3);
+    expect(screen.getByRole('link', { name: 'Resorts: talk to us' })).toHaveAttribute(
+      'href',
+      '#contact',
+    );
+    expect(screen.getByRole('link', { name: 'Talk to us about a pilot →' })).toHaveAttribute(
+      'href',
+      '#contact',
+    );
+    expect(screen.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '/demo');
+    expect(
+      screen.getByText(/One payment of C\$14\.99 covers the whole group for up to 7 days\./),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Available when sign-up opens.')).toHaveLength(1);
+    expect(screen.getByText('+ applicable taxes')).toBeInTheDocument();
+    expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
+  });
+
+  it('keeps the sections in the approved order', () => {
+    const { container } = render(<HomePage />);
+    const ids = [...container.querySelectorAll('#families,#partners,#how,#pricing,#contact')].map(
+      (el) => el.id,
+    );
+    expect(ids).toEqual(['families', 'partners', 'how', 'pricing', 'contact']);
+  });
+
+  it('has the footer outside the main landmark', () => {
+    render(<HomePage />);
+    const footer = screen.getByRole('contentinfo');
+    expect(screen.getByRole('main')).not.toContainElement(footer);
+    expect(screen.getByRole('main')).not.toContainElement(
+      screen.getByRole('navigation', { name: 'Site' }),
+    );
+  });
+
+  it('the removed sections are gone', () => {
+    const { container } = render(<HomePage />);
+    const text = container.textContent ?? '';
+    for (const gone of [
+      'The coordination gap',
+      'See the group view in action',
+      'Join early access',
+      'Early access',
+    ]) {
+      expect(text).not.toContain(gone);
+    }
+  });
+
+  it('uses no banned word in the page text', () => {
+    const { container } = render(<HomePage />);
+    expect(container.textContent ?? '').not.toMatch(
+      /\b(safe|tracked|guaranteed|found|monitor|monitoring)\b/i,
+    );
+  });
+
+  it('renders the form', () => {
+    render(<HomePage />);
+    for (const label of ['Your name', 'Work email', 'Resort or attraction', 'Message (optional)']) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+  });
+});
+
+describe('HomePage without an API', () => {
+  beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_API_URL;
+  });
+
+  it('every link goes somewhere that works', () => {
+    const { container } = render(<HomePage />);
+    const hrefs = [...container.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!);
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const href of hrefs) {
+      expect(ALLOWED).toContain(href);
+      expect(href).not.toContain('subject=');
+    }
+  });
+
+  it('renders the no-API line and no form', () => {
+    const { container } = render(<HomePage />);
+    expect(container.querySelector('form')).toBeNull();
+    const mailLinks = screen.getAllByRole('link', { name: 'hello@rallvo.com' });
+    expect(mailLinks.length).toBeGreaterThanOrEqual(2);
+    for (const link of mailLinks) expect(link).toHaveAttribute('href', 'mailto:hello@rallvo.com');
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          el.textContent ===
+            "Tell us about your property at hello@rallvo.com and we'll set up a short call about a pilot.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('LegalPage landmarks', () => {
+  it('has the footer outside the main landmark', () => {
+    render(<PrivacyPage />);
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('contentinfo'));
+  });
+});
