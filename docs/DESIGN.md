@@ -53,20 +53,56 @@ failures.
 Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
 Lower values fail contrast.
 
+### 3.1 Day sheet surfaces (homepage)
+
+The homepage uses the **Day sheet** direction (approved 2026-12-24, see §9): an ink page with cream
+text, and one cream band for pricing. App screens stay light.
+
+| Token         | Hex       | Use                                                        | Contrast                           |
+| ------------- | --------- | ---------------------------------------------------------- | ---------------------------------- |
+| `ink`         | `#17352F` | Page ground                                                |                                    |
+| `ink-2`       | `#122B26` | A darker band (the audience section), form fields          |                                    |
+| `ink-3`       | `#1E423B` | Hover step on quiet buttons; form message boxes            |                                    |
+| `ink-rule`    | `#2C4D46` | Hairlines between rows. Decorative only                    |                                    |
+| `cream`       | `#FBFAF6` | Headings and strong text on ink                            | 12.67:1 on `ink`                   |
+| `mint-ink`    | `#D6E2DD` | Body text on ink                                           | 9.95:1 on `ink`                    |
+| `sage`        | `#9FB5AE` | Secondary text and control borders on ink                  | 6.11:1 on `ink`                    |
+| `coral`       | `#EF7658` | Primary button fill (ink text), links' underline, one rule | 4.67:1 with `ink`                  |
+| `coral-light` | `#F3947D` | Focus ring and error text on ink                           | 5.89:1 on `ink`, 4.92:1 on `ink-3` |
+| `stale` dark  | `#F8E6BF` | "Out of date" text on ink, dashed border `#C9A04A`         | 10.75:1 on `ink`                   |
+
+On the cream band (`sand` ground): text is `ink`, the price is `coral-deep` (5.92:1), and the
+button is ink-filled with cream text. Coral stays decoration-only on light grounds (§3 above).
+
 ## 4. Type, spacing, shape
 
-- **Font:** Arial / Helvetica, the system sans. No web font yet.
+- **Fonts** (homepage now; other screens move over as their mockups are approved, and keep Arial
+  until then):
+  - **Prata 400** for headings, children's names and large figures. It has one weight: hierarchy
+    comes from size and colour, never from bold.
+  - **Manrope** for everything else: 400 body, 500 labels and emphasis, 700 on buttons only.
+  - **IBM Plex Mono 400** only for report ages and times ("2 min ago", "Out of date"). This is the
+    product's signature detail: every report age uses it.
+  - Loaded with `next/font/google`, self-hosted at build time.
 - **Sizes:**
-  - page title 26–30 px bold (36–40 px on marketing pages);
-  - section title 16–22 px bold;
-  - body 15–16 px, line height 1.5;
-  - small text 12–14 px, never below 12 px;
-  - eyebrow 12 px, weight 800, uppercase, letter spacing 0.16em.
-- **Touch targets:** at least 44 px tall. Primary buttons are 48 px, fully rounded.
-- **Radius:** inputs and small cards 12 px, cards 16 px, large panels 24–32 px, badges full pill.
+  - page title 26–30 px (48–92 px fluid for the homepage headline);
+  - section title 32–56 px fluid on the homepage, 16–22 px in the app;
+  - body 16–17 px, line height 1.6;
+  - small text 13–14 px, never below 12 px.
+- **Labels:** sentence case, untracked, a step smaller than body, in `sage` on ink or `slate` on
+  light. **No eyebrows** (small uppercase labels above headings) and no letter-spaced capitals.
+- **Headings** end without a full stop.
+- **Touch targets:** at least 44 px tall. Primary buttons are 48 px with a **4 px radius**.
+- **Radius:** buttons and badges-with-text 4 px, inputs 0–4 px, cards and panels 0–4 px. Only status
+  dots and avatars are fully round. Sections are separated by 1 px rules, not floating cards.
+- **Shadows:** none on ink surfaces. Depth comes from the ink steps above.
 - **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
 - **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
-  `coral-tint`, with `role="alert"`, and say what to do next.
+  `coral-tint`, with `role="alert"`, and say what to do next. On ink (homepage) errors are
+  `coral-light` text on `ink-3` with a 1 px `coral-light` border; fields are `ink-2` with a `sage`
+  border; the focus ring is 2 px `coral-light`.
+- **Scope:** the font, label and radius rules above apply to the homepage now. Other screens keep
+  their current look (Arial, the `.eyebrow` class) until their own mockups are approved.
 
 ## 5. Status language and badges
 
@@ -127,3 +163,4 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Homepage pricing section                                                                            | Approved 2026-12-21, built | same                                              |
 | Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22        | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
 | Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
+| Homepage redesign: Day sheet direction (Hallmark), type, labels and radius rules                    | Approved 2026-12-24        | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |
