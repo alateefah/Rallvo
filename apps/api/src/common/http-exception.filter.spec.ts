@@ -361,8 +361,12 @@ describe('HttpExceptionFilter', () => {
     });
 
     it('drops fields with a bad key or a non-string value', () => {
-      expect(run(new BadRequestException({ message: 'x', fields: { 'bad key': 'a' } })).fields).toBeUndefined();
-      expect(run(new BadRequestException({ message: 'x', fields: { name: 1 } })).fields).toBeUndefined();
+      expect(
+        run(new BadRequestException({ message: 'x', fields: { 'bad key': 'a' } })).fields,
+      ).toBeUndefined();
+      expect(
+        run(new BadRequestException({ message: 'x', fields: { name: 1 } })).fields,
+      ).toBeUndefined();
       expect(run(new BadRequestException({ message: 'x', fields: ['a'] })).fields).toBeUndefined();
     });
 

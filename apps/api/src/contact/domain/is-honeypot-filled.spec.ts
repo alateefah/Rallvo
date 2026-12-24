@@ -6,8 +6,14 @@ describe('isHoneypotFilled', () => {
     (body) => expect(isHoneypotFilled(body)).toBe(true),
   );
 
-  it.each([[{ website: '  ' }], [{ website: '' }], [{ website: null }], [{}], [null], [undefined], [[]], ['str']])(
-    'is false for %j',
-    (body) => expect(isHoneypotFilled(body)).toBe(false),
-  );
+  it.each([
+    [{ website: '  ' }],
+    [{ website: '' }],
+    [{ website: null }],
+    [{}],
+    [null],
+    [undefined],
+    [[]],
+    ['str'],
+  ])('is false for %j', (body) => expect(isHoneypotFilled(body)).toBe(false));
 });

@@ -91,7 +91,7 @@ describe('parseContactRequest', () => {
         expect(isHoneypotFilled(body)).toBe(value !== null);
         return;
       }
-      if ((field === 'message' && value === null)) {
+      if (field === 'message' && value === null) {
         expect(parseContactRequest(body).message).toBeUndefined();
         return;
       }

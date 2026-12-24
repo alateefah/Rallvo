@@ -111,9 +111,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const { fields } = body as { fields?: unknown };
     if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return {};
     const entries = Object.entries(fields);
-    const valid = entries.every(
-      ([key, value]) => FIELD_KEY.test(key) && typeof value === 'string',
-    );
+    const valid = entries.every(([key, value]) => FIELD_KEY.test(key) && typeof value === 'string');
     return valid ? { fields: Object.fromEntries(entries) as Record<string, string> } : {};
   }
 

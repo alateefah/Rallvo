@@ -29,7 +29,7 @@ layout).
 - **Ports:** web on **3100**, API on **3001**. **Never use port 3000.** Playwright runs with
   `PLAYWRIGHT_PORT=3100`.
 - **Postgres** in Docker on `127.0.0.1:5433`. Integration tests (`pnpm --filter @rallvo/api
-  test:integration`) use `TEST_DATABASE_URL` (database `rallvo_test`) only.
+test:integration`) use `TEST_DATABASE_URL` (database `rallvo_test`) only.
 - **Copy** never uses the words **safe, tracked, guaranteed, found, monitor** (whole words,
   case-insensitive: `/\b(safe|tracked|guaranteed|found|monitor)\b/i`). §9 text is used verbatim.
   Money comes from `@rallvo/shared` (`GROUP_PASS`, `formatCad`), never typed.
@@ -138,12 +138,14 @@ layout).
 ### Task 1: One shared rate limiter for the API
 
 **Files:**
+
 - Create: `apps/api/src/common/rate-limit/rate-limit.module.ts`, `rate-limit.constants.ts`,
   `rate-limit.module.spec.ts`
 - Modify: `apps/api/src/auth/auth.module.ts`, `apps/api/src/app.module.ts`
 - Test: existing `apps/api/test/auth.e2e-spec.ts` (sign-in limit tests, unchanged)
 
 **Interfaces:**
+
 - Produces: `RateLimitModule` (imported once in `AppModule`; `ThrottlerModule` is `@Global`, so
   `@UseGuards(ThrottlerGuard)` works in any module). Constants `THROTTLER_IP = 'ip'`,
   `THROTTLER_EMAIL = 'email'`. Defaults stay `SIGN_IN_WINDOW_MS`, `SIGN_IN_LIMIT_PER_IP` (20),
@@ -151,8 +153,8 @@ layout).
   `req.ip`; email via `normalizeEmail(req.body.email)`, falling back to the IP).
 
 - [ ] **Step 1: Write the failing unit test** `rate-limit.module.spec.ts`: compile a testing
-  module with `RateLimitModule`, read the `THROTTLER:MODULE_OPTIONS` provider
-  (`getOptionsToken()` from `@nestjs/throttler`) and assert:
+      module with `RateLimitModule`, read the `THROTTLER:MODULE_OPTIONS` provider
+      (`getOptionsToken()` from `@nestjs/throttler`) and assert:
 
 ```ts
 expect(opts.throttlers.map((t) => [t.name, t.ttl, t.limit])).toEqual([
@@ -165,26 +167,28 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
 ```
 
 - [ ] **Step 2: Run it, expect FAIL** (module missing):
-  `pnpm --filter @rallvo/api test -- rate-limit`
+      `pnpm --filter @rallvo/api test -- rate-limit`
 - [ ] **Step 3: Move the `ThrottlerModule.forRoot({...})` block** from `AuthModule` into
-  `RateLimitModule` unchanged (names from the constants); `AuthModule` keeps `EmailModule` only;
-  `AppModule` imports `RateLimitModule` before `AuthModule`.
+      `RateLimitModule` unchanged (names from the constants); `AuthModule` keeps `EmailModule` only;
+      `AppModule` imports `RateLimitModule` before `AuthModule`.
 - [ ] **Step 4: Run, expect PASS:** `pnpm --filter @rallvo/api test -- rate-limit`, then
-  `pnpm --filter @rallvo/api test:integration -- auth` (the "rate limited per email (5/15 min)" and
-  "per IP (20/15 min)" tests pass unchanged: that is the spec's "sign-in limits unchanged" proof).
+      `pnpm --filter @rallvo/api test:integration -- auth` (the "rate limited per email (5/15 min)" and
+      "per IP (20/15 min)" tests pass unchanged: that is the spec's "sign-in limits unchanged" proof).
 - [ ] **Step 5: Commit, after founder approval.**
-  `refactor(api): one shared rate-limit module for the whole API`
+      `refactor(api): one shared rate-limit module for the whole API`
 
 ---
 
 ### Task 2: Plain-text email with Reply-To
 
 **Files:**
+
 - Modify: `apps/api/src/integrations/email/dto/send-email.dto.ts`, `smtp-email.provider.ts`,
   `ses-email.provider.ts`
 - Test: `apps/api/src/integrations/email/email-providers.spec.ts`
 
 **Interfaces:**
+
 - Produces: `SendEmail { to: string; subject: string; text: string; html?: string; replyTo?: string }`.
   Sign-in emails are unchanged (they still pass `html`).
 
@@ -198,17 +202,18 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
   - Both also run `expectNothingSensitiveLogged()` with the Reply-To address added to the checks.
 - [ ] **Step 2: Run, expect FAIL:** `pnpm --filter @rallvo/api test -- email-providers`
 - [ ] **Step 3: Implement.** Make `html` and `replyTo` optional; SMTP adds `html` / `replyTo` keys
-  only when defined; SES adds `Html` and `ReplyToAddresses` only when defined.
+      only when defined; SES adds `Html` and `ReplyToAddresses` only when defined.
 - [ ] **Step 4: Run, expect PASS** (whole email folder):
-  `pnpm --filter @rallvo/api test -- integrations/email`
+      `pnpm --filter @rallvo/api test -- integrations/email`
 - [ ] **Step 5: Commit, after founder approval.**
-  `feat(email): plain-text messages with an optional Reply-To`
+      `feat(email): plain-text messages with an optional Reply-To`
 
 ---
 
 ### Task 3: ContactRequest model, migration, and config
 
 **Files:**
+
 - Modify: `packages/database/prisma/schema.prisma`, `packages/shared/src/index.ts`,
   `apps/api/src/config/configuration.ts`, `apps/api/src/config/env.validation.ts`,
   `apps/api/.env.example`, `docs/deployment.md` (env table + rules paragraph)
@@ -217,9 +222,10 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
   `apps/api/test/prisma.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - Prisma `ContactRequest { id String @id @default(uuid()); name String; email String;
-    organisation String; message String?; createdAt DateTime @default(now()); notifiedAt DateTime? }`.
+organisation String; message String?; createdAt DateTime @default(now()); notifiedAt DateTime? }`.
   - `@rallvo/shared`: `export const CONTACT_LIMITS = { name: 80, email: 254, organisation: 120, message: 2000 } as const;`
   - `@rallvo/shared`: `export const CONTACT_RETENTION_MONTHS: number = 0;` (founder fills it in, e.g.
     24; `0` means "not set").
@@ -228,7 +234,7 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
     `payments.reconcileEnabled`: the flag when set, otherwise `process.env.NODE_ENV !== 'test'`.
 
 - [ ] **Step 1: Write the failing tests** in `env.validation.spec.ts` (each starts from the file's
-  existing valid production env):
+      existing valid production env):
   - `requires CONTACT_NOTIFY_TO when NODE_ENV=production` → throws `/CONTACT_NOTIFY_TO is required in production/`.
   - `CONTACT_NOTIFY_TO must be an email address` (`'not-an-email'`) → throws
     `/CONTACT_NOTIFY_TO must be an email address/` (check with `normalizeEmail`; never echo the value).
@@ -245,8 +251,8 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
 - [ ] **Step 3: Implement.**
   - Add the model; write `migration.sql` by hand in Prisma's style:
     `CREATE TABLE "ContactRequest" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "email" TEXT NOT NULL,
-    "organisation" TEXT NOT NULL, "message" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT
-    CURRENT_TIMESTAMP, "notifiedAt" TIMESTAMP(3), CONSTRAINT "ContactRequest_pkey" PRIMARY KEY ("id"));`
+"organisation" TEXT NOT NULL, "message" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT
+CURRENT_TIMESTAMP, "notifiedAt" TIMESTAMP(3), CONSTRAINT "ContactRequest_pkey" PRIMARY KEY ("id"));`
   - Run `pnpm db:generate` and `pnpm --filter @rallvo/database validate`.
   - Add `CONTACT_LIMITS` and `CONTACT_RETENTION_MONTHS` to shared after `PRICE_TAX_NOTE`, the
     latter with the comment "Founder sets this; the cleanup job and the Privacy page both read it."
@@ -268,20 +274,22 @@ expect(await email({ body: { email: 'not-an-email' }, ip: '10.0.0.1' })).toBe('1
     branches stay unset." Also update the line "When the web app starts calling the API…" to
     match.
 - [ ] **Step 4: Run, expect PASS:** `pnpm --filter @rallvo/api test -- config`, then
-  `pnpm --filter @rallvo/api test:integration -- prisma` (global setup applies the migration to
-  `rallvo_test`).
+      `pnpm --filter @rallvo/api test:integration -- prisma` (global setup applies the migration to
+      `rallvo_test`).
 - [ ] **Step 5: Commit, after founder approval.**
-  `feat(api): ContactRequest model and CONTACT_NOTIFY_TO config`
+      `feat(api): ContactRequest model and CONTACT_NOTIFY_TO config`
 
 ---
 
 ### Task 4: Contact domain rules and email copy (pure)
 
 **Files:**
+
 - Create: `apps/api/src/contact/domain/is-honeypot-filled.ts`, `domain/single-line.ts`,
   `contact-emails.ts`, and their `*.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `isHoneypotFilled(body: unknown): boolean`: true when `body` is an object whose `website` is a
     string with non-whitespace content, or any other non-null, non-empty-string value.
@@ -315,17 +323,19 @@ expect(mail).not.toHaveProperty('html');
 ```
 
     With `message: null` the message line reads `Message: (none)` with no block after it.
+
 - [ ] **Step 2: Run, expect FAIL:** `pnpm --filter @rallvo/api test -- contact`
 - [ ] **Step 3: Implement** the three files. Markup stays literal (plain text, nothing escaped).
 - [ ] **Step 4: Run, expect PASS:** `pnpm --filter @rallvo/api test -- contact`
 - [ ] **Step 5: Commit, after founder approval.**
-  `feat(contact): honeypot, single-line and notification email rules`
+      `feat(contact): honeypot, single-line and notification email rules`
 
 ---
 
 ### Task 5: Contact API (`POST /v1/contact`)
 
 **Files:**
+
 - Create: `apps/api/src/contact/contact.module.ts`, `contact.controller.ts`, `contact.service.ts`,
   `contact.constants.ts`, `contact-alerts.ts`, `parse-contact-request.ts`,
   `dto/create-contact-request.dto.ts`, `dto/contact-response.dto.ts`,
@@ -335,6 +345,7 @@ expect(mail).not.toHaveProperty('html');
 - Test: `apps/api/test/contact.e2e-spec.ts`, `apps/api/test/contact-sentry.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `isHoneypotFilled`, `contactNotificationEmail` (Task 4); `SendEmail` with `replyTo`
   (Task 2); `ContactRequest`, `CONTACT_LIMITS`, `contactNotifyTo` (Task 3); `ThrottlerGuard` and
   the `ip` / `email` names (Task 1); `normalizeEmail` (`auth/domain/normalize-email.ts`).
@@ -352,7 +363,7 @@ expect(mail).not.toHaveProperty('html');
   - `parseContactRequest(body: unknown): CreateContactRequestDto`: uses `plainToInstance` +
     `validateSync({ whitelist: true, forbidNonWhitelisted: true })` and checks email with
     `normalizeEmail` (stores the normalised value). It throws `BadRequestException({ message,
-    fields })` with the first message per field. A body that is not an object, or has unknown keys,
+fields })` with the first message per field. A body that is not an object, or has unknown keys,
     throws `BadRequestException('Invalid contact request')` with no `fields`.
   - `ContactService.submit(dto: CreateContactRequestDto): Promise<void>`.
   - `reportContactNotifyFailed(contactRequestId: string): void` in `contact-alerts.ts`:
@@ -360,15 +371,16 @@ expect(mail).not.toHaveProperty('html');
 
 **Field messages** (server; the first four are §9 copy):
 
-| Case | Message |
-| --- | --- |
-| name empty | `Enter your name.` |
-| email empty | `Enter your email so we can reply.` |
-| email invalid | `Enter a valid email address.` |
-| organisation empty | `Enter your resort or attraction.` |
+| Case                     | Message                                                          |
+| ------------------------ | ---------------------------------------------------------------- |
+| name empty               | `Enter your name.`                                               |
+| email empty              | `Enter your email so we can reply.`                              |
+| email invalid            | `Enter a valid email address.`                                   |
+| organisation empty       | `Enter your resort or attraction.`                               |
 | any field over its limit | `Use {limit} characters or fewer.` (founder-approved 2026-12-23) |
 
 **Flow:**
+
 - Controller `@Controller('contact')`, `@Post()`, `@HttpCode(202)`,
   `@UseGuards(ThrottlerGuard)`, `@Throttle(CONTACT_THROTTLE)`. No `OrganizerAppEnabledGuard`.
 - The body param is typed `Record<string, unknown>`, so the global `ValidationPipe` skips it.
@@ -426,9 +438,9 @@ expect(mail).not.toHaveProperty('html');
   - `http-exception.filter.spec.ts`: a 400 with `fields: { name: 'Enter your name.' }` keeps
     `fields`; a 400 with `fields: { 'bad key': 1 }` drops it; a 500 never has `fields`.
 - [ ] **Step 2: Write the failing integration tests** `test/contact.e2e-spec.ts`. Copy the `buildApp`
-  harness from `auth.e2e-spec.ts` with env `APP_ENV=local`, `EMAIL_PROVIDER=fake`,
-  `ORGANIZER_APP_ENABLED=false`, `CONTACT_NOTIFY_TO=pilots@example.com`, `FRONTEND_URL`,
-  `TRUST_PROXY=1`, and a fresh `X-Forwarded-For` per request. Tests:
+      harness from `auth.e2e-spec.ts` with env `APP_ENV=local`, `EMAIL_PROVIDER=fake`,
+      `ORGANIZER_APP_ENABLED=false`, `CONTACT_NOTIFY_TO=pilots@example.com`, `FRONTEND_URL`,
+      `TRUST_PROXY=1`, and a fresh `X-Forwarded-For` per request. Tests:
   - `stores one row and sends one plain-text notification, with the organizer app off`: 202
     `{status:'received'}`, one row with normalised email, `fake.sent` has one message `to`
     `pilots@example.com`, `replyTo` the submitter, no `html`, `notifiedAt` set.
@@ -456,8 +468,8 @@ expect(mail).not.toHaveProperty('html');
   - `the Sentry event for a failed notification carries only the enquiry id` (own file
     `test/contact-sentry.e2e-spec.ts`, so `Sentry.init` does not leak into other suites):
     - `Sentry.init({ ...buildSentryOptions({ SENTRY_DSN: 'https://public@o0.ingest.sentry.io/0',
-      NODE_ENV: 'development', SENTRY_ENVIRONMENT: 'local' }), transport: <in-memory transport
-      that records envelopes> })`. Use the real options builder, not a mock.
+NODE_ENV: 'development', SENTRY_ENVIRONMENT: 'local' }), transport: <in-memory transport
+that records envelopes> })`. Use the real options builder, not a mock.
     - Post a contact request (name "Test Person", `pilot@example.com`, organisation "Splash Bay",
       message "Secret plan") through a harness whose email provider rejects. Then
       `await Sentry.flush()`.
@@ -470,26 +482,28 @@ expect(mail).not.toHaveProperty('html');
       wrapper delete `event.request.data` before `scrubSentryEvent`. Cover that with a
       `sentry-options.spec.ts` case.
 - [ ] **Step 3: Run, expect FAIL:** `pnpm --filter @rallvo/api test -- contact http-exception` and
-  `pnpm --filter @rallvo/api test:integration -- contact`
+      `pnpm --filter @rallvo/api test:integration -- contact`
 - [ ] **Step 4: Implement** the files listed; register `ContactModule` (imports `EmailModule`) in
-  `AppModule`.
+      `AppModule`.
 - [ ] **Step 5: Run, expect PASS:** `pnpm --filter @rallvo/api test`,
-  `pnpm --filter @rallvo/api test:integration`, `pnpm --filter @rallvo/api typecheck`,
-  `pnpm --filter @rallvo/api lint`.
+      `pnpm --filter @rallvo/api test:integration`, `pnpm --filter @rallvo/api typecheck`,
+      `pnpm --filter @rallvo/api lint`.
 - [ ] **Step 6: Commit, after founder approval.**
-  `feat(contact): public POST /v1/contact for resort pilot enquiries`
+      `feat(contact): public POST /v1/contact for resort pilot enquiries`
 
 ---
 
 ### Task 6: Automatic cleanup of old enquiries (startup, then hourly)
 
 **Files:**
+
 - Create: `apps/api/src/contact/domain/retention-cutoff.ts` (+ spec),
   `apps/api/src/contact/contact-cleanup.timer.ts` (+ spec), `apps/api/test/contact-cleanup.e2e-spec.ts`
 - Modify: `apps/api/src/contact/contact.module.ts`, `apps/api/src/contact/contact.constants.ts`,
   `apps/api/src/contact/contact.service.ts`
 
 **Interfaces:**
+
 - Consumes: `CONTACT_RETENTION_MONTHS` and `contact.cleanupEnabled` (Task 3); `CLOCK` from
   `common/clock.ts`; the `ReconcileTimer` pattern (`payments/reconcile.timer.ts`).
 - Produces:
@@ -539,24 +553,26 @@ expect(mail).not.toHaveProperty('html');
       newer row remain;
     - `with retention not set (0) deletes nothing`.
 - [ ] **Step 2: Run, expect FAIL:** `pnpm --filter @rallvo/api test -- retention-cutoff contact-cleanup`
-  and `pnpm --filter @rallvo/api test:integration -- contact-cleanup`
+      and `pnpm --filter @rallvo/api test:integration -- contact-cleanup`
 - [ ] **Step 3: Implement** the files above; register `ContactCleanupTimer` in `ContactModule` and
-  provide `CLOCK` there the way `PaymentsModule` does.
+      provide `CLOCK` there the way `PaymentsModule` does.
 - [ ] **Step 4: Run, expect PASS:** the same commands, plus `pnpm --filter @rallvo/api test` and
-  `pnpm --filter @rallvo/api typecheck`.
+      `pnpm --filter @rallvo/api typecheck`.
 - [ ] **Step 5: Commit, after founder approval.**
-  `feat(contact): automatic cleanup of enquiries past the retention period`
+      `feat(contact): automatic cleanup of enquiries past the retention period`
 
 ---
 
 ### Task 7: Privacy and Terms pages
 
 **Files:**
+
 - Create: `apps/web/lib/legal.ts`, `apps/web/lib/legal.test.ts`, `apps/web/components/legal-page.tsx`,
   `apps/web/app/privacy/page.tsx`, `apps/web/app/terms/page.tsx`, `apps/web/app/legal-pages.test.tsx`
 - Modify: `apps/web/app/sitemap.ts`, `.github/workflows/ci.yml`
 
 **Interfaces:**
+
 - Produces:
   - `LEGAL: { businessName: string; province: string; hosting: string; contactRetention: string; lastUpdated: string }`.
     `businessName`, `province`, `hosting` and `lastUpdated` are `''` until the founder fills them.
@@ -584,48 +600,49 @@ expect(mail).not.toHaveProperty('html');
     - `sitemap()` includes `/privacy` and `/terms`.
 - [ ] **Step 2: Run, expect FAIL:** `pnpm --filter @rallvo/web test -- legal`
 - [ ] **Step 3: Implement** with this draft copy (plain language; the founder arranges the
-  lawyer's review). `{X}` is `LEGAL.X`.
+      lawyer's review). `{X}` is `LEGAL.X`.
 
   **Privacy** (eyebrow "Privacy policy", title "How Rallvo handles your information"):
-  - *Who we are:* "Rallvo is run by {businessName}, {province}, Canada. Questions about privacy go
+  - _Who we are:_ "Rallvo is run by {businessName}, {province}, Canada. Questions about privacy go
     to hello@rallvo.com."
-  - *What we collect:*
+  - _What we collect:_
     - "**When you contact us through the resort form:** your name, work email, the resort or
       attraction you represent, and your message."
     - "**When you try the demo:** nothing. The demo uses fictional people and runs in your browser."
     - "**When something goes wrong:** error reports with technical details about the problem. We
       have switched off IP-address storage, and we don't record your screen or what you type."
-  - *Why we use it:* "To reply to your enquiry and set up a call about a pilot, and to fix problems
+  - _Why we use it:_ "To reply to your enquiry and set up a call about a pilot, and to fix problems
     with the site. We don't sell your information or use it for advertising."
-  - *Who we share it with:* "Only the services that run Rallvo: hosting ({hosting}), our email
+  - _Who we share it with:_ "Only the services that run Rallvo: hosting ({hosting}), our email
     delivery service, which sends your enquiry to our inbox, and Sentry, for error reports."
-  - *How long we keep it:* "Contact enquiries: {contactRetention}, then they are deleted
+  - _How long we keep it:_ "Contact enquiries: {contactRetention}, then they are deleted
     automatically. Error reports: as long as Sentry
     keeps them under our plan's retention period."
-  - *Children:* "The website doesn't ask for any information about children."
-  - *Your choices:* "You can ask to see, correct or delete your information by emailing
+  - _Children:_ "The website doesn't ask for any information about children."
+  - _Your choices:_ "You can ask to see, correct or delete your information by emailing
     hello@rallvo.com."
-  - *Changes:* "If we change this policy, we'll update the date above."
+  - _Changes:_ "If we change this policy, we'll update the date above."
 
   **Terms** (eyebrow "Terms of use", title "Using the Rallvo website"):
-  - *What Rallvo is and isn't:* "Rallvo helps travelling families coordinate: adults share
+  - _What Rallvo is and isn't:_ "Rallvo helps travelling families coordinate: adults share
     updates about who is with a child and when. It is not supervision, a way to locate a child, or
     an emergency service. Always follow venue procedures and call local emergency services in an
     emergency."
-  - *The demo:* "The demo shows fictional outings so you can see how Rallvo works. Nothing you do
+  - _The demo:_ "The demo shows fictional outings so you can see how Rallvo works. Nothing you do
     in it is saved."
-  - *Using the contact form:* "Use the form to tell us about your resort or attraction. Please
+  - _Using the contact form:_ "Use the form to tell us about your resort or attraction. Please
     don't send information about children or anyone else's personal details."
-  - *Liability:* "The website is provided as it is. To the extent the law allows, Rallvo isn't
+  - _Liability:_ "The website is provided as it is. To the extent the law allows, Rallvo isn't
     liable for losses from using it."
-  - *Governing law:* "These terms are governed by the laws of {province} and the federal laws of
+  - _Governing law:_ "These terms are governed by the laws of {province} and the federal laws of
     Canada that apply there."
-  - *Contact:* "Questions about these terms go to hello@rallvo.com."
+  - _Contact:_ "Questions about these terms go to hello@rallvo.com."
 
   Add `/privacy` and `/terms` (`changeFrequency: 'yearly'`, `priority: 0.3`) to the sitemap.
+
 - [ ] **Step 4: Run.** `pnpm --filter @rallvo/web test -- legal` PASSES (gated block skipped).
-  `LEGAL_VALUES_REQUIRED=1 pnpm --filter @rallvo/web test -- legal.test` **FAILS by design** (empty
-  values) until the founder supplies them (Global Constraints).
+      `LEGAL_VALUES_REQUIRED=1 pnpm --filter @rallvo/web test -- legal.test` **FAILS by design** (empty
+      values) until the founder supplies them (Global Constraints).
 - [ ] **Step 5: Commit, after founder approval.** `feat(web): Privacy and Terms pages`
 
 ---
@@ -633,11 +650,13 @@ expect(mail).not.toHaveProperty('html');
 ### Task 8: Contact form (web)
 
 **Files:**
+
 - Create: `apps/web/lib/contact-validation.ts`, `apps/web/lib/contact-api.ts`,
   `apps/web/components/contact-form.tsx`, and `contact-validation.test.ts`,
   `contact-api.test.ts`, `contact-form.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `CONTACT_LIMITS` (Task 3); the API's 202 / 400 `fields` contract (Task 5).
 - Produces:
   - `type ContactField = 'name' | 'email' | 'organisation' | 'message'`;
@@ -653,7 +672,7 @@ expect(mail).not.toHaveProperty('html');
   - `type ContactResult = { kind: 'sent' } | { kind: 'invalid'; fields: Partial<Record<ContactField, string>> } | { kind: 'failed' }`.
   - `submitContactRequest(apiUrl: string, input: ContactInput, timeoutMs = 15_000): Promise<ContactResult>`.
     It calls `fetch(`${apiUrl}/v1/contact`, { method: 'POST', headers: { 'Content-Type':
-    'application/json' }, body, signal: AbortSignal.timeout(timeoutMs) })` with no `credentials`
+'application/json' }, body, signal: AbortSignal.timeout(timeoutMs) })` with no `credentials`
     option. It sends trimmed values and omits `message` when empty. It never throws.
   - `ContactForm({ apiUrl }: { apiUrl: string })` (`'use client'`).
 
@@ -700,7 +719,7 @@ address is also a `mailto:hello@rallvo.com` link).
   - Use `components/ui` `Input`, `Label` and `Button` (default variant: coral-ink, 48 px, full
     width), and a `<textarea>` styled like `Input`.
   - Errors are a `<p role="alert">` under the field, classes `bg-coral-tint text-coral-deep
-    rounded-xl px-3 py-2 text-sm`, linked with `aria-describedby`.
+rounded-xl px-3 py-2 text-sm`, linked with `aria-describedby`.
   - A `useRef` flag blocks re-entry before the state update lands. It is reset in a `finally` after
     **every** settled attempt (sent, invalid or failed), so a retry is possible.
   - The honeypot wrapper is `absolute -left-[10000px] h-px w-px overflow-hidden`.
@@ -713,6 +732,7 @@ address is also a `mailto:hello@rallvo.com` link).
 ### Task 9: The new homepage
 
 **Files:**
+
 - Create: `apps/web/components/landing/site-nav.tsx`, `hero.tsx`, `audience-split.tsx`,
   `how-it-works.tsx`, `contact-section.tsx`, `questions.tsx`, `site-footer.tsx`;
   `apps/web/app/page.test.tsx`
@@ -721,6 +741,7 @@ address is also a `mailto:hello@rallvo.com` link).
   `docs/DESIGN.md` §9
 
 **Interfaces:**
+
 - Consumes: `ContactForm`, `getContactApiUrl` (Task 8); `GROUP_PASS`, `formatCad`,
   `PRICE_TAX_NOTE`.
 - Produces:
@@ -732,6 +753,7 @@ address is also a `mailto:hello@rallvo.com` link).
 
 **Structure and copy:** exactly spec §4 in order, with §9 copy verbatim; visual reference
 `after.html`.
+
 - Removed entirely: "The coordination gap", the "See the group view in action" panel, the coral
   early-access band, the old `#families` / `#partners` sections, the dark partner card in Pricing,
   every `mailto:` with `?subject=`, and the unused `faqs` entries.
@@ -750,7 +772,7 @@ address is also a `mailto:hello@rallvo.com` link).
 - Footer: `© {new Date().getFullYear()} Rallvo. All rights reserved.`
 
 - [ ] **Step 1: Write the failing tests** `app/page.test.tsx` (render `HomePage` with
-  `NEXT_PUBLIC_API_URL` set, then unset; `ContactForm` real):
+      `NEXT_PUBLIC_API_URL` set, then unset; `ContactForm` real):
   - `every link goes somewhere that works`: every `a[href]` is in
     `['/demo', '#contact', '#how', '#families', '#partners', '#pricing', '/privacy', '/terms', '/', 'mailto:hello@rallvo.com']`
     and none contains `subject=`.
@@ -764,16 +786,16 @@ address is also a `mailto:hello@rallvo.com` link).
     "Join early access" or "Early access".
   - `no banned word in the page text`.
   - `renders the form when NEXT_PUBLIC_API_URL is set` (four labels present) and `renders the no-API
-    line and no form when it is empty` ("Tell us about your property at hello@rallvo.com and we'll
+line and no form when it is empty` ("Tell us about your property at hello@rallvo.com and we'll
     set up a short call about a pilot.", `container.querySelector('form')` null).
   - `pricing-section.test.tsx` rewritten: price `C$14.99`, `+ applicable taxes`, `one time · per
-    group`, "Available when sign-up opens.", the only link is `/demo` with text "Explore the demo
+group`, "Available when sign-up opens.", the only link is `/demo` with text "Explore the demo
     →", no "Early access", no `form`. Keep `rejects invalid amounts`.
 - [ ] **Step 2: Run, expect FAIL:** `pnpm --filter @rallvo/web test -- page pricing-section`
 - [ ] **Step 3: Implement** the components and the rewritten page. Add the DESIGN.md §9 row:
-  `| Landing page cleanup: homepage, contact form, Privacy and Terms | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |`.
+      `| Landing page cleanup: homepage, contact form, Privacy and Terms | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |`.
 - [ ] **Step 4: Run, expect PASS:** `pnpm --filter @rallvo/web test`,
-  `pnpm --filter @rallvo/web typecheck`, `pnpm --filter @rallvo/web lint`, `pnpm format:check`.
+      `pnpm --filter @rallvo/web typecheck`, `pnpm --filter @rallvo/web lint`, `pnpm format:check`.
 - [ ] **Step 5: Commit, after founder approval.** `feat(web): landing page for families and resorts`
 
 ---
@@ -781,14 +803,16 @@ address is also a `mailto:hello@rallvo.com` link).
 ### Task 10: Browser tests, two builds
 
 **Files:**
+
 - Create: `apps/web/e2e/landing-checks.ts`, `apps/web/e2e/landing.spec.ts`,
   `apps/web/e2e/landing-no-api.spec.ts`, `apps/web/playwright.no-api.config.ts`
 - Modify: `apps/web/playwright.config.ts` (`testIgnore: ['**/landing-no-api.spec.ts']`),
   `apps/web/e2e/demo.spec.ts` (the old pricing test), `apps/web/package.json`
   (`@axe-core/playwright` dev dependency; script `"test:e2e:no-api": "playwright test --config
-  playwright.no-api.config.ts"`), `README.md` (the new script)
+playwright.no-api.config.ts"`), `README.md` (the new script)
 
 **Interfaces:**
+
 - Produces: `runLandingChecks(page: Page): Promise<void>` in `landing-checks.ts`. It runs these
   checks:
   - every `a[href^="#"]` target exists;
@@ -804,7 +828,7 @@ address is also a `mailto:hello@rallvo.com` link).
 - [ ] **Step 1: Write the tests.**
   - `landing.spec.ts`:
     - `the form submits and shows Sent`: `page.route('**/v1/contact', r => r.fulfill({ status:
-      202, json: { status: 'received' } }))`; fill name "Test Person",
+202, json: { status: 'received' } }))`; fill name "Test Person",
       `pilot@example.com` and organisation "Splash Bay"; Send; the status panel reads "Thanks, Test
       Person. Your message is with us.";
     - `a 500 shows Failed and keeps the values`;
@@ -815,14 +839,14 @@ address is also a `mailto:hello@rallvo.com` link).
   - `demo.spec.ts` pricing test: the only link in `#pricing` is `/demo`, "Available when sign-up
     opens." is visible, and there is no `form`.
 - [ ] **Step 2: Run, expect PASS** (needs `pnpm db:up`; ports 3100 and 3001 free; run one after the
-  other):
-  `PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e` and
-  `PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e:no-api`. Fix any contrast violation with
-  DESIGN.md tokens, never new colours.
+      other):
+      `PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e` and
+      `PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e:no-api`. Fix any contrast violation with
+      DESIGN.md tokens, never new colours.
 - [ ] **Step 3: Full verification:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (green), then
-  `LEGAL_VALUES_REQUIRED=1 pnpm --filter @rallvo/web test -- legal.test` (fails until the founder
-  fills the values), `pnpm --filter @rallvo/api test:integration`, `pnpm format:check`.
-  Take 390 px and 1280 px after-screenshots of `/`, `/privacy` and the form states for the founder.
+      `LEGAL_VALUES_REQUIRED=1 pnpm --filter @rallvo/web test -- legal.test` (fails until the founder
+      fills the values), `pnpm --filter @rallvo/api test:integration`, `pnpm format:check`.
+      Take 390 px and 1280 px after-screenshots of `/`, `/privacy` and the form states for the founder.
 - [ ] **Step 4: Commit, after founder approval.** `test(web): landing e2e for API and no-API builds`
 
 ---

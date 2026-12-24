@@ -1,8 +1,5 @@
 import { Logger } from '@nestjs/common';
-import {
-  CONTACT_CLEANUP_INTERVAL_MS,
-  CONTACT_CLEANUP_STARTUP_DELAY_MS,
-} from './contact.constants';
+import { CONTACT_CLEANUP_INTERVAL_MS, CONTACT_CLEANUP_STARTUP_DELAY_MS } from './contact.constants';
 import { ContactCleanupTimer } from './contact-cleanup.timer';
 
 const NOW = new Date('2030-06-01T12:00:00Z');
@@ -117,7 +114,9 @@ describe('ContactCleanupTimer', () => {
       .mockResolvedValue(0);
     const { timer } = timerWith({ enabled: true, deleteExpired });
     await expect(timer.tick()).resolves.toBeUndefined();
-    expect(lines).toContain(JSON.stringify({ event: 'contact_cleanup_failed', error: 'TypeError' }));
+    expect(lines).toContain(
+      JSON.stringify({ event: 'contact_cleanup_failed', error: 'TypeError' }),
+    );
     expect(lines.join('')).not.toContain('secret detail');
     await timer.tick();
     expect(deleteExpired).toHaveBeenCalledTimes(2);

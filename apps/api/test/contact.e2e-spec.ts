@@ -90,10 +90,7 @@ const validBody = (over: Record<string, unknown> = {}) => ({
 });
 
 function poster(h: () => Harness) {
-  return (
-    body?: unknown,
-    opts: { ip?: string; origin?: string | null; path?: string } = {},
-  ) => {
+  return (body?: unknown, opts: { ip?: string; origin?: string | null; path?: string } = {}) => {
     const req = request(h().app.getHttpServer()).post(opts.path ?? '/v1/contact');
     req.set('X-Forwarded-For', opts.ip ?? freshIp());
     if (opts.origin !== null) req.set('Origin', opts.origin ?? FRONTEND_URL);
