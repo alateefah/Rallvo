@@ -226,7 +226,7 @@ export function DemoPlayer() {
               }}
               aria-controls="demo-panel"
               onClick={() => choose(s.id)}
-              className={`min-h-11 rounded border px-4 py-3 text-left transition-colors motion-reduce:transition-none ${GALLERY_FOCUS} ${
+              className={`min-h-11 rounded border px-4 py-3 text-left transition-colors motion-reduce:transition-none motion-reduce:duration-0 ${GALLERY_FOCUS} ${
                 selected ? 'border-ink bg-ink text-cream' : 'border-line bg-card text-ink'
               }`}
             >
