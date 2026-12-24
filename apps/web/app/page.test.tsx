@@ -54,7 +54,7 @@ describe('HomePage with the API configured', () => {
       'Who has the kids, and since when',
       'For families',
       '“Wait, who has Mia?” Now you can just check',
-      'Bring Rallvo to your guests.',
+      'Bring Rallvo to your guests',
       'Questions',
     ]) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
@@ -65,6 +65,7 @@ describe('HomePage with the API configured', () => {
         name: 'For resorts & attractions',
       }),
     ).toBeInTheDocument();
+    expect(screen.queryByText('For resorts & attractions', { selector: '#contact p' })).toBeNull();
     for (const lead of [
       'Everyone on the trip knows who has the kids',
       'A calmer day for families, and for your staff',
