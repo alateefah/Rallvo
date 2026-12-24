@@ -37,6 +37,12 @@ export default {
         'mint-ink': '#D6E2DD',
         sage: '#9FB5AE',
         'stale-dark': { DEFAULT: '#F8E6BF', border: '#C9A04A' },
+        // Homepage "Gallery" light tokens.
+        card: '#FFFEFB',
+        rule: '#DCD5C5',
+        'ink-soft': '#2F4943',
+        muted: '#5B6B66',
+        'on-ink': '#DCE5E1',
         mist: '#E6E8E6',
         // Borders. `line` is for interactive controls (3:1 on white and cream); `line-soft` is
         // decorative only (dividers, cards).
@@ -45,12 +51,13 @@ export default {
         sky: '#DDEFEA',
       },
       fontFamily: {
-        'home-display': ['var(--font-home-display)', 'Georgia', 'serif'],
+        'home-display': ['Sentient', 'Georgia', 'serif'],
         'home-sans': ['var(--font-home-sans)', 'system-ui', 'sans-serif'],
         'home-mono': ['var(--font-home-mono)', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
         soft: '0 18px 50px rgba(23, 53, 47, 0.10)',
+        card: '0 0 0 1px rgb(23 53 47 / 0.05), 0.5px 1px 1px rgb(23 53 47 / 0.07), 3px 8px 14px -6px rgb(23 53 47 / 0.12), 14px 36px 64px -28px rgb(23 53 47 / 0.26)',
       },
     },
   },

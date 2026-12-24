@@ -1,15 +1,7 @@
-import { IBM_Plex_Mono, Manrope, Prata } from 'next/font/google';
+import { Hanken_Grotesk, IBM_Plex_Mono } from 'next/font/google';
 
-const display = Prata({
-  weight: '400',
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-home-display',
-  fallback: ['Georgia', 'serif'],
-});
-
-const sans = Manrope({
-  weight: ['400', '500', '700'],
+const sans = Hanken_Grotesk({
+  weight: ['400', '500'],
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-home-sans',
@@ -24,4 +16,4 @@ const mono = IBM_Plex_Mono({
   fallback: ['ui-monospace', 'monospace'],
 });
 
-export const homeFontVariables = [display.variable, sans.variable, mono.variable].join(' ');
+export const homeFontVariables = [sans.variable, mono.variable].join(' ');

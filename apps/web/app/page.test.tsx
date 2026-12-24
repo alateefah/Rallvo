@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { formatCad, GROUP_PASS } from '@rallvo/shared';
 import HomePage, { metadata, viewport } from './page';
 import { metadata as rootMetadata, viewport as rootViewport } from './layout';
+import * as styles from '../components/landing/home-styles';
 import PrivacyPage from './privacy/page';
 import TermsPage from './terms/page';
 
@@ -244,11 +245,29 @@ describe('HomePage metadata', () => {
     const home = screen.getByTestId('home');
     expect(home.className).toContain('font-home-sans');
     expect(home.className).toContain('bg-ink');
-    for (const v of ['Prata-var', 'Manrope-var', 'IBM_Plex_Mono-var']) {
+    for (const v of ['Hanken_Grotesk-var', 'IBM_Plex_Mono-var']) {
       expect(home.className).toContain(v);
       expect(document.body.className).not.toContain(v);
     }
     expect(home).toContainElement(screen.getByRole('main'));
     expect(home).toContainElement(screen.getByRole('contentinfo'));
+  });
+});
+
+describe('gallery styles', () => {
+  const gallery = Object.entries(styles).filter(([name]) => name.startsWith('GALLERY_'));
+
+  it('never use bold', () => {
+    expect(gallery.length).toBeGreaterThan(0);
+    for (const [, value] of gallery) {
+      expect(value).not.toContain('font-bold');
+      expect(value).not.toContain('font-semibold');
+    }
+  });
+
+  it('uses the right hover and focus colours', () => {
+    expect(styles.GALLERY_BUTTON_QUIET_ON_SAND).toContain('hover:bg-card');
+    expect(styles.GALLERY_FOCUS).toContain('outline-coral-ink');
+    expect(styles.GALLERY_FOCUS_ON_INK).toContain('outline-coral-light');
   });
 });
