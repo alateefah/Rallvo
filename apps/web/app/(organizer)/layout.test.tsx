@@ -4,6 +4,10 @@ const notFoundMock = jest.fn(() => {
   throw new Error('NEXT_NOT_FOUND');
 });
 jest.mock('next/navigation', () => ({ notFound: () => notFoundMock() }));
+let requestHost: string | null = 'staging.rallvo.com';
+jest.mock('next/headers', () => ({
+  headers: async () => new Headers(requestHost ? { host: requestHost } : {}),
+}));
 
 import OrganizerLayout, { dynamic } from './layout';
 
@@ -13,6 +17,8 @@ beforeEach(() => {
   notFoundMock.mockClear();
   delete env.ORGANIZER_APP_ENABLED;
   delete env.VERCEL_ENV;
+  delete env.NEXT_PUBLIC_APP_URL;
+  requestHost = 'staging.rallvo.com';
 });
 
 describe('organizer layout', () => {
@@ -20,27 +26,29 @@ describe('organizer layout', () => {
     expect(dynamic).toBe('force-dynamic');
   });
 
-  it('reads the flag on every call, not once at import time', () => {
+  it('reads the flag on every call, not once at import time', async () => {
     env.ORGANIZER_APP_ENABLED = 'true';
-    expect(() => OrganizerLayout({ children: <p>inner</p> })).not.toThrow();
+    await expect(OrganizerLayout({ children: <p>inner</p> })).resolves.toBeTruthy();
     env.ORGANIZER_APP_ENABLED = 'false';
-    expect(() => OrganizerLayout({ children: <p>inner</p> })).toThrow('NEXT_NOT_FOUND');
+    await expect(OrganizerLayout({ children: <p>inner</p> })).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('calls notFound() when the flag is off', () => {
-    expect(() => OrganizerLayout({ children: <p>inner</p> })).toThrow('NEXT_NOT_FOUND');
+  it('calls notFound() when the flag is off', async () => {
+    await expect(OrganizerLayout({ children: <p>inner</p> })).rejects.toThrow('NEXT_NOT_FOUND');
     expect(notFoundMock).toHaveBeenCalled();
   });
 
-  it('calls notFound() when the flag is anything but "true"', () => {
+  it('calls notFound() when the flag is anything but "true"', async () => {
     env.ORGANIZER_APP_ENABLED = '1';
-    expect(() => OrganizerLayout({ children: <p>inner</p> })).toThrow('NEXT_NOT_FOUND');
+    await expect(OrganizerLayout({ children: <p>inner</p> })).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('shows a link to staging on a Vercel preview, without children', () => {
+  it('shows a link to staging on a Vercel preview on its own address, without children', async () => {
     env.ORGANIZER_APP_ENABLED = 'true';
     env.VERCEL_ENV = 'preview';
-    render(OrganizerLayout({ children: <form aria-label="sign-in form" /> }));
+    env.NEXT_PUBLIC_APP_URL = 'https://staging.rallvo.com';
+    requestHost = 'rallvo-git-feature-x.vercel.app';
+    render(await OrganizerLayout({ children: <form aria-label="sign-in form" /> }));
     expect(screen.getByRole('link', { name: /staging\.rallvo\.com/ })).toHaveAttribute(
       'href',
       'https://staging.rallvo.com',
@@ -48,9 +56,19 @@ describe('organizer layout', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
-  it('renders children when the flag is on', () => {
+  it('renders children on staging served as a Vercel preview on its configured address', async () => {
     env.ORGANIZER_APP_ENABLED = 'true';
-    render(OrganizerLayout({ children: <p>inner</p> }));
+    env.VERCEL_ENV = 'preview';
+    env.NEXT_PUBLIC_APP_URL = 'https://staging.rallvo.com';
+    requestHost = 'staging.rallvo.com';
+    render(await OrganizerLayout({ children: <p>inner</p> }));
+    expect(screen.getByText('inner')).toBeInTheDocument();
+    expect(screen.queryByText(/isn.t available on previews/)).not.toBeInTheDocument();
+  });
+
+  it('renders children when the flag is on', async () => {
+    env.ORGANIZER_APP_ENABLED = 'true';
+    render(await OrganizerLayout({ children: <p>inner</p> }));
     expect(screen.getByText('inner')).toBeInTheDocument();
     expect(screen.getByText('Rallvo')).toBeInTheDocument();
   });

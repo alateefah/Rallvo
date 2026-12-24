@@ -1,14 +1,17 @@
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { Brand } from '@/components/brand';
+import { organizerHostAllowed } from '@/lib/organizer-host';
 
 // The flag is read per request: a build-time NEXT_PUBLIC_ value would be frozen into the bundle.
 export const dynamic = 'force-dynamic';
 
-export default function OrganizerLayout({ children }: { children: React.ReactNode }) {
+export default async function OrganizerLayout({ children }: { children: React.ReactNode }) {
   if (process.env.ORGANIZER_APP_ENABLED !== 'true') notFound();
 
-  // The sign-in cookie is scoped to the API host, so it cannot work on preview hostnames.
-  if (process.env.VERCEL_ENV === 'preview') {
+  // A preview on its own *.vercel.app address cannot sign in (the API only accepts the configured
+  // app origin). Staging is a preview build on some Vercel plans, so it is allowed on its address.
+  if (!organizerHostAllowed((await headers()).get('host'))) {
     return (
       <main className="mx-auto flex min-h-screen max-w-[640px] flex-col gap-4 px-6 py-16">
         <Brand />
