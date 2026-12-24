@@ -41,6 +41,7 @@ export function Hero() {
                   src="/images/pool.jpg"
                   alt=""
                   fill
+                  priority
                   unoptimized
                   sizes="(min-width: 768px) 40vw, 100vw"
                   className="object-cover"

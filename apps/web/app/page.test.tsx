@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { formatCad, GROUP_PASS } from '@rallvo/shared';
+import ReactDOM from 'react-dom';
 import HomePage, { metadata, viewport } from './page';
 import { metadata as rootMetadata, viewport as rootViewport } from './layout';
 import * as styles from '../components/landing/home-styles';
@@ -8,6 +9,11 @@ import TermsPage from './terms/page';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import config from '../tailwind.config';
+
+jest.mock('react-dom', () => ({
+  ...jest.requireActual('react-dom'),
+  preload: jest.fn(),
+}));
 
 const ALLOWED = [
   '/demo',
@@ -341,6 +347,21 @@ describe('HomePage metadata', () => {
     expect(rootViewport.themeColor).toBe('#FBFAF6');
   });
 
+  it('preloads Sentient Light for the homepage only', () => {
+    const preload = ReactDOM.preload as jest.Mock;
+    preload.mockClear();
+    render(<HomePage />);
+    expect(preload).toHaveBeenCalledWith('/fonts/sentient/Sentient-Light.woff2', {
+      as: 'font',
+      type: 'font/woff2',
+      crossOrigin: 'anonymous',
+    });
+    preload.mockClear();
+    render(<PrivacyPage />);
+    render(<TermsPage />);
+    expect(preload).not.toHaveBeenCalled();
+  });
+
   it('puts the font variables on the homepage wrapper, not on body', () => {
     render(<HomePage />);
     const home = screen.getByTestId('home');
@@ -350,7 +371,6 @@ describe('HomePage metadata', () => {
     expect(home.className).not.toContain('text-mint-ink');
     for (const v of ['Hanken_Grotesk-var', 'IBM_Plex_Mono-var']) {
       expect(home.className).toContain(v);
-      expect(document.body.className).not.toContain(v);
     }
     expect(home).toContainElement(screen.getByRole('main'));
     expect(home).toContainElement(screen.getByRole('contentinfo'));

@@ -4,6 +4,11 @@
  * The licence forbids committing or modifying the files, so they are fetched at
  * build time, checksum-verified, and written untouched. Production builds fail
  * if they cannot be fetched; everywhere else a failure only warns.
+ *
+ * Emergency switch: set SENTIENT_ALLOW_FALLBACK=1 (exactly '1') to let a
+ * production build continue with the Georgia fallback when the fetch fails.
+ * Use it only when a Fontshare outage or an upstream change blocks an urgent
+ * deploy, and remove it afterwards.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -85,6 +90,15 @@ if (require.main === module) {
     url: process.env.SENTIENT_URL || SOURCE_URL,
   }).then((result) => {
     console.log(`Sentient: ${result}`);
-    process.exit(result === 'failed' && isProduction ? 1 : 0);
+    if (result === 'failed' && isProduction) {
+      if (process.env.SENTIENT_ALLOW_FALLBACK === '1') {
+        console.error(
+          'Sentient fonts missing: SENTIENT_ALLOW_FALLBACK=1 is set, so this production build continues with the Georgia fallback. Remove the variable once the fonts can be fetched again.',
+        );
+        process.exit(0);
+      }
+      process.exit(1);
+    }
+    process.exit(0);
   });
 }

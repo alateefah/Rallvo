@@ -134,7 +134,7 @@ export function ContactForm({ apiUrl }: { apiUrl: string }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <div className="space-y-2">
           <Label className={LABEL_CLASS} htmlFor="contact-name">
             Your name

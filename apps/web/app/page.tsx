@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { preload } from 'react-dom';
 import { AudienceSplit } from '@/components/landing/audience-split';
 import { ContactSection } from '@/components/landing/contact-section';
 import { Hero } from '@/components/landing/hero';
@@ -24,6 +25,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#FBFAF6' };
 
 export default function HomePage() {
+  preload('/fonts/sentient/Sentient-Light.woff2', {
+    as: 'font',
+    type: 'font/woff2',
+    crossOrigin: 'anonymous',
+  });
   return (
     <div
       data-testid="home"

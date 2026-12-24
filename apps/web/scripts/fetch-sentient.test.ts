@@ -138,6 +138,16 @@ describe('runner exit code', () => {
     expect(run({ NEXT_PUBLIC_SITE_ENV: 'production' }).status).toBe(1);
     expect(run({}).status).toBe(0);
   });
+
+  it('continues in production only when SENTIENT_ALLOW_FALLBACK is exactly 1', () => {
+    const ok = run({ VERCEL_ENV: 'production', SENTIENT_ALLOW_FALLBACK: '1' });
+    expect(ok.status).toBe(0);
+    expect(ok.stderr.toString()).toContain(
+      'Sentient fonts missing: SENTIENT_ALLOW_FALLBACK=1 is set, so this production build continues with the Georgia fallback.',
+    );
+    expect(run({ VERCEL_ENV: 'production', SENTIENT_ALLOW_FALLBACK: 'true' }).status).toBe(1);
+    expect(run({ VERCEL_ENV: 'production', SENTIENT_ALLOW_FALLBACK: '0' }).status).toBe(1);
+  });
 });
 
 describe('isProductionEnv', () => {
