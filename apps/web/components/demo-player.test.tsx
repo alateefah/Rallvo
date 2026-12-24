@@ -174,6 +174,9 @@ describe('DemoPlayer', () => {
     expect(moment).toHaveTextContent('By the steps');
     expect(moment).toHaveTextContent("“I'm on the bench right next to her”");
     expect(screen.getByTestId('report-mia')).not.toHaveTextContent('bench');
+    expect(screen.getByTestId('report-mia').textContent).toBe(
+      'Aunt Maya can see her, by the steps, just now.',
+    );
   });
 
   it('arrow keys, Home and End move between tabs, and only the selected tab is in the Tab order', () => {

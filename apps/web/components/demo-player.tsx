@@ -2,56 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { DEMO_OUTINGS } from '@/lib/demo/scenarios';
-import {
-  QUESTION_REPLY_LABELS,
-  UPDATE_REPLY_LABELS,
-  viewAt,
-  type ChildCard,
-  type PersonCard,
-  type Tone,
-} from '@/lib/demo/engine';
+import { QUESTION_REPLY_LABELS, UPDATE_REPLY_LABELS, viewAt } from '@/lib/demo/engine';
 import type { DemoStep } from '@/lib/demo/types';
-import { ClockIcon, PinIcon } from './icons';
+import { PinIcon } from './icons';
+import { Avatar } from './demo/avatar';
+import { ActivityPanel } from './demo/activity-panel';
+import { ChildrenCard } from './demo/children-card';
 
 /** Time each step stays on screen while playing. */
 export const STEP_MS = 3500;
-
-const BADGE: Record<Tone, string> = {
-  with: 'bg-teal-tint text-teal-deep',
-  seen: 'bg-coral-tint text-coral-deep',
-  stale: 'bg-stale-tint text-stale',
-  none: 'bg-mist text-slate',
-};
-
-const DOT: Record<Tone, string> = {
-  with: 'bg-teal',
-  seen: 'bg-coral',
-  stale: 'bg-stale-border',
-  none: 'bg-white/40',
-};
-
-function Badge({ tone, children, testId }: { tone: Tone; children: string; testId?: string }) {
-  return (
-    <span
-      data-testid={testId}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${BADGE[tone]}`}
-    >
-      {tone === 'stale' && <ClockIcon className="h-3 w-3" aria-hidden="true" />}
-      {children}
-    </span>
-  );
-}
-
-function Avatar({ name }: { name: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sand text-sm font-bold"
-    >
-      {name === 'You' ? 'Y' : name.replace(/^(Aunt|Uncle) /, '')[0]}
-    </span>
-  );
-}
 
 /** The quick replies an adult can tap, with the one they chose highlighted. */
 function QuickReplies({ options, chosen }: { options: string[]; chosen: string }) {
@@ -172,44 +131,6 @@ function Moment({ intro, step }: { intro: string; step: DemoStep | null }) {
         {body}
       </div>
     </div>
-  );
-}
-
-function ChildCardView({ child }: { child: ChildCard }) {
-  return (
-    <li
-      className={`rounded-2xl border p-4 ${
-        child.tone === 'stale'
-          ? 'border-dashed border-stale-border bg-stale-bg'
-          : 'border-ink/10 bg-cream/60'
-      }`}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-bold">{child.name}</p>
-        <span className="text-xs text-ink/75">age {child.age}</span>
-        <Badge tone={child.tone} testId={`status-${child.id}`}>
-          {child.badge}
-        </Badge>
-      </div>
-      <p data-testid={`report-${child.id}`} className="mt-1.5 text-xs text-ink/75">
-        {child.reportAge
-          ? `${child.report}, ${child.reportAge}${child.askForUpdate ? '. Ask for an update.' : ''}`
-          : child.report}
-      </p>
-    </li>
-  );
-}
-
-function PersonCardView({ person }: { person: PersonCard }) {
-  return (
-    <li className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-cream/60 p-3">
-      <Avatar name={person.name} />
-      <p className="font-bold">{person.name}</p>
-      <Badge tone={person.tone} testId={`person-${person.name}`}>
-        {person.badge}
-      </Badge>
-      {person.note && <span className="text-xs text-ink/75">“{person.note}”</span>}
-    </li>
   );
 }
 
@@ -455,50 +376,10 @@ export function DemoPlayer() {
             </div>
           )}
 
-          <h3 className="mt-6 font-bold">{view.children.length > 0 ? 'Children' : 'People'}</h3>
-          <ul className="mt-3 grid gap-3">
-            {view.children.map((child) => (
-              <ChildCardView key={child.id} child={child} />
-            ))}
-            {view.people.map((person) => (
-              <PersonCardView key={person.name} person={person} />
-            ))}
-          </ul>
-          {view.children.length > 0 && (
-            <p className="mt-3 text-xs text-ink/75">
-              Updates older than 15 min are marked out of date.
-            </p>
-          )}
+          <ChildrenCard childCards={view.children} people={view.people} />
         </section>
 
-        <aside className="rounded-3xl border border-ink/10 bg-ink p-5 text-white md:p-6">
-          <h2 className="font-bold">Activity</h2>
-          <ol className="mt-5 space-y-5" data-testid="timeline">
-            {view.timeline.map((item) =>
-              item.clock === '' ? (
-                // Divider between two moments of the same outing.
-                <li
-                  key={item.id}
-                  className="border-t border-white/15 pt-4 text-xs font-bold uppercase tracking-wide text-coral-light"
-                >
-                  {item.text}
-                </li>
-              ) : (
-                <li key={item.id} className="relative border-l border-white/15 pl-4">
-                  <span
-                    className={`absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full ${DOT[item.tone]}`}
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm leading-6 text-white/85">
-                    {item.text}
-                    {item.quote ? ` “${item.quote}”` : ''}
-                  </p>
-                  <p className="mt-1 text-xs text-white/70">{item.clock}</p>
-                </li>
-              ),
-            )}
-          </ol>
-        </aside>
+        <ActivityPanel timeline={view.timeline} />
       </div>
     </div>
   );
