@@ -84,9 +84,9 @@ run "oidc_trust_is_environment_scoped" {
   assert {
     condition = (
       jsondecode(aws_iam_role.deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"]
-      == "repo:alateefah/Rallvo:environment:staging"
+      == "repo:alateefah@9999881/Rallvo@1506485454:environment:staging"
     )
-    error_message = "trust sub must be exactly repo:alateefah/Rallvo:environment:staging"
+    error_message = "trust sub must be exactly repo:alateefah@9999881/Rallvo@1506485454:environment:staging (immutable subject format)"
   }
 
   assert {
