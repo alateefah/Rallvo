@@ -4,6 +4,7 @@ module.exports = {
     '<rootDir>/components/**/*.test.tsx',
     '<rootDir>/lib/**/*.test.{ts,tsx}',
     '<rootDir>/app/**/*.test.{ts,tsx}',
+    '<rootDir>/scripts/**/*.test.ts',
   ],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
