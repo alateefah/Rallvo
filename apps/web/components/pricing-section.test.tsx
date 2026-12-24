@@ -10,7 +10,7 @@ describe('PricingSection', () => {
     render(<PricingSection />);
     expect(screen.getByRole('heading', { name: GROUP_PASS.name })).toBeInTheDocument();
     expect(screen.getByTestId('group-pass-price')).toHaveTextContent('C$14.99');
-    expect(screen.getByText('One time, per group')).toBeInTheDocument();
+    expect(screen.queryByText('One time, per group')).toBeNull();
   });
 
   it('shows C$14.99 + applicable taxes', () => {
@@ -33,12 +33,15 @@ describe('PricingSection', () => {
   });
 
   it('shows the figure row as a description list', () => {
-    render(<PricingSection />);
     const pairs: [string, string][] = [
-      ['Who pays', '1 adult'],
-      ['Guests', 'No cost'],
-      ['Outing', `Up to ${GROUP_PASS.maxDurationDays} days`],
+      ['Paid', 'Once'],
+      ['Covers', 'One group'],
+      ['Outing length', `Up to ${GROUP_PASS.maxDurationDays} days`],
     ];
+    const { container } = render(<PricingSection />);
+    expect(container.querySelectorAll('dl dt')).toHaveLength(3);
+    expect(container.querySelectorAll('dl dd')).toHaveLength(3);
+    expect(screen.queryByText('Who pays')).toBeNull();
     for (const [label, value] of pairs) {
       expect(screen.getByText(label).tagName).toBe('DT');
       expect(screen.getByText(value).tagName).toBe('DD');
