@@ -1,5 +1,7 @@
 # Homepage redesign: Day sheet
 
+> **Superseded 2026-12-24** by `2026-12-24-homepage-gallery-design.md`. The founder's choice was the light option A (Gallery); this dark option B was built by mistake.
+
 Approved direction: 2026-12-24. Mockups: https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct (option B).
 Built with the Hallmark design skill (its Hedgerow theme, recoloured to the Rallvo palette).
 Design rules: `docs/DESIGN.md` §3.1 and §4. This spec is the source of truth wherever the mockup and

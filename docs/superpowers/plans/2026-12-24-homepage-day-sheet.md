@@ -1,5 +1,7 @@
 # Homepage Day sheet Implementation Plan
 
+> **Superseded 2026-12-24.** Tasks 1–6 were built and committed; the founder's choice was the light Gallery option, so Tasks 7–8 will not run. See `docs/superpowers/specs/2026-12-24-homepage-gallery-design.md` and its plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Restyle the homepage (`/`) to the approved Day sheet mockup, with the new fonts, copy and
