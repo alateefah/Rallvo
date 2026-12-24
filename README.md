@@ -149,6 +149,7 @@ Browser tests (Playwright). They start their own API (fake payments, email to Ma
 pnpm --filter @rallvo/web exec playwright install chromium
 pnpm --filter @rallvo/web test:e2e
 PLAYWRIGHT_PORT=3100 pnpm --filter @rallvo/web test:e2e   # if port 3000 is taken
+pnpm --filter @rallvo/web test:e2e:no-api                 # build with no API: mailto line, no form (needs no database)
 ```
 
 Playwright never reuses a running server, because the servers need the settings in `apps/web/playwright.config.ts`. Free ports 3001 (API; `PLAYWRIGHT_API_PORT` to change) and the web port first. E2E tests are not run in CI yet.

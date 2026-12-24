@@ -12,6 +12,7 @@ const apiURL = `http://localhost:${apiPort}`;
 // because they must run with the settings below.
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/landing-no-api.spec.ts'],
   fullyParallel: true,
   use: { baseURL, trace: 'on-first-retry' },
   webServer: [
