@@ -45,6 +45,7 @@ env:
   LOG_GROUP: /rallvo/staging/api
   LOG_STREAM_PREFIX: migrate/migrate
   SHA: ${{ github.sha }}
+  HEALTH_URL: https://api.staging.rallvo.com/health
 
 jobs:
   deploy:
@@ -174,24 +175,46 @@ jobs:
           TASK_DEFINITION: ${{ steps.app_td.outputs.arn }}
         run: |
           set -euo pipefail
+          # Terraform creates the service at 0 tasks and then ignores desired_count, so the deploy
+          # owns it: at least 1 task, and never fewer than are running now.
+          current="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].desiredCount' --output text)"
+          desired=$(( current < 1 ? 1 : current ))
+          echo "desired count: $current -> $desired"
           aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
-            --task-definition "$TASK_DEFINITION" --output json > /dev/null
+            --task-definition "$TASK_DEFINITION" --desired-count "$desired" --output json > /dev/null
 
-          # Poll until the new task definition is the PRIMARY deployment and it has completed.
-          # Fails if the new task definition's deployment is FAILED (the circuit breaker rolls back,
-          # and the rollback becomes PRIMARY, so the failed deployment is matched by task
-          # definition, not by status) or after 20 minutes.
+          # Poll until the new task definition is the PRIMARY deployment, it has completed, and it
+          # runs at least 1 task (a rollout of 0 tasks also reports COMPLETED). Fails if the new
+          # task definition's deployment is FAILED (the circuit breaker rolls back, and the rollback
+          # becomes PRIMARY, so the failed deployment is matched by task definition, not by status)
+          # or after 20 minutes.
           for _ in $(seq 1 80); do
             aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --output json > describe-service.json
             primary="$(jq -r --arg td "$TASK_DEFINITION" '[.services[0].deployments[] | select(.status == "PRIMARY" and .taskDefinition == $td) | .rolloutState] | first // ""' describe-service.json)"
+            running="$(jq -r --arg td "$TASK_DEFINITION" '[.services[0].deployments[] | select(.status == "PRIMARY" and .taskDefinition == $td) | .runningCount] | first // 0' describe-service.json)"
             failed="$(jq -r --arg td "$TASK_DEFINITION" '[.services[0].deployments[] | select(.taskDefinition == $td and .rolloutState == "FAILED")] | length' describe-service.json)"
-            echo "new deployment: primary=${primary:-none} failed=$failed"
+            echo "new deployment: primary=${primary:-none} running=$running failed=$failed"
             if [ "$failed" != "0" ]; then
               echo "::error::rollout FAILED"
               exit 1
             fi
-            [ "$primary" = "COMPLETED" ] && exit 0
+            [ "$primary" = "COMPLETED" ] && [ "$running" -ge 1 ] && exit 0
             sleep 15
           done
-          echo "::error::rollout did not complete within 20 minutes"
+          echo "::error::rollout did not complete with a running task within 20 minutes"
+          exit 1
+
+      - name: Check the public health endpoint
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 20); do
+            body="$(curl -fsS --max-time 10 "$HEALTH_URL" || true)"
+            if [ "$(jq -r '.status // empty' <<<"$body" 2>/dev/null)" = "ok" ]; then
+              echo "health ok: $HEALTH_URL"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$HEALTH_URL did not return status ok within 5 minutes"
           exit 1
