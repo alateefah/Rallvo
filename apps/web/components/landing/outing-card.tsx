@@ -42,7 +42,7 @@ const TAG_STALE = `text-stale inline-flex items-center gap-1 ${TAG_STACKED}`;
 
 export function OutingCard() {
   return (
-    <div className="relative -mt-24 mx-4 xl:absolute xl:-left-10 xl:top-1/2 xl:mx-0 xl:mt-0 xl:w-[340px]">
+    <div className="relative -mt-24 mx-4 xl:absolute xl:-left-[170px] xl:top-1/3 xl:mx-0 xl:mt-0 xl:w-[340px]">
       <div
         role="region"
         aria-label="Example outing (fictional)"

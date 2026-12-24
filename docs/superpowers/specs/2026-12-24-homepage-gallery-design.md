@@ -35,7 +35,9 @@ Tests.
 - Right: a matted print (white mat, thin card edge, one soft shadow) holding the pool photograph
   in a 4:5 frame. **No caption** under the print: the photo is not of Palm Cove, so nothing beside
   it names a place (the mockup's "Palm Cove / Saturday" caption is dropped). The outing card
-  overlaps the print's lower left corner.
+  overlaps the print's lower left corner. From 1280 px (founder, 2026-12-24): half the card's
+  width sits on the print and half hangs to its left, and the card's top is a third of the way
+  down the print, so the hero stays short.
 - The photograph is decorative: `alt=""`. It carries a light warm treatment (sepia 0.22,
   saturation 0.85, contrast 0.95, applied in CSS, the file itself unmodified apart from resizing).
 
