@@ -115,4 +115,4 @@ Models, migrations and the seed arrive with Phase 1; these rules apply from then
 
 - The schema and migrations live in `packages/database/prisma`. Every schema change is a
   committed migration; production only ever runs `prisma migrate deploy`.
-- Seed data is fictional and the seed refuses to run in production.
+- Seed data is fictional and the seed refuses to run unless `APP_ENV=local` is set and the database host is localhost or 127.0.0.1.

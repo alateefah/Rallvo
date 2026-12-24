@@ -14,7 +14,12 @@ export const GROUP_PASS = {
   currency: 'CAD',
   billing: 'one_time',
   maxDurationDays: 7,
+  /** Tax is added on top at checkout; the price above is before tax. */
+  taxInclusive: false,
 } as const;
+
+/** Shown next to the price wherever it appears. */
+export const PRICE_TAX_NOTE = '+ applicable taxes';
 
 /** Formats a minor-unit CAD amount the way the site shows it, e.g. 1499 → "C$14.99". */
 export function formatCad(amountMinor: number): string {
@@ -22,6 +27,40 @@ export function formatCad(amountMinor: number): string {
     throw new Error(`Invalid amount in minor units: ${amountMinor}`);
   }
   return `C$${(amountMinor / 100).toFixed(2)}`;
+}
+
+// --- Outings API shapes ----------------------------------------------------
+
+export type OutingPaymentStatus =
+  'pending' | 'paid' | 'failed' | 'expired' | 'partially_refunded' | 'refunded';
+
+/** The outing status shown to people: the stored status, with `active` and `expired` derived from time. */
+export type OutingDisplayStatus =
+  'draft' | 'payment_pending' | 'scheduled' | 'active' | 'expired' | 'canceled' | 'completed';
+
+export interface OutingPaymentItem {
+  id: string;
+  status: OutingPaymentStatus;
+  createdAt: string;
+  reviewReason: string | null;
+}
+
+/** An outing as the API returns it. Dates are ISO strings. */
+export interface OutingResponse {
+  id: string;
+  name: string;
+  timeZone: string;
+  startsAt: string;
+  endsAt: string;
+  destination: string | null;
+  venueContact: string | null;
+  status: OutingDisplayStatus;
+  isPaid: boolean;
+  /** An Entitlement row exists for the outing. True even after a full refund. */
+  hasEntitlement: boolean;
+  hasOpenCheckout: boolean;
+  underReview: boolean;
+  payments: OutingPaymentItem[];
 }
 
 // --- Sentry privacy rules -------------------------------------------------

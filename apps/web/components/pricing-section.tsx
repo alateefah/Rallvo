@@ -1,4 +1,4 @@
-import { formatCad, GROUP_PASS } from '@rallvo/shared';
+import { formatCad, GROUP_PASS, PRICE_TAX_NOTE } from '@rallvo/shared';
 import { ArrowIcon } from './icons';
 
 const EARLY_ACCESS_MAILTO = 'mailto:hello@rallvo.com?subject=Rallvo%20early%20access';
@@ -56,6 +56,7 @@ export function PricingSection() {
               <span className="text-5xl font-bold tracking-tight" data-testid="group-pass-price">
                 {formatCad(GROUP_PASS.amountMinor)}
               </span>
+              <span className="text-ink/75">{PRICE_TAX_NOTE}</span>
               <span className="text-ink/75">one time · per group</span>
             </p>
             <ul className="flex flex-col gap-2.5 leading-6">

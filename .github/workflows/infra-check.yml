@@ -1,0 +1,26 @@
+name: Infra check
+
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra-check.yml'
+  push:
+    branches: [staging, main]
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Offline only: fmt, validate, test (mocked provider), tflint, grep gate. No AWS access.
+      - run: bash infra/scripts/check.sh
+        env:
+          # Avoids GitHub API rate limits when tflint downloads its plugin. Not an AWS credential.
+          GITHUB_TOKEN: ${{ github.token }}

@@ -6,3 +6,158 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum OutingStatus {
+  draft
+  payment_pending
+  scheduled
+  canceled
+  completed
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  expired
+  partially_refunded
+  refunded
+}
+
+enum DisputeStatus {
+  none
+  open
+  won
+  lost
+}
+
+enum EntitlementSource {
+  purchase
+  partner
+  subscription
+  promo
+  complimentary
+}
+
+model Organizer {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  emailVerifiedAt DateTime?
+  name            String
+  createdAt       DateTime  @default(now())
+
+  sessions Session[]
+  outings  Outing[]
+  payments Payment[]
+}
+
+model SignInToken {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  email      String
+  expiresAt  DateTime
+  consumedAt DateTime?
+}
+
+model Session {
+  id          String    @id @default(uuid())
+  tokenHash   String    @unique
+  organizerId String
+  expiresAt   DateTime
+  lastSeenAt  DateTime  @default(now())
+  organizer   Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@index([organizerId])
+}
+
+model Outing {
+  id           String       @id @default(uuid())
+  organizerId  String
+  name         String
+  startsAt     DateTime
+  endsAt       DateTime
+  timeZone     String
+  destination  String?
+  venueContact String?
+  status       OutingStatus @default(draft)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  organizer    Organizer    @relation(fields: [organizerId], references: [id])
+
+  payments    Payment[]
+  entitlement Entitlement?
+
+  @@index([organizerId, status])
+}
+
+model Payment {
+  id                        String        @id @default(uuid())
+  provider                  String        @default("stripe")
+  productCode               String
+  livemode                  Boolean
+  sandbox                   Boolean       @default(true)
+  providerCheckoutSessionId String?       @unique
+  providerPaymentIntentId   String?       @unique
+  amountMinor               Int
+  currency                  String
+  amountChargedMinor        Int?
+  status                    PaymentStatus @default(pending)
+  checkoutExpiresAt         DateTime?
+  checkoutClosedAt          DateTime?
+  disputeStatus             DisputeStatus @default(none)
+  reviewReason              String?
+  reviewResolvedAt          DateTime?
+  outingId                  String
+  purchaserId               String
+  scheduleStartsAt          DateTime
+  scheduleEndsAt            DateTime
+  capturedAt                DateTime?
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+  outing                    Outing        @relation(fields: [outingId], references: [id])
+  purchaser                 Organizer     @relation(fields: [purchaserId], references: [id])
+
+  refunds Refund[]
+
+  // Also: a hand-written partial unique index, payment_one_pending_per_outing
+  // (one pending Payment per outing), lives in the phase_1 migration.
+  @@index([outingId])
+  @@index([purchaserId])
+}
+
+model Refund {
+  id               String   @id @default(uuid())
+  paymentId        String
+  providerRefundId String   @unique
+  amountMinor      Int
+  status           String
+  createdAt        DateTime @default(now())
+  payment          Payment  @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+}
+
+model ProcessedWebhookEvent {
+  id              String   @id @default(uuid())
+  providerEventId String   @unique
+  type            String
+  outcome         String
+  processedAt     DateTime @default(now())
+}
+
+model Entitlement {
+  id            String            @id @default(uuid())
+  outingId      String            @unique
+  productCode   String
+  source        EntitlementSource
+  sourceRef     String
+  startsAt      DateTime
+  endsAt        DateTime
+  suspendedAt   DateTime?
+  revokedAt     DateTime?
+  revokedReason String?
+  createdAt     DateTime          @default(now())
+  outing        Outing            @relation(fields: [outingId], references: [id])
+
+  @@unique([source, sourceRef])
+}

@@ -6,3 +6,9 @@ dist/
 coverage/
 test-results/
 playwright-report/
+.superpowers
+
+# Local tool caches written by infra/scripts/check.sh (binaries; prettier ignores only the root .gitignore).
+infra/.cache/
+infra/.tflint.d/
+infra/**/.terraform/

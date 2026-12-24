@@ -2,6 +2,8 @@ import {
   ArgumentsHost,
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   InternalServerErrorException,
   Logger,
   NotFoundException,
@@ -75,6 +77,47 @@ describe('HttpExceptionFilter', () => {
       expect.objectContaining({ statusCode: 503, message: 'Internal server error' }),
     );
     expect(JSON.stringify(json.mock.calls)).not.toMatch(/db down|10\.0\.0\.5/);
+  });
+
+  describe('503 payments_unavailable code', () => {
+    const body = (code: string) => ({ message: 'Stripe key sk_live_123 is wrong', code });
+
+    it('passes the code through on 503 payments_unavailable, with a generic message', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('payments_unavailable'), HttpStatus.SERVICE_UNAVAILABLE),
+        hostFor(json),
+      );
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 503,
+          code: 'payments_unavailable',
+          message: 'Internal server error',
+        }),
+      );
+      expect(JSON.stringify(json.mock.calls)).not.toContain('sk_live');
+    });
+
+    it('drops any other code on 503', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('something_else'), HttpStatus.SERVICE_UNAVAILABLE),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0]?.[0]).not.toHaveProperty('code');
+    });
+
+    it('drops the code on 500', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new HttpException(body('payments_unavailable'), HttpStatus.INTERNAL_SERVER_ERROR),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0]?.[0]).not.toHaveProperty('code');
+    });
   });
 
   it('does not log expected 4xx HTTP exceptions and keeps their message', () => {
@@ -255,5 +298,51 @@ describe('HttpExceptionFilter', () => {
       expect.anything(),
       'Server error 500 on GET /v1/outings/:id',
     );
+  });
+
+  describe('error codes', () => {
+    const bodyOf = (json: jest.Mock) => json.mock.calls[0]?.[0] as Record<string, unknown>;
+
+    it('passes a well-formed code and start/end field through on 4xx', () => {
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new BadRequestException({ message: 'Bad time', code: 'start_too_soon', field: 'start' }),
+        hostFor(json),
+      );
+      expect(bodyOf(json)).toEqual(
+        expect.objectContaining({
+          statusCode: 400,
+          message: 'Bad time',
+          code: 'start_too_soon',
+          field: 'start',
+        }),
+      );
+    });
+
+    it('drops the code on 5xx', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(
+        new InternalServerErrorException({ message: 'x', code: 'db_down', field: 'start' }),
+        hostFor(json),
+      );
+      expect(bodyOf(json)).not.toHaveProperty('code');
+      expect(bodyOf(json)).not.toHaveProperty('field');
+    });
+
+    it('drops a code that does not match the allowed pattern, and unknown fields', () => {
+      const json = jest.fn();
+      const filter = new HttpExceptionFilter();
+      filter.catch(new ConflictException({ message: 'x', code: 'Bad Code!' }), hostFor(json));
+      filter.catch(new ConflictException({ message: 'x', code: 42 }), hostFor(json));
+      filter.catch(
+        new ConflictException({ message: 'x', code: 'ok_code', field: 'name' }),
+        hostFor(json),
+      );
+      expect(json.mock.calls[0][0]).not.toHaveProperty('code');
+      expect(json.mock.calls[1][0]).not.toHaveProperty('code');
+      expect(json.mock.calls[2][0]).toEqual(expect.objectContaining({ code: 'ok_code' }));
+      expect(json.mock.calls[2][0]).not.toHaveProperty('field');
+    });
   });
 });

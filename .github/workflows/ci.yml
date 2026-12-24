@@ -8,6 +8,22 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: rallvo
+          POSTGRES_PASSWORD: rallvo
+          POSTGRES_DB: rallvo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rallvo -d rallvo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://rallvo:rallvo@localhost:5432/rallvo_test
     steps:
       - uses: actions/checkout@v4
       # pnpm version comes from "packageManager" in package.json.
@@ -19,10 +35,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Fails the build on any high or critical advisory in production dependencies.
       - run: pnpm audit --prod --audit-level high
+      - run: pnpm db:generate
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:integration
       - run: pnpm build
       # Local dev runs the API with @rallvo/shared loaded from TypeScript source.
       - run: node -e "require('@rallvo/shared')"

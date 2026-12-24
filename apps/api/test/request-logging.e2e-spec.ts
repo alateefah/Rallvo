@@ -4,7 +4,7 @@ import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
+import { createApp } from '../src/app.setup';
 import { buildHttpLoggerOptions } from '../src/logging/logger-options';
 import { HTTP_LOGGER } from '../src/logging/logging.constants';
 
@@ -43,8 +43,7 @@ describe('Request logging (integration)', () => {
       .overrideProvider(HTTP_LOGGER)
       .useValue(httpLogger)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    configureApp(app);
+    app = await createApp(moduleRef);
     await app.init();
   });
 

@@ -13,7 +13,8 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:generate": "pnpm --filter @rallvo/database generate",
-    "db:status": "pnpm --filter @rallvo/database migrate:status"
+    "db:status": "pnpm --filter @rallvo/database migrate:status",
+    "test:integration": "turbo test:integration"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

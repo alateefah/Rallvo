@@ -2,8 +2,8 @@ module.exports = {
   testEnvironment: 'jsdom',
   testMatch: [
     '<rootDir>/components/**/*.test.tsx',
-    '<rootDir>/lib/**/*.test.ts',
-    '<rootDir>/app/**/*.test.ts',
+    '<rootDir>/lib/**/*.test.{ts,tsx}',
+    '<rootDir>/app/**/*.test.{ts,tsx}',
   ],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: { '^@/(.*)$': '<rootDir>/$1' },

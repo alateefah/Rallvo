@@ -1,10 +1,15 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { SentryModule } from '@sentry/nestjs/setup';
+import { AuthModule } from './auth/auth.module';
+import { OriginCheckMiddleware } from './common/origin-check.middleware';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
+import { OutingsModule } from './outings/outings.module';
+import { PaymentsModule } from './payments/payments.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
@@ -17,7 +22,16 @@ import { LoggingModule } from './logging/logging.module';
       validate: validateEnv,
     }),
     LoggingModule,
+    PrismaModule,
     HealthModule,
+    AuthModule,
+    OutingsModule,
+    PaymentsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // CSRF: before every guard, on every route.
+    consumer.apply(OriginCheckMiddleware).forRoutes({ path: '*path', method: RequestMethod.ALL });
+  }
+}

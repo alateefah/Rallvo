@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "_note": "Tailwind 3 project. Add components with shadcn@2 (`pnpm dlx shadcn@2 add ...`), not the latest CLI (Tailwind 4). `slate` is a Rallvo token, not Tailwind's slate scale: review any generated slate-NNN classes.",
+  "style": "default",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "tailwind.config.ts",
+    "css": "app/globals.css",
+    "baseColor": "slate",
+    "cssVariables": false
+  },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui"
+  }
+}
