@@ -169,6 +169,25 @@ describe('HomePage with the API configured', () => {
   });
 });
 
+describe('HomePage hero', () => {
+  it('has a decorative photo and no Palm Cove outside the outing card', () => {
+    const { container } = render(<HomePage />);
+    const img = container.querySelector('img[src*="/images/pool.jpg"]');
+    expect(img).not.toBeNull();
+    expect(img).toHaveAttribute('alt', '');
+    expect(img!.closest('[aria-hidden="true"]')).not.toBeNull();
+    const region = screen.getByRole('region', { name: 'Example outing (fictional)' });
+    const outside = [...container.querySelectorAll('*')].filter(
+      (el) =>
+        !region.contains(el) &&
+        [...el.childNodes].some(
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.includes('Palm Cove'),
+        ),
+    );
+    expect(outside).toHaveLength(0);
+  });
+});
+
 describe('HomePage without an API', () => {
   beforeEach(() => {
     delete process.env.NEXT_PUBLIC_API_URL;
