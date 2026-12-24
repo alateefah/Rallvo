@@ -10,8 +10,7 @@ describe('PricingSection', () => {
     render(<PricingSection />);
     expect(screen.getByRole('heading', { name: GROUP_PASS.name })).toBeInTheDocument();
     expect(screen.getByTestId('group-pass-price')).toHaveTextContent('C$14.99');
-    expect(screen.getByText('one time · per group')).toBeInTheDocument();
-    expect(screen.getByText(/up to 7 days/)).toBeInTheDocument();
+    expect(screen.getByText('One time, per group')).toBeInTheDocument();
   });
 
   it('shows C$14.99 + applicable taxes', () => {
@@ -27,10 +26,34 @@ describe('PricingSection', () => {
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute('href', '/demo');
-    expect(links[0]).toHaveTextContent('Explore the demo →');
+    expect(links[0]).toHaveTextContent(/^Explore the demo$/);
     expect(container.textContent).not.toMatch(/early access/i);
     expect(container.querySelector('form')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows the figure row as a description list', () => {
+    render(<PricingSection />);
+    const pairs: [string, string][] = [
+      ['Who pays', '1 adult'],
+      ['Guests', 'No cost'],
+      ['Outing', `Up to ${GROUP_PASS.maxDurationDays} days`],
+    ];
+    for (const [label, value] of pairs) {
+      expect(screen.getByText(label).tagName).toBe('DT');
+      expect(screen.getByText(value).tagName).toBe('DD');
+    }
+  });
+
+  it('keeps the full sentence and drops the eyebrow', () => {
+    const { container } = render(<PricingSection />);
+    const sentence = `One adult pays; everyone they invite joins at no cost. One outing of up to ${GROUP_PASS.maxDurationDays} days. No subscription.`;
+    const match = Array.from(container.querySelectorAll('p')).find(
+      (p) => p.textContent === sentence,
+    );
+    expect(match).toBeDefined();
+    expect(screen.queryByText('Pricing')).toBeNull();
+    expect(screen.getByRole('heading', { name: GROUP_PASS.name })).toBeInTheDocument();
   });
 
   it('rejects invalid amounts', () => {

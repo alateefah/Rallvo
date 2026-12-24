@@ -1,31 +1,51 @@
 import Link from 'next/link';
 import { formatCad, GROUP_PASS, PRICE_TAX_NOTE } from '@rallvo/shared';
+import { HOME_BUTTON_ON_SAND } from './landing/home-styles';
+
+const CELL = 'border-b border-ink/20 py-6 md:border-b-0 md:border-r md:px-8 md:py-6 last:border-0';
 
 /** Pricing before sign-up opens: shows the price and takes no payment. */
 export function PricingSection() {
+  const figures: [string, string][] = [
+    ['Who pays', '1 adult'],
+    ['Guests', 'No cost'],
+    ['Outing', `Up to ${GROUP_PASS.maxDurationDays} days`],
+  ];
   return (
-    <section id="pricing" className="mx-auto max-w-3xl scroll-mt-6 px-5 pb-20 md:px-8 md:pb-28">
-      <div className="rounded-3xl border border-line-soft bg-white p-7 md:p-10">
-        <p className="eyebrow text-coral-ink">Pricing</p>
-        <h2 className="mt-3 text-3xl font-bold tracking-tight">{GROUP_PASS.name}</h2>
-        <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-5xl font-bold tracking-tight" data-testid="group-pass-price">
-            {formatCad(GROUP_PASS.amountMinor)}
-          </span>
-          <span className="text-ink/75">{PRICE_TAX_NOTE}</span>
-          <span className="text-ink/75">one time · per group</span>
-        </p>
-        <p className="mt-4 max-w-xl leading-7 text-ink/75">
+    <section id="pricing" className="scroll-mt-6 bg-sand py-16 text-ink md:py-24">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <h2 className="font-home-display text-2xl font-normal">{GROUP_PASS.name}</h2>
+        <dl className="mt-8 border-t-[1.5px] border-ink md:grid md:grid-cols-[minmax(0,5fr)_repeat(3,minmax(0,2fr))]">
+          <div className={`${CELL} md:pl-0`}>
+            <dt className="sr-only">Price</dt>
+            <dd>
+              <span
+                className="font-home-display text-[clamp(3.5rem,6vw,5.5rem)] leading-[0.95] tabular-nums text-coral-deep"
+                data-testid="group-pass-price"
+              >
+                {formatCad(GROUP_PASS.amountMinor)}
+              </span>
+              <span className="mt-2 block text-sm text-slate">{PRICE_TAX_NOTE}</span>
+              <span className="block text-sm text-slate">One time, per group</span>
+            </dd>
+          </div>
+          {figures.map(([label, value]) => (
+            <div key={label} className={CELL}>
+              <dt className="text-sm font-medium text-slate">{label}</dt>
+              <dd className="mt-2 font-home-display text-3xl text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-8 max-w-xl leading-7 text-slate">
           One adult pays; everyone they invite joins at no cost. One outing of up to{' '}
           {GROUP_PASS.maxDurationDays} days. No subscription.
         </p>
-        <p className="mt-3 font-bold">Available when sign-up opens.</p>
-        <Link
-          href="/demo"
-          className="mt-6 inline-flex min-h-12 items-center rounded-full bg-ink px-6 py-3 font-bold text-white"
-        >
-          Explore the demo →
-        </Link>
+        <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-ink/20 pt-6">
+          <p className="font-medium text-ink">Available when sign-up opens.</p>
+          <Link href="/demo" className={`inline-flex items-center ${HOME_BUTTON_ON_SAND}`}>
+            Explore the demo
+          </Link>
+        </div>
       </div>
     </section>
   );
