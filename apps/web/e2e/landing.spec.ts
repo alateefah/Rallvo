@@ -89,7 +89,7 @@ test('the name and tag never overlap', async ({ page }) => {
   }
 });
 
-test('from 1280 the outing card overlaps the lower half of the photo, as in the mockup', async ({
+test('from 1280 the outing card sits half on the photo, a third of the way down', async ({
   page,
 }) => {
   for (const width of [1280, 1440]) {
@@ -101,15 +101,16 @@ test('from 1280 the outing card overlaps the lower half of the photo, as in the 
       .getByRole('region', { name: 'Example outing (fictional)' })
       .boundingBox();
     expect(print && card, `boxes at ${width}`).toBeTruthy();
-    // The card starts about halfway down the photo, not level with its top.
+    // The card starts about a third of the way down the photo, not level with its top.
     const startsAt = (card!.y - print!.y) / print!.height;
-    expect(startsAt, `card top at ${width}`).toBeGreaterThan(0.4);
-    expect(startsAt, `card top at ${width}`).toBeLessThan(0.6);
-    // It covers most of the photo's width (the mockup covers 300 of 366 px).
+    expect(startsAt, `card top at ${width}`).toBeGreaterThan(0.25);
+    expect(startsAt, `card top at ${width}`).toBeLessThan(0.42);
+    // About half the card's width is on the photo, half hangs to its left (founder, 2026-12-24).
     const overlap =
       Math.min(card!.x + card!.width, print!.x + print!.width) - Math.max(card!.x, print!.x);
-    expect(overlap, `horizontal overlap at ${width}`).toBeGreaterThanOrEqual(250);
-    // It starts a little left of the photo, and the heading stays on one line.
+    expect(overlap / card!.width, `share of card on photo at ${width}`).toBeGreaterThan(0.4);
+    expect(overlap / card!.width, `share of card on photo at ${width}`).toBeLessThan(0.6);
+    // It starts left of the photo, and the heading stays on one line.
     expect(card!.x, `card left at ${width}`).toBeLessThan(print!.x);
     const title = await page.getByText('Palm Cove, Saturday').boundingBox();
     expect(title!.height, `title lines at ${width}`).toBeLessThan(40);
