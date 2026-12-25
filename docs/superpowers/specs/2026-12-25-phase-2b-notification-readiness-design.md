@@ -206,9 +206,13 @@ the Group section, above Adults) while the outing has not ended. The card choose
 what the browser supports and the server status:
 
 1. **iPhone/iPad, not opened from the Home Screen** (no `PushManager`, iOS user agent, not
-   standalone): "To get Rallvo notifications on iPhone, add Rallvo to your Home Screen: tap Share,
-   then Add to Home Screen, then open Rallvo from your Home Screen." Plus "I can't get Rallvo
-   notifications". (Organizer version adds: "Sign in here in Safari first.")
+   standalone): "On iPhone, Rallvo notifications only work when you open Rallvo from your Home
+   Screen." then numbered steps: "In Safari, tap the ⋯ or ≡ button beside the address bar. If you
+   see the Share button, tap that instead." / "Tap Share, then Add to Home Screen, then Add." /
+   "Open Rallvo from your Home Screen and turn on notifications there." Plus "I can't get Rallvo
+   notifications". (Organizer version starts the steps with "Sign in here in Safari first.")
+   Changed 2026-12-25 after the founder's iPhone test: newer Safari hides Share behind the ⋯ / ≡
+   button, so "tap Share" alone was not findable.
 2. **Browser can't do it** (no service worker or `PushManager`, not iOS): "This browser can't show
    Rallvo notifications. Try Chrome, Edge, Firefox or Safari on another device." Plus "I can't get
    Rallvo notifications".

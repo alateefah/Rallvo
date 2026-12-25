@@ -220,10 +220,17 @@ function CardBody({ who, outingId, self, onChanged, call }: CardProps & { call: 
       body = (
         <>
           <Copy>
-            To get Rallvo notifications on iPhone, add Rallvo to your Home Screen: tap Share, then
-            Add to Home Screen, then open Rallvo from your Home Screen.
-            {who === 'organizer' && ' Sign in here in Safari first.'}
+            On iPhone, Rallvo notifications only work when you open Rallvo from your Home Screen.
           </Copy>
+          <ol aria-label="Add Rallvo to your Home Screen" className={`list-decimal pl-5 ${BODY}`}>
+            {who === 'organizer' && <li>Sign in here in Safari first.</li>}
+            <li>
+              In Safari, tap the ⋯ or ≡ button beside the address bar. If you see the Share button,
+              tap that instead.
+            </li>
+            <li>Tap Share, then Add to Home Screen, then Add.</li>
+            <li>Open Rallvo from your Home Screen and turn on notifications there.</li>
+          </ol>
           {cantGetButton}
         </>
       );
