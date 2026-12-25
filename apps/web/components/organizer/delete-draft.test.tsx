@@ -44,6 +44,9 @@ describe('DeleteDraft', () => {
     await open(user);
     const confirm = screen.getByRole('group', { name: "Delete this draft? This can't be undone." });
     expect(confirm).toHaveFocus();
+    expect(confirm).toHaveClass('border-rule', 'bg-card');
+    expect(confirm).not.toHaveClass('shadow-lift');
+    expect(document.querySelector('.font-bold')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
