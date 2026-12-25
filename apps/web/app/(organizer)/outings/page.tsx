@@ -1,80 +1,73 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
+import { GalleryButtonLink } from '@/components/organizer/gallery/gallery-button';
+import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
+import { Notice } from '@/components/organizer/gallery/notice';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
-import { textLink } from '@/components/organizer/page-bar';
-import { apiFetch } from '@/lib/api';
+import { GALLERY_FOCUS } from '@/components/landing/home-styles';
 import { formatRange, timeZoneLabel } from '@/lib/outing-format';
 import { useApiData } from '@/lib/use-api-data';
-import { useMe } from '@/lib/use-me';
-
-const card = 'flex flex-col gap-1.5 rounded-2xl border border-line-soft bg-white p-4';
 
 export default function OutingsPage() {
-  const router = useRouter();
-  const { organizer } = useMe();
   const { data: outings, error, loading } = useApiData<OutingResponse[]>('/outings');
   const now = new Date();
 
-  async function signOut() {
-    try {
-      await apiFetch('/auth/sign-out', { method: 'POST' });
-    } catch {
-      // Leave anyway: the sign-in page will show the right state.
-    }
-    router.replace('/sign-in');
-  }
-
   return (
-    <div className="flex flex-col gap-3.5 px-5 py-4">
-      <div className="flex min-h-11 items-center justify-end text-sm text-slate">
-        {organizer && (
-          <span>
-            {organizer.name} ·{' '}
-            <button type="button" onClick={signOut} className={`${textLink} text-ink`}>
-              Sign out
-            </button>
-          </span>
-        )}
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[26px] font-bold">My outings</h1>
-        <Link
-          href="/outings/new"
-          className="inline-flex min-h-11 items-center rounded-full bg-coral-ink px-4 text-[15px] font-bold text-white hover:bg-coral-deep"
-        >
+    <div className="flex flex-col gap-5 px-5 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className={TITLE_CLASS}>My outings</h1>
+        <GalleryButtonLink href="/outings/new" className="min-h-11">
           New outing
-        </Link>
+        </GalleryButtonLink>
       </div>
 
       {loading && <p className="text-slate">Loading your outings…</p>}
       {!!error && (
-        <Alert role="alert" className="font-bold">
+        <Notice role="alert" className="font-medium">
           We couldn&apos;t load your outings. Refresh the page to try again.
-        </Alert>
+        </Notice>
       )}
       {outings && outings.length === 0 && (
-        <p className="text-slate">You have no outings yet. Choose New outing to plan one.</p>
+        <p className="rounded-sm bg-sand p-6 font-home-display text-xl font-light text-ink">
+          You have no outings yet. Choose New outing to plan one.
+        </p>
       )}
-      {outings?.map((outing) => {
-        const range = `${formatRange(outing.startsAt, outing.endsAt, outing.timeZone)} · ${timeZoneLabel(outing.timeZone)}`;
-        const pastUnpaid =
-          !outing.hasEntitlement && new Date(outing.startsAt).getTime() <= now.getTime();
-        return (
-          <Link key={outing.id} href={`/outings/${outing.id}`} className={`${card} no-underline`}>
-            <span className="flex items-start justify-between gap-2">
-              <span className="text-base font-bold">{outing.name}</span>
-              <OutingStatusBadge outing={outing} now={now} className="shrink-0" />
-            </span>
-            <span className="text-sm text-slate">
-              {pastUnpaid ? 'Not paid. Edit the dates to pay.' : range}
-            </span>
-          </Link>
-        );
-      })}
+      {outings && outings.length > 0 && (
+        <div className={`${CARD_CLASS} flex flex-col`}>
+          {outings.map((outing) => {
+            const pastUnpaid =
+              !outing.hasEntitlement && new Date(outing.startsAt).getTime() <= now.getTime();
+            return (
+              <Link
+                key={outing.id}
+                href={`/outings/${outing.id}`}
+                className={`flex flex-col gap-1.5 border-b border-rule p-4 no-underline last:border-b-0 ${GALLERY_FOCUS}`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words font-home-display text-[22px] font-light leading-tight text-ink">
+                    {outing.name}
+                  </span>
+                  <OutingStatusBadge outing={outing} now={now} className="shrink-0" />
+                </span>
+                <span className="text-sm text-muted">
+                  {pastUnpaid ? (
+                    'Not paid. Edit the dates to pay.'
+                  ) : (
+                    <>
+                      <span className="font-home-mono text-ink">
+                        {formatRange(outing.startsAt, outing.endsAt, outing.timeZone)}
+                      </span>{' '}
+                      <span>· {timeZoneLabel(outing.timeZone)}</span>
+                    </>
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
       <p className="text-[13px] leading-5 text-slate">
         Only you can see these outings. Inviting other adults comes once an outing is paid.
       </p>

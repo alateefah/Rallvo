@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
+import { Notice } from '@/components/organizer/gallery/notice';
+import { TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { OutingForm } from '@/components/organizer/outing-form';
 import { PageBar, textLink } from '@/components/organizer/page-bar';
 import { isHeldForReview } from '@/lib/outing-state';
@@ -21,22 +22,22 @@ export default function EditOutingPage() {
     <>
       <PageBar />
       <div className="flex flex-col gap-4 px-5 py-6">
-        <h1 className="text-[26px] font-bold">Edit outing</h1>
+        <h1 className={TITLE_CLASS}>Edit outing</h1>
         {loading && <p className="text-slate">Loading…</p>}
         {!!error && (
-          <Alert role="alert" className="font-bold">
+          <Notice role="alert">
             We couldn&apos;t load this outing. Go back to My outings and try again.
-          </Alert>
+          </Notice>
         )}
         {(paused || over) && (
           <>
-            <Alert role="status" className="font-bold">
+            <Notice role="status">
               {over
                 ? 'This outing has ended, so it can no longer be edited.'
                 : held
                   ? "We're checking a payment for this outing, so it can't be edited right now. You don't need to do anything."
                   : "This outing can't be edited while a payment is in progress. Continue or cancel the checkout first."}
-            </Alert>
+            </Notice>
             <Link href={`/outings/${outing.id}`} className={textLink}>
               Back to my outing
             </Link>

@@ -415,3 +415,15 @@ describe('tailwind theme', () => {
     expect(shared).toEqual([]);
   });
 });
+
+describe('homepage section anchors', () => {
+  it.each(['how', 'families', 'partners', 'pricing', 'contact'])(
+    // The html scroll-padding-top in globals.css clears the sticky header; a section margin on top
+    // of it would double the gap.
+    '#%s has no scroll margin of its own',
+    (id) => {
+      const { container } = render(<HomePage />);
+      expect(container.querySelector(`#${id}`)?.className).not.toMatch(/scroll-mt-/);
+    },
+  );
+});

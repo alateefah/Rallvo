@@ -36,6 +36,13 @@ describe('SiteFooter', () => {
       PHOTO_CREDIT.licenceUrl,
     );
   });
+  it('home footer without the photo credit keeps the links and the copyright line', () => {
+    render(<SiteFooter tone="home" photoCredit={false} />);
+    expect(screen.queryByText(/Pool photograph/)).toBeNull();
+    for (const name of ['Privacy', 'Terms', 'hello@rallvo.com'])
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+    expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
+  });
   it('default footer has no photo credit', () => {
     render(<SiteFooter />);
     expect(screen.queryByText(/Pool photograph/)).toBeNull();
@@ -85,6 +92,17 @@ describe('SiteNav on /demo', () => {
   });
 });
 
+describe('SiteNav homeLinks', () => {
+  it('points section links at the homepage with no aria-current', () => {
+    render(<SiteNav tone="home" homeLinks />);
+    expect(screen.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/#pricing');
+    const demo = screen.getByRole('link', { name: 'Try the demo' });
+    expect(demo).not.toHaveAttribute('aria-current');
+    expect(demo).toHaveClass('bg-transparent');
+  });
+});
+
 describe('home tone', () => {
   it('every link in the home nav and footer has the coral-ink focus outline', () => {
     const { container } = render(
@@ -109,5 +127,20 @@ describe('home tone', () => {
   it('Brand keeps font-bold by default', () => {
     const { container } = render(<Brand />);
     expect(container.querySelector('.font-bold')).not.toBeNull();
+  });
+});
+
+describe('SiteNav sticky', () => {
+  it.each([
+    ['home', <SiteNav key="a" tone="home" />],
+    ['home on the demo', <SiteNav key="b" tone="home" current="demo" />],
+    ['home with homeLinks', <SiteNav key="c" tone="home" homeLinks />],
+  ])('%s bar is pinned to the top', (_n, el) => {
+    const { container } = render(el);
+    expect(container.firstElementChild).toHaveClass('sticky', 'top-0', 'z-40', 'bg-cream');
+  });
+  it('default tone is not sticky', () => {
+    const { container } = render(<SiteNav />);
+    expect(container.firstElementChild).not.toHaveClass('sticky');
   });
 });

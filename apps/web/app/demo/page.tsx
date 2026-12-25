@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { preload } from 'react-dom';
 import { DemoPlayer } from '@/components/demo-player';
+import { SiteFooter } from '@/components/landing/site-footer';
 import { SiteNav } from '@/components/landing/site-nav';
 import { homeFontVariables } from '@/lib/home-fonts';
 
@@ -21,12 +22,13 @@ export default function DemoPage() {
   return (
     <div
       data-testid="demo"
-      className={`${homeFontVariables} font-home-sans min-h-screen bg-cream text-ink-soft`}
+      className={`${homeFontVariables} font-home-sans flex min-h-screen flex-col bg-cream text-ink-soft`}
     >
       <SiteNav tone="home" current="demo" />
-      <main className="mx-auto max-w-[1160px] px-5 md:px-8">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-5 md:px-8">
         <DemoPlayer />
       </main>
+      <SiteFooter tone="home" photoCredit={false} />
     </div>
   );
 }

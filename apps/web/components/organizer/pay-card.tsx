@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { GROUP_PASS, PRICE_TAX_NOTE, formatCad, type OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
+import { GALLERY_BUTTON_QUIET_ON_SAND } from '@/components/landing/home-styles';
+import { Notice } from '@/components/organizer/gallery/notice';
 import { ApiError } from '@/lib/api';
 import { cancelCheckoutErrorMessage, checkoutErrorMessage } from '@/lib/outing-errors';
 import { formatDay } from '@/lib/outing-format';
@@ -14,7 +15,7 @@ import { useAuthedApi } from '@/lib/use-authed-api';
 
 const SUPPORT = 'hello@rallvo.com';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const editLink = 'inline-flex min-h-11 items-center font-bold underline';
+const editLink = 'inline-flex min-h-11 items-center font-medium underline';
 
 type Call = ReturnType<typeof useAuthedApi>;
 
@@ -82,8 +83,8 @@ export function PayCard({
   if (isEntitled(outing)) {
     const nameEditable = outing.status !== 'active' && outing.status !== 'expired';
     return (
-      <div className="rounded-2xl bg-teal-tint p-[18px] text-teal-deep">
-        <p className="text-lg font-bold">
+      <div className="rounded-sm bg-teal-tint p-6 text-teal-deep">
+        <p className="text-lg font-medium">
           Paid · Group Pass active from {formatDay(outing.startsAt, outing.timeZone)}
         </p>
         <p className="mt-2 text-sm leading-5">
@@ -98,8 +99,10 @@ export function PayCard({
 
   if (isHeldForReview(outing)) {
     return (
-      <div className="rounded-2xl border border-line-soft bg-white p-[18px]">
-        <p className="text-lg font-bold">We&apos;re checking a payment for this outing.</p>
+      <div className="rounded-sm border border-rule p-6">
+        <p className="text-lg font-medium text-ink">
+          We&apos;re checking a payment for this outing.
+        </p>
         <p className="mt-2 text-sm leading-5 text-slate">
           You don&apos;t need to do anything right now. If you have questions, email{' '}
           <a className={editLink} href={`mailto:${SUPPORT}`}>
@@ -113,32 +116,26 @@ export function PayCard({
 
   if (outing.hasOpenCheckout || outing.status === 'payment_pending') {
     return (
-      <div className="flex flex-col gap-3 rounded-2xl bg-ink p-[18px] text-white">
-        <p className="text-lg font-bold">Your checkout is open</p>
-        <p className="text-sm leading-[21px] text-white/75">
+      <div className="flex flex-col gap-3 rounded-sm bg-sand p-6 text-ink">
+        <p className="text-lg font-medium">Your checkout is open</p>
+        <p className="text-sm leading-[21px] text-slate">
           Finish paying on Stripe, or cancel the checkout to edit the outing again.
         </p>
-        <Button
-          type="button"
-          onClick={pay}
-          disabled={pending !== null}
-          className="bg-white text-ink hover:bg-sand"
-        >
+        <GalleryButton onClick={pay} disabled={pending !== null}>
           {pending === 'pay' ? 'Opening Stripe…' : 'Continue to payment'}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
+        </GalleryButton>
+        <GalleryButton
+          variant="quiet"
           onClick={cancelCheckout}
           disabled={pending !== null}
-          className="text-white hover:bg-white/10"
+          className={GALLERY_BUTTON_QUIET_ON_SAND}
         >
           {pending === 'cancel' ? 'Cancelling…' : 'Cancel checkout'}
-        </Button>
+        </GalleryButton>
         {error && (
-          <Alert role="alert" id="pay-error">
+          <Notice role="alert" id="pay-error">
             {error}
-          </Alert>
+          </Notice>
         )}
       </div>
     );
@@ -146,44 +143,42 @@ export function PayCard({
 
   const startPassed = new Date(outing.startsAt).getTime() <= Date.now();
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-ink p-[18px] text-white">
-      <p className="text-lg font-bold">{GROUP_PASS.name}</p>
-      <p className="flex items-baseline gap-2">
-        <span className="text-[34px] font-bold">{price}</span>
-        <span className="text-sm text-white/75">{PRICE_TAX_NOTE}</span>
-        <span className="text-sm text-white/75">one time · whole group</span>
+    <div className="flex flex-col gap-3 rounded-sm bg-sand p-6 text-ink">
+      <p className="text-lg font-medium">{GROUP_PASS.name}</p>
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-home-display text-5xl font-light text-ink">{price}</span>
+        <span className="text-sm text-slate">{PRICE_TAX_NOTE}</span>
+        <span className="text-sm text-slate">one time · whole group</span>
       </p>
-      <p className="text-sm leading-[21px] text-white/75">
+      <p className="text-sm leading-[21px] text-slate">
         Covers this outing&apos;s dates. After paying you can invite adults and add children.
         Coordination opens at the start time.
       </p>
       {startPassed ? (
-        <Alert>
+        <Notice>
           The start time has passed. Edit the dates to pay.{' '}
           <Link className={editLink} href={`/outings/${outing.id}/edit`}>
             Edit dates
           </Link>
-        </Alert>
+        </Notice>
       ) : (
-        <Button
-          type="button"
+        <GalleryButton
           onClick={pay}
           disabled={pending !== null}
           aria-describedby={error ? 'pay-error' : undefined}
-          className="bg-white text-ink hover:bg-sand"
         >
           {pending === 'pay' ? 'Opening Stripe…' : `Pay ${price} with Stripe`}
-        </Button>
+        </GalleryButton>
       )}
       {error && (
-        <Alert role="alert" id="pay-error">
+        <Notice role="alert" id="pay-error">
           {error}{' '}
           {error.includes('Edit the dates') && (
             <Link className={editLink} href={`/outings/${outing.id}/edit`}>
               Edit dates
             </Link>
           )}
-        </Alert>
+        </Notice>
       )}
     </div>
   );

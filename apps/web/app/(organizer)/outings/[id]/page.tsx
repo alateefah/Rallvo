@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { OutingResponse, OutingPaymentItem } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
+import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
+import { Notice } from '@/components/organizer/gallery/notice';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
 import { PageBar, textLink } from '@/components/organizer/page-bar';
 import { DeleteDraft } from '@/components/organizer/delete-draft';
@@ -53,28 +54,34 @@ export default function OutingPage() {
       <div className="flex flex-col gap-4 px-5 py-6">
         {loading && <p className="text-slate">Loading…</p>}
         {!!error && (
-          <Alert role="alert" className="font-bold">
+          <Notice role="alert" className="font-medium">
             {notFound
               ? "We couldn't find this outing. Go back to My outings."
               : "We couldn't load this outing. Refresh the page to try again."}
-          </Alert>
+          </Notice>
         )}
         {outing && (
           <>
+            <h1 className={`${TITLE_CLASS} break-words`}>{outing.name}</h1>
             <OutingStatusBadge outing={outing} className="self-start" />
-            <h1 className="text-[28px] font-bold leading-9">{outing.name}</h1>
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-line-soft bg-white p-4 text-[15px] leading-[22px]">
-              <p>
-                <strong>Starts</strong> {formatDateTime(outing.startsAt, outing.timeZone)}
+            <div className={`${CARD_CLASS} flex flex-col gap-2.5 p-5 text-[15px] leading-[22px]`}>
+              <p className="flex flex-wrap justify-between gap-x-3">
+                <span className="text-muted">Starts</span>
+                <span className="font-home-mono text-ink">
+                  {formatDateTime(outing.startsAt, outing.timeZone)}
+                </span>
               </p>
-              <p>
-                <strong>Ends</strong> {formatDateTime(outing.endsAt, outing.timeZone)}
+              <p className="flex flex-wrap justify-between gap-x-3">
+                <span className="text-muted">Ends</span>
+                <span className="font-home-mono text-ink">
+                  {formatDateTime(outing.endsAt, outing.timeZone)}
+                </span>
               </p>
-              <p className="text-slate">
+              <p className="text-muted">
                 {timeZoneLabel(outing.timeZone)} · {formatDuration(outing.startsAt, outing.endsAt)}
               </p>
               {(outing.destination || outing.venueContact) && (
-                <p className="text-slate">
+                <p className="break-words text-slate">
                   {[outing.destination, outing.venueContact].filter(Boolean).join(' · ')}
                 </p>
               )}
@@ -84,17 +91,19 @@ export default function OutingPage() {
             <DeleteDraft outing={outing} />
 
             {outing.payments.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <h2 className="text-base font-bold">Payment history</h2>
+              <div className="flex flex-col">
+                <h2 className="text-base font-medium text-ink">Payment history</h2>
                 {[...outing.payments].reverse().map((payment) => {
                   const label = PAYMENT_LABEL[payment.status];
                   return (
                     <div
                       key={payment.id}
-                      className="flex justify-between gap-2 rounded-xl border border-line-soft bg-white px-3.5 py-3 text-sm"
+                      className="flex flex-wrap justify-between gap-x-3 border-b border-rule py-3 text-sm"
                     >
-                      <span>{formatPaymentTime(payment.createdAt, outing.timeZone)}</span>
-                      <span className={`font-bold ${label.className}`}>{label.text}</span>
+                      <span className="font-home-mono">
+                        {formatPaymentTime(payment.createdAt, outing.timeZone)}
+                      </span>
+                      <span className={`font-medium ${label.className}`}>{label.text}</span>
                     </div>
                   );
                 })}

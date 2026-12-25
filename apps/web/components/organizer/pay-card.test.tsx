@@ -37,6 +37,8 @@ describe('PayCard', () => {
     expect(price).toBe('C$14.99');
     expect(screen.getByText('Rallvo Group Pass')).toBeInTheDocument();
     expect(screen.getByText(price)).toBeInTheDocument();
+    expect(screen.getByText(price)).toHaveClass('font-home-display');
+    expect(document.querySelector('.font-bold')).toBeNull();
     expect(screen.getByRole('button', { name: `Pay ${price} with Stripe` })).toBeInTheDocument();
     expect(screen.queryByText(/4242|test mode|never sees/i)).not.toBeInTheDocument();
   });

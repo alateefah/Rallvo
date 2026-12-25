@@ -44,15 +44,18 @@ describe('My outings', () => {
     );
     expect(screen.getByText('Not paid')).toBeInTheDocument();
     expect(screen.getByText('Start time passed')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Sat 9 Jan, 10:00 AM – Sun 10 Jan, 6:00 PM · Toronto time/),
-    ).toBeInTheDocument();
+    const range = screen.getByText(/Sat 9 Jan, 10:00 AM to Sun 10 Jan, 6:00 PM/);
+    expect(range).toHaveClass('font-home-mono');
+    expect(screen.getAllByText(/· Toronto time/)[0]?.parentElement).toHaveClass('text-muted');
     expect(screen.getByRole('link', { name: 'New outing' })).toHaveAttribute(
       'href',
       '/outings/new',
     );
     expect(screen.getByText(/Only you can see these outings/)).toBeInTheDocument();
-    expect(await screen.findByText(/Priya/)).toBeInTheDocument();
+    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Priya/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.shadow-lift')).toHaveLength(1);
+    expect(document.querySelector('.font-bold')).toBeNull();
   });
 
   it('a refunded outing that kept its pass and has started is not "Not paid"', async () => {
@@ -74,6 +77,7 @@ describe('My outings', () => {
     route([]);
     render(<OutingsPage />);
     expect(await screen.findByText(/no outings yet/i)).toBeInTheDocument();
+    expect(document.querySelector('.shadow-lift')).toBeNull();
   });
 
   it('sends a signed-out visitor to sign in', async () => {

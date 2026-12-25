@@ -1,18 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Button } from '@/components/ui/button';
+import { GalleryButton, GalleryButtonLink } from '@/components/organizer/gallery/gallery-button';
+import { CARD_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { isEntitled } from '@/lib/outing-state';
 import { useAuthedApi } from '@/lib/use-authed-api';
 
 type Result = 'loading' | 'draft' | 'entitled' | 'open';
 
-const card = 'flex flex-col gap-2.5 rounded-2xl border border-line-soft bg-white p-[18px]';
-const outlineLink =
-  'inline-flex min-h-11 items-center self-start rounded-full border border-line px-[18px] text-[15px] font-bold text-ink';
+const card = `flex flex-col gap-3 p-6 ${CARD_CLASS}`;
+const title = 'font-home-display font-light text-[26px] leading-tight text-ink';
+const body = 'text-[15px] leading-[22px] text-slate';
 
 export default function CheckoutCancelledPage() {
   const { id } = useParams<{ id: string }>();
@@ -48,40 +48,38 @@ export default function CheckoutCancelledPage() {
   }, [closeCheckout]);
 
   const back = (
-    <Link href={`/outings/${id}`} className={outlineLink}>
+    <GalleryButtonLink href={`/outings/${id}`} variant="quiet" className="self-start">
       Back to my outing
-    </Link>
+    </GalleryButtonLink>
   );
 
   return (
     <div className="flex flex-col gap-3.5 px-5 py-7">
       {result === 'loading' ? (
         <div className={card} role="status">
-          <h1 className="text-xl font-bold">Closing your checkout…</h1>
+          <h1 className={title}>Closing your checkout…</h1>
         </div>
       ) : result === 'entitled' ? (
         <div className={card} role="status">
-          <h1 className="text-xl font-bold">Your payment went through.</h1>
-          <p className="text-[15px] leading-[22px] text-slate">
-            Your outing has its Group Pass. Nothing more to do here.
-          </p>
+          <h1 className={title}>Your payment went through.</h1>
+          <p className={body}>Your outing has its Group Pass. Nothing more to do here.</p>
           {back}
         </div>
       ) : result === 'open' ? (
         <div className={card} role="alert">
-          <h1 className="text-xl font-bold">We couldn&apos;t close the checkout yet.</h1>
-          <p className="text-[15px] leading-[22px] text-slate">
+          <h1 className={title}>We couldn&apos;t close the checkout yet.</h1>
+          <p className={body}>
             Try again in a moment, or go back to your outing to see where it stands.
           </p>
-          <Button type="button" onClick={() => void closeCheckout()}>
+          <GalleryButton onClick={() => void closeCheckout()} className="self-start">
             Try again
-          </Button>
+          </GalleryButton>
           {back}
         </div>
       ) : (
         <div className={card}>
-          <h1 className="text-xl font-bold">Payment cancelled</h1>
-          <p className="text-[15px] leading-[22px] text-slate">
+          <h1 className={title}>Payment cancelled</h1>
+          <p className={body}>
             You weren&apos;t charged. Your outing is saved as a draft, and you can pay whenever
             you&apos;re ready.
           </p>

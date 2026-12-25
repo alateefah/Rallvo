@@ -14,14 +14,23 @@ const HOME_SECTIONS = [
 
 /**
  * `current="demo"` is the same home nav on `/demo`: section links go back to the homepage and
- * "Try the demo" is shown as the current page.
+ * "Try the demo" is shown as the current page. `homeLinks` points the section links at the
+ * homepage without marking anything current (the organizer sign-in screens).
  */
-export function SiteNav({ tone = 'default', current }: { tone?: SiteTone; current?: 'demo' }) {
+export function SiteNav({
+  tone = 'default',
+  current,
+  homeLinks = false,
+}: {
+  tone?: SiteTone;
+  current?: 'demo';
+  homeLinks?: boolean;
+}) {
   if (tone === 'home') {
     const onDemo = current === 'demo';
-    const sectionHref = (id: string) => (onDemo ? `/#${id}` : `#${id}`);
+    const sectionHref = (id: string) => (onDemo || homeLinks ? `/#${id}` : `#${id}`);
     return (
-      <div className="border-b border-rule bg-cream text-ink">
+      <div className="sticky top-0 z-40 border-b border-rule bg-cream text-ink">
         <nav
           aria-label="Site"
           className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-8"

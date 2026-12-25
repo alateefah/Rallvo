@@ -33,6 +33,11 @@ describe('outing page', () => {
       '/outings/out-1/edit',
     );
     expect(screen.getByRole('button', { name: /^Pay C\$14.99/ })).toBeInTheDocument();
+    expect(document.querySelectorAll('.shadow-lift')).toHaveLength(1);
+    expect(document.querySelector('.font-bold')).toBeNull();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    const badge = screen.getByText('Not paid');
+    expect(h1.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('F1: a held payment shows under review, not paid, and no Edit link', async () => {

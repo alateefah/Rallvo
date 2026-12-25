@@ -16,4 +16,10 @@ describe('OutingForm server render (F5)', () => {
     expect(html).not.toContain('Africa/Abidjan');
     expect(html).not.toContain('America/Toronto');
   });
+
+  it('renders the When field on the server', () => {
+    const html = renderToString(<OutingForm mode="create" />);
+    expect(html).toContain('id="when"');
+    expect(html).toContain('Start and end');
+  });
 });

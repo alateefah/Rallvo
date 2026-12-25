@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 const notFoundMock = jest.fn(() => {
   throw new Error('NEXT_NOT_FOUND');
@@ -53,7 +53,15 @@ describe('organizer layout', () => {
       'href',
       'https://staging.rallvo.com',
     );
+    expect(
+      within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', {
+        name: 'Rallvo home',
+      }),
+    ).toHaveAttribute('href', '/');
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    expect(screen.queryByText(/Pool photograph/)).toBeNull();
   });
 
   it('renders children on staging served as a Vercel preview on its configured address', async () => {
@@ -70,6 +78,14 @@ describe('organizer layout', () => {
     env.ORGANIZER_APP_ENABLED = 'true';
     render(await OrganizerLayout({ children: <p>inner</p> }));
     expect(screen.getByText('inner')).toBeInTheDocument();
-    expect(screen.getByText('Rallvo')).toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rallvo')).not.toBeInTheDocument();
+  });
+
+  it('wraps in the home fonts on cream', async () => {
+    env.ORGANIZER_APP_ENABLED = 'true';
+    const { container } = render(await OrganizerLayout({ children: <p>inner</p> }));
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper).toHaveClass('font-home-sans', 'bg-cream');
   });
 });

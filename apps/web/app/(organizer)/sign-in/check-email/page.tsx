@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
+import { TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
+import { Notice } from '@/components/organizer/gallery/notice';
+import { GALLERY_LINK } from '@/components/landing/home-styles';
+
 import { recallSignInEmail, requestSignInLink, signInErrorMessage } from '@/lib/signin-email';
 
 export default function CheckEmailPage() {
@@ -47,7 +50,7 @@ export default function CheckEmailPage() {
           <path d="M3 7l9 6 9-6" />
         </svg>
       </div>
-      <h1 className="text-[30px] font-bold leading-9">Check your email</h1>
+      <h1 className={TITLE_CLASS}>Check your email</h1>
       <p className="text-base leading-6 text-slate">
         {email ? (
           <>
@@ -58,21 +61,21 @@ export default function CheckEmailPage() {
         )}
         , a link is on its way. It works once and expires in 15 minutes.
       </p>
-      <div className="flex flex-col gap-2 rounded-[14px] border border-line-soft bg-white p-4 text-sm leading-[21px] text-slate">
-        <p className="font-bold text-ink">Nothing arrived?</p>
+      <div className="flex flex-col gap-2 rounded-sm bg-sand p-4 text-sm leading-[21px] text-slate">
+        <p className="font-medium text-ink">Nothing arrived?</p>
         <p>Check spam, then request a new link. Open it on this device to stay signed in here.</p>
       </div>
       {/* Always mounted, so screen readers announce the text when it changes. */}
       <div role="status">
-        {notice?.kind === 'status' && <Alert variant="success">{notice.text}</Alert>}
+        {notice?.kind === 'status' && <Notice variant="success">{notice.text}</Notice>}
       </div>
-      {notice?.kind === 'alert' && <Alert role="alert">{notice.text}</Alert>}
-      <Button type="button" variant="outline" disabled={pending} onClick={resend}>
+      {notice?.kind === 'alert' && <Notice role="alert">{notice.text}</Notice>}
+      <GalleryButton type="button" variant="quiet" disabled={pending} onClick={resend}>
         {pending ? 'Sending…' : 'Send a new link'}
-      </Button>
+      </GalleryButton>
       <Link
         href="/sign-in"
-        className="inline-flex min-h-11 items-center text-sm font-bold underline"
+        className={`inline-flex min-h-11 items-center text-sm font-medium ${GALLERY_LINK}`}
       >
         Use a different email
       </Link>

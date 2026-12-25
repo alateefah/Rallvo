@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 // Variants follow the status table in docs/DESIGN.md §5.
-const badgeVariants = cva('inline-flex items-center rounded-full px-3 py-1 text-xs font-bold', {
+const badgeVariants = cva('inline-flex items-center rounded px-2 py-1 text-[13px] font-medium', {
   variants: {
     variant: {
       neutral: 'bg-mist text-slate',

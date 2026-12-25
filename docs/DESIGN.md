@@ -54,12 +54,14 @@ failures.
 Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
 Lower values fail contrast.
 
-### 3.1 Gallery surfaces (homepage and `/demo`)
+### 3.1 Gallery surfaces (homepage, `/demo` and organizer screens)
 
 The homepage and `/demo` use the **Gallery** direction (approved 2026-12-24, see §9): a light cream page with
 hairline rules, the outing card on a matted resort photograph, one `sand` panel and one ink band
 (contact). On `/demo` the one shadowed card is the Children/People card and the one ink band is
-the Activity panel. App screens keep today's palette.
+the Activity panel. Organizer screens use Gallery too, with one shadowed card per screen (the matted card, see §9).
+The shared header is sticky (it stays at the top while scrolling, and in-page links land below it), and the
+footer on `/sign-in` and `/demo` carries no photograph credit.
 
 | Token         | Hex       | Use                                                      | Contrast                                           |
 | ------------- | --------- | -------------------------------------------------------- | -------------------------------------------------- |
@@ -76,13 +78,12 @@ the Activity panel. App screens keep today's palette.
 
 Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The out-of-date row is the
 §5 style: `stale` on `stale-tint` (6.75:1) with the dashed `stale-border`. One soft card shadow is allowed on
-the photo mat, the outing card, the contact form card and, on `/demo`, the Children/People card,
-nowhere else.
+the photo mat, the outing card, the contact form card, on `/demo` the Children/People card and, on each
+organizer screen, its one matted card (§9), nowhere else.
 
 ## 4. Type, spacing, shape
 
-- **Fonts** (homepage and `/demo` now; other screens move over as their mockups are approved, and keep Arial
-  until then):
+- **Fonts** (every current screen uses Gallery: homepage, `/demo` and the organizer screens):
   - **Sentient Light (300)** for headings, children's names, the price and figures; Regular (400)
     only where a size needs it. Never bold: hierarchy comes from size and colour.
   - **Hanken Grotesk** for everything else: 400 body, 500 labels, emphasis and buttons. No 700.
@@ -105,15 +106,15 @@ nowhere else.
 - **Touch targets:** at least 44 px tall. Primary buttons are 48 px with a **4 px radius**.
 - **Radius:** buttons and badges-with-text 4 px, inputs 0–4 px, cards and panels 0–4 px. Only status
   dots and avatars are fully round. Sections are separated by 1 px rules, not floating cards.
-- **Shadows:** on the homepage only the one soft card shadow, and on `/demo` only the Children/People card
-  (§3.1); no other shadows.
+- **Shadows:** on the homepage only the one soft card shadow, on `/demo` only the Children/People card, and on
+  each organizer screen one matted card (§3.1); no other shadows.
 - **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
 - **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
   `coral-tint`, with `role="alert"`, and say what to do next. On the homepage the form sits in a
   white card on the ink band: underline-only fields (1 px `line` bottom border), the same light
   error styles (sent: `teal-deep` on `teal-tint`), 4 px radius, and a 2 px `coral-ink` focus ring.
-- **Scope:** the font, label and radius rules above apply to the homepage and `/demo` now. Other screens keep
-  their current look (Arial, the `.eyebrow` class) until their own mockups are approved.
+- **Scope:** the font, label and radius rules above apply to every current screen (homepage, `/demo` and the
+  organizer screens). The homepage, `/demo` and organizer screens keep neither Arial nor the `.eyebrow` class (Privacy and Terms still use `.eyebrow` through `legal-page.tsx`).
 
 ## 5. Status language and badges
 
@@ -176,3 +177,4 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
 | Homepage redesign: Gallery direction (Hallmark, option A), type, labels and radius rules            | Approved 2026-12-24        | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |
 | Demo page: Ink log (Hallmark, option B)                                                             | Approved 2026-12-24        | https://claude.ai/artifact/XvPTDWnz1qhU7qjp4MhA8D |
+| Organizer screens: Matted card (Hallmark, option B) and the When field                              | Approved 2026-12-24        | https://claude.ai/artifact/DgZj2FqE6bS3QicMpFwtAC |

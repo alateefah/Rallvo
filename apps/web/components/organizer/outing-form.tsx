@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Field } from '@/components/organizer/gallery/field';
+import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
+import { Notice } from '@/components/organizer/gallery/notice';
+import { SelectInput } from '@/components/organizer/gallery/select-input';
+import { TextInput } from '@/components/organizer/gallery/text-input';
+import { WhenField } from '@/components/organizer/when-field';
 import { outingFormError, type FormError } from '@/lib/outing-errors';
 import { toLocalInputs } from '@/lib/outing-format';
 import { useAuthedApi } from '@/lib/use-authed-api';
-import { cn } from '@/lib/utils';
 
 const LOCKED_NOTE = 'Locked because the pass covers these dates';
 const NAME_LOCKED_NOTE = 'Locked once the outing has started';
@@ -65,9 +66,11 @@ function spanHours(start: string, end: string): number | null {
 interface Props {
   mode: 'create' | 'edit';
   outing?: OutingResponse;
+  /** Tests only: the instant the When field treats as now. */
+  now?: Date;
 }
 
-export function OutingForm({ mode, outing }: Props) {
+export function OutingForm({ mode, outing, now }: Props) {
   const router = useRouter();
   const call = useAuthedApi();
   const formRef = useRef<HTMLFormElement>(null);
@@ -107,7 +110,7 @@ export function OutingForm({ mode, outing }: Props) {
   useEffect(() => {
     if (focusTick === 0) return;
     const target =
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]') ??
       formRef.current?.querySelector<HTMLElement>('#form-error');
     target?.focus();
   }, [focusTick]);
@@ -190,199 +193,165 @@ export function OutingForm({ mode, outing }: Props) {
   const describeSchedule = (key: 'start' | 'end' | 'timeZone') =>
     [describe(key), scheduleLocked ? 'schedule-locked' : undefined].filter(Boolean).join(' ') ||
     undefined;
+  const whenDescribedBy =
+    [describe('start'), describe('end'), scheduleLocked ? 'schedule-locked' : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const invalid = (key: keyof typeof errors) => (errors[key] ? true : undefined);
-  const lockedInput = 'disabled:bg-sand disabled:opacity-100 disabled:text-slate';
 
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="outing-name">Outing name</Label>
-        <Input
+        <Field
           id="outing-name"
-          name="name"
-          value={name}
-          maxLength={80}
-          disabled={nameLocked}
-          onChange={(e) => setName(e.target.value)}
-          aria-invalid={invalid('name')}
-          aria-describedby={nameLocked ? 'name-locked' : describe('name')}
-          className={lockedInput}
-        />
-        {nameLocked && (
-          <span id="name-locked" className="text-[13px] text-slate">
-            {NAME_LOCKED_NOTE}
-          </span>
-        )}
-        {errors.name && (
-          <Alert id="name-error" role="alert" className="text-sm font-bold">
-            {errors.name}
-          </Alert>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="time-zone">Time zone</Label>
-        <select
-          id="time-zone"
-          name="timeZone"
-          value={timeZone}
-          disabled={scheduleLocked}
-          onChange={(e) => setTimeZone(e.target.value)}
-          aria-invalid={invalid('timeZone')}
-          aria-describedby={describeSchedule('timeZone')}
-          className={cn(
-            'h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 aria-[invalid=true]:border-coral-deep',
-            lockedInput,
-          )}
+          label="Outing name"
+          hint={nameLocked ? NAME_LOCKED_NOTE : undefined}
+          hintId="name-locked"
         >
-          {groups.top.length === 0 && <option value="">Detecting time zone…</option>}
-          {groups.top.length > 0 && (
-            <optgroup label="Common">
-              {groups.top.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone.replace(/_/g, ' ')}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {groups.rest.length > 0 && (
-            <optgroup label="All time zones">
-              {groups.rest.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone.replace(/_/g, ' ')}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        {!scheduleLocked && mode === 'create' && (
-          <span className="text-[13px] text-slate">
-            Taken from this device. Change it if the outing is elsewhere.
-          </span>
-        )}
-        {errors.timeZone && (
-          <Alert id="timeZone-error" role="alert" className="text-sm font-bold">
-            {errors.timeZone}
-          </Alert>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-x-2.5 gap-y-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="start-date">Starts</Label>
-          <Input
-            id="start-date"
-            type="date"
-            value={startDate}
-            disabled={scheduleLocked}
-            onChange={(e) => setStartDate(e.target.value)}
-            aria-invalid={invalid('start')}
-            aria-describedby={describeSchedule('start')}
-            className={lockedInput}
+          <TextInput
+            id="outing-name"
+            name="name"
+            value={name}
+            maxLength={80}
+            disabled={nameLocked}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={invalid('name')}
+            aria-describedby={nameLocked ? 'name-locked' : describe('name')}
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="start-time">
-            Time<span className="sr-only"> (start)</span>
-          </Label>
-          <Input
-            id="start-time"
-            type="time"
-            value={startTime}
-            disabled={scheduleLocked}
-            onChange={(e) => setStartTime(e.target.value)}
-            aria-invalid={invalid('start')}
-            aria-describedby={describeSchedule('start')}
-            className={lockedInput}
-          />
-        </div>
-        {errors.start && (
-          <Alert id="start-error" role="alert" className="col-span-2 text-sm font-bold">
-            {errors.start}
-          </Alert>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="end-date">Ends</Label>
-          <Input
-            id="end-date"
-            type="date"
-            value={endDate}
-            disabled={scheduleLocked}
-            onChange={(e) => setEndDate(e.target.value)}
-            aria-invalid={invalid('end')}
-            aria-describedby={describeSchedule('end')}
-            className={lockedInput}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="end-time">
-            Time<span className="sr-only"> (end)</span>
-          </Label>
-          <Input
-            id="end-time"
-            type="time"
-            value={endTime}
-            disabled={scheduleLocked}
-            onChange={(e) => setEndTime(e.target.value)}
-            aria-invalid={invalid('end')}
-            aria-describedby={describeSchedule('end')}
-            className={lockedInput}
-          />
-        </div>
-        {errors.end && (
-          <Alert id="end-error" role="alert" className="col-span-2 text-sm font-bold">
-            {errors.end}
-          </Alert>
-        )}
-        {scheduleLocked && (
-          <p id="schedule-locked" className="col-span-2 text-[13px] text-slate">
-            {LOCKED_NOTE}
-          </p>
+        </Field>
+        {errors.name && (
+          <Notice id="name-error" role="alert">
+            {errors.name}
+          </Notice>
         )}
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="destination">
-          Destination <span className="font-normal text-slate">(optional)</span>
-        </Label>
-        <Input
+        <Field
+          id="time-zone"
+          label="Time zone"
+          hint={
+            !scheduleLocked && mode === 'create'
+              ? 'Taken from this device. Change it if the outing is elsewhere.'
+              : undefined
+          }
+        >
+          <SelectInput
+            id="time-zone"
+            name="timeZone"
+            value={timeZone}
+            disabled={scheduleLocked}
+            onChange={(e) => setTimeZone(e.target.value)}
+            aria-invalid={invalid('timeZone')}
+            aria-describedby={describeSchedule('timeZone')}
+          >
+            {groups.top.length === 0 && <option value="">Detecting time zone…</option>}
+            {groups.top.length > 0 && (
+              <optgroup label="Common">
+                {groups.top.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {groups.rest.length > 0 && (
+              <optgroup label="All time zones">
+                {groups.rest.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </SelectInput>
+        </Field>
+        {errors.timeZone && (
+          <Notice id="timeZone-error" role="alert">
+            {errors.timeZone}
+          </Notice>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <WhenField
+          value={{ startDate, startTime, endDate, endTime }}
+          onChange={(next) => {
+            setStartDate(next.startDate);
+            setStartTime(next.startTime);
+            setEndDate(next.endDate);
+            setEndTime(next.endTime);
+          }}
+          timeZone={timeZone}
+          locked={scheduleLocked}
+          describedBy={whenDescribedBy}
+          invalid={Boolean(errors.start || errors.end)}
+          hint={scheduleLocked ? LOCKED_NOTE : undefined}
+          hintId="schedule-locked"
+          now={now}
+        />
+        {errors.start && (
+          <Notice id="start-error" role="alert">
+            {errors.start}
+          </Notice>
+        )}
+        {errors.end && (
+          <Notice id="end-error" role="alert">
+            {errors.end}
+          </Notice>
+        )}
+      </div>
+
+      <Field
+        id="destination"
+        label={
+          <>
+            Destination <span className="font-normal text-slate">(optional)</span>
+          </>
+        }
+      >
+        <TextInput
           id="destination"
           value={destination}
           maxLength={200}
           placeholder="e.g. Palm Cove Resort"
           onChange={(e) => setDestination(e.target.value)}
         />
-      </div>
+      </Field>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="venue-contact">
-          Venue contact <span className="font-normal text-slate">(optional)</span>
-        </Label>
-        <Input
+        <Field
           id="venue-contact"
-          value={venueContact}
-          maxLength={200}
-          placeholder="e.g. Front desk, ext. 0"
-          onChange={(e) => setVenueContact(e.target.value)}
-        />
-        <span className="text-[13px] text-slate">
-          For your group&apos;s reference. Rallvo never contacts the venue.
-        </span>
+          hint={"For your group's reference. Rallvo never contacts the venue."}
+          label={
+            <>
+              Venue contact <span className="font-normal text-slate">(optional)</span>
+            </>
+          }
+        >
+          <TextInput
+            id="venue-contact"
+            value={venueContact}
+            maxLength={200}
+            placeholder="e.g. Front desk, ext. 0"
+            onChange={(e) => setVenueContact(e.target.value)}
+          />
+        </Field>
       </div>
 
       {errors.form && (
-        <Alert id="form-error" role="alert" tabIndex={-1} className="text-sm font-bold">
+        <Notice id="form-error" role="alert" tabIndex={-1}>
           {errors.form}
-        </Alert>
+        </Notice>
       )}
 
-      <Button type="submit" disabled={pending}>
+      <GalleryButton type="submit" disabled={pending}>
         {pending ? 'Saving…' : 'Save outing'}
-      </Button>
+      </GalleryButton>
 
       {!scheduleLocked && (
-        <div className="flex flex-col gap-1 rounded-xl border border-dashed border-line p-3.5">
-          <p className="eyebrow text-slate">After payment</p>
+        <div className="flex flex-col gap-1 rounded-sm bg-sand p-4">
+          <p className="font-medium text-ink">After payment</p>
           <p className="text-sm leading-5 text-slate">
             Dates and time zone are locked because the pass covers them. Name, destination and venue
             contact stay editable.

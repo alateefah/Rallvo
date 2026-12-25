@@ -23,12 +23,22 @@ describe('edit outing page', () => {
     ok(makeOuting());
     render(<EditOutingPage />);
     expect(await screen.findByLabelText('Outing name')).toHaveValue('Palm Cove weekend');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Edit outing' });
+    expect(h1).toHaveClass('font-home-display', 'font-light');
+    expect(h1).not.toHaveClass('font-bold');
+  });
+
+  it('a load error is an alert', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    render(<EditOutingPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't load this outing/);
   });
 
   it('open checkout: editing is paused, with the checkout wording', async () => {
     ok(makeOuting({ status: 'payment_pending', hasOpenCheckout: true }));
     render(<EditOutingPage />);
-    expect(await screen.findByText(/while a payment is in progress/)).toBeInTheDocument();
+    const msg = await screen.findByText(/while a payment is in progress/);
+    expect(msg).toHaveAttribute('role', 'status');
     expect(screen.queryByLabelText('Outing name')).not.toBeInTheDocument();
   });
 
@@ -49,6 +59,6 @@ describe('edit outing page', () => {
   it('F15: an ended outing cannot be edited', async () => {
     ok(makeOuting({ status: 'expired', isPaid: true, hasEntitlement: true }));
     render(<EditOutingPage />);
-    expect(await screen.findByText(/has ended/)).toBeInTheDocument();
+    expect(await screen.findByText(/has ended/)).toHaveAttribute('role', 'status');
   });
 });

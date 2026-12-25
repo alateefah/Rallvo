@@ -127,4 +127,43 @@ describe('checkout cancelled page', () => {
       await screen.findByRole('heading', { name: "We couldn't close the checkout yet." }),
     ).toBeInTheDocument();
   });
+
+  describe('Matted card design', () => {
+    const shadows = () => document.querySelectorAll('.shadow-lift').length;
+    const titleIsGallery = (h: HTMLElement) =>
+      expect(h).toHaveClass('font-home-display', 'font-light');
+
+    it('loading: gallery title, one card', () => {
+      fetchMock.mockReturnValue(new Promise(() => undefined));
+      render(<CancelledPage />);
+      titleIsGallery(screen.getByRole('heading', { name: 'Closing your checkout…' }));
+      expect(shadows()).toBe(1);
+    });
+
+    it('cancelled: gallery title, quiet link, one shadow', async () => {
+      render(<CancelledPage />);
+      titleIsGallery(await screen.findByRole('heading', { name: 'Payment cancelled' }));
+      expect(shadows()).toBe(1);
+      expect(screen.getByRole('link', { name: 'Back to my outing' })).toHaveClass('border-ink');
+    });
+
+    it('entitled: gallery title, one shadow', async () => {
+      api(ok(undefined, 204), ok(makeOuting({ status: 'scheduled', hasEntitlement: true })));
+      render(<CancelledPage />);
+      titleIsGallery(await screen.findByRole('heading', { name: 'Your payment went through.' }));
+      expect(shadows()).toBe(1);
+    });
+
+    it('could not close: alert, primary Try again, quiet back link', async () => {
+      api(fail(500), fail(500));
+      render(<CancelledPage />);
+      titleIsGallery(
+        await screen.findByRole('heading', { name: "We couldn't close the checkout yet." }),
+      );
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('bg-ink');
+      expect(screen.getByRole('link', { name: 'Back to my outing' })).toHaveClass('border-ink');
+      expect(shadows()).toBe(1);
+    });
+  });
 });

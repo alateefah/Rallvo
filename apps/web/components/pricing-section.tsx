@@ -10,7 +10,7 @@ export function PricingSection() {
     ['Outing length', `Up to ${GROUP_PASS.maxDurationDays} days`],
   ];
   return (
-    <section id="pricing" className="scroll-mt-6 border-t border-rule bg-cream py-16 md:py-24">
+    <section id="pricing" className="border-t border-rule bg-cream py-16 md:py-24">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-2 md:gap-16 md:px-8">
         <div>
           <h2 className="font-home-display text-2xl font-light text-ink">{GROUP_PASS.name}</h2>

@@ -27,6 +27,8 @@
 }
 html {
   scroll-behavior: smooth;
+  /* Clears the sticky header (about 85px) so a focused field is never hidden behind it. */
+  scroll-padding-top: 7rem;
 }
 body {
   margin: 0;

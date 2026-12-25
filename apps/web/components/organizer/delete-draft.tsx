@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
+import { Notice } from '@/components/organizer/gallery/notice';
 import { ApiError } from '@/lib/api';
 import { useAuthedApi } from '@/lib/use-authed-api';
 
@@ -11,7 +11,7 @@ const NOT_DELETABLE = "This outing can't be deleted now. Refresh to see its late
 const SIGNED_OUT = "You've been signed out. Sign in again to continue.";
 const GENERIC = 'Something went wrong. Try again.';
 const NETWORK = "We couldn't reach Rallvo. Check your connection and try again.";
-const quiet = 'inline-flex min-h-11 items-center text-sm font-bold underline';
+const quiet = 'inline-flex min-h-11 items-center text-sm font-medium underline';
 
 function deleteErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return NETWORK;
@@ -72,9 +72,9 @@ export function DeleteDraft({ outing }: { outing: OutingResponse }) {
           aria-labelledby="delete-draft-question"
           tabIndex={-1}
           onKeyDown={(e) => e.key === 'Escape' && keep()}
-          className="flex w-full flex-col gap-2 rounded-xl border border-line-soft bg-white p-3.5"
+          className="flex w-full flex-col gap-2 rounded-sm border border-rule bg-card p-4"
         >
-          <p id="delete-draft-question" className="text-sm font-bold">
+          <p id="delete-draft-question" className="text-sm font-medium text-ink">
             Delete this draft? This can&apos;t be undone.
           </p>
           <div className="flex flex-wrap gap-x-5">
@@ -105,9 +105,9 @@ export function DeleteDraft({ outing }: { outing: OutingResponse }) {
         </button>
       )}
       {error && (
-        <Alert role="alert" className="w-full font-bold">
+        <Notice role="alert" className="w-full font-medium">
           {error}
-        </Alert>
+        </Notice>
       )}
     </div>
   );

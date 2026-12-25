@@ -26,7 +26,7 @@ describe('sign-in page', () => {
   it('has the mockup copy and a visible label', () => {
     render(<SignInPage />);
     expect(screen.getByRole('heading', { name: 'Sign in to plan an outing' })).toBeInTheDocument();
-    expect(screen.getByText('For organizers')).toBeInTheDocument();
+    expect(screen.queryByText('For organizers')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'hello@rallvo.com' })).toBeInTheDocument();
   });
@@ -83,5 +83,16 @@ describe('sign-in page', () => {
     expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled();
     resolve({ ok: true, status: 202, json: async () => ({ status: 'sent' }) });
     await waitFor(() => expect(push).toHaveBeenCalled());
+  });
+
+  it('uses the Matted card design: one lifted card, light display title, no bold or eyebrow', () => {
+    const { container } = render(<SignInPage />);
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.eyebrow')).toBeNull();
+    expect(container.querySelectorAll('.shadow-lift')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(
+      'font-home-display',
+      'font-light',
+    );
   });
 });

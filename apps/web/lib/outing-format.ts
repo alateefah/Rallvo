@@ -67,12 +67,61 @@ function formatTime(iso: string, timeZone: string): string {
   return `${time.hour}:${time.minute} ${time.dayPeriod}`;
 }
 
-/** "Fri 25 Dec, 9:00 AM – 4:00 PM" for a same-day outing, otherwise both ends in full. */
+/** "Fri 25 Dec, 9:00 AM to 4:00 PM" for a same-day outing, otherwise both ends in full. */
 export function formatRange(startIso: string, endIso: string, timeZone: string): string {
   if (formatDay(startIso, timeZone) === formatDay(endIso, timeZone)) {
-    return `${formatDateTime(startIso, timeZone, false)} – ${formatTime(endIso, timeZone)}`;
+    return `${formatDateTime(startIso, timeZone, false)} to ${formatTime(endIso, timeZone)}`;
   }
-  return `${formatDateTime(startIso, timeZone, false)} – ${formatDateTime(endIso, timeZone, false)}`;
+  return `${formatDateTime(startIso, timeZone, false)} to ${formatDateTime(endIso, timeZone, false)}`;
+}
+
+/** "Sat 26 Dec" from "2026-12-26". No zone conversion: the weekday comes from the date alone. */
+function formatLocalDay(ymd: string): string {
+  const [y = 0, m = 1, d = 1] = ymd.split('-').map(Number);
+  const date = parts(new Date(Date.UTC(y, m - 1, d)), 'UTC', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  return `${date.weekday} ${date.day} ${date.month}`;
+}
+
+/** "10:00 AM" from "10:00" ("00:30" is "12:30 AM"). */
+function formatLocalTime(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * The When field's summary of what is picked so far, e.g. "Sat 26 Dec, 10:00 AM to Mon 28 Dec,
+ * 4:00 PM", with a "pick ..." hint for whatever is still missing. '' when nothing is picked.
+ */
+export function formatLocalRange(
+  startDate: string,
+  startTime: string,
+  endDate: string,
+  endTime: string,
+): string {
+  if (!startDate && !endDate) return '';
+  if (!startDate) return `${formatLocalDay(endDate)}, pick a start day`;
+  const startDay = formatLocalDay(startDate);
+  const start = startTime ? formatLocalTime(startTime) : '';
+  const end = endTime ? formatLocalTime(endTime) : '';
+  if (!endDate) return `${startDay}${start ? `, ${start}` : ''}, pick an end day`;
+
+  const sameDay = startDate === endDate;
+  const endDay = formatLocalDay(endDate);
+  let hint = '';
+  if (!start && !end) hint = 'pick the times';
+  else if (!start) hint = 'pick the start time';
+  else if (!end) hint = 'pick the end time';
+  const suffix = hint ? `, ${hint}` : '';
+
+  if (sameDay) {
+    if (start && end) return `${startDay}, ${start} to ${end}`;
+    return `${startDay}${start ? `, ${start}` : ''}${end ? `, ends ${end}` : ''}${suffix}`;
+  }
+  return `${startDay}${start ? `, ${start}` : ''} to ${endDay}${end ? `, ${end}` : ''}${suffix}`;
 }
 
 /** "22 Dec, 2:14 PM" */

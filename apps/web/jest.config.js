@@ -1,7 +1,7 @@
 module.exports = {
   testEnvironment: 'jsdom',
   testMatch: [
-    '<rootDir>/components/**/*.test.tsx',
+    '<rootDir>/components/**/*.test.{ts,tsx}',
     '<rootDir>/lib/**/*.test.{ts,tsx}',
     '<rootDir>/app/**/*.test.{ts,tsx}',
     '<rootDir>/scripts/**/*.test.ts',
