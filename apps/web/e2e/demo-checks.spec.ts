@@ -190,11 +190,13 @@ for (const surface of SURFACES) {
   });
 }
 
-test('keyboard focus shows an outline on the tab, Play and Back to Rallvo', async ({ browser }) => {
+test('keyboard focus shows an outline on the tab, Play and the Try the demo link', async ({
+  browser,
+}) => {
   const page = await openDemo(browser, DESKTOP);
   await page.mouse.move(0, 0);
   const seen = new Map<string, string>();
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 16; i += 1) {
     await page.keyboard.press('Tab');
     const active = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
@@ -212,8 +214,8 @@ test('keyboard focus shows an outline on the tab, Play and Back to Rallvo', asyn
   expect(outlineFor('tab:Splash Bay Resort')).not.toBe('none');
   expect(outlineFor('button:Play'), 'Play').toBeDefined();
   expect(outlineFor('button:Play')).not.toBe('none');
-  expect(outlineFor('a:Back to Rallvo'), 'Back to Rallvo').toBeDefined();
-  expect(outlineFor('a:Back to Rallvo')).not.toBe('none');
+  expect(outlineFor('a:Try the demo'), 'Try the demo').toBeDefined();
+  expect(outlineFor('a:Try the demo')).not.toBe('none');
   await page.context().close();
 });
 

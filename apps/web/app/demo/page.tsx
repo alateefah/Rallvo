@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import Link from 'next/link';
 import { preload } from 'react-dom';
-import { Brand } from '@/components/brand';
 import { DemoPlayer } from '@/components/demo-player';
-import { GALLERY_FOCUS, GALLERY_LINK } from '@/components/landing/home-styles';
+import { SiteNav } from '@/components/landing/site-nav';
 import { homeFontVariables } from '@/lib/home-fonts';
 
 export const metadata: Metadata = {
@@ -25,16 +23,7 @@ export default function DemoPage() {
       data-testid="demo"
       className={`${homeFontVariables} font-home-sans min-h-screen bg-cream text-ink-soft`}
     >
-      <div className="border-b border-rule bg-cream text-ink">
-        <nav className="mx-auto flex max-w-[1160px] items-center justify-between px-5 py-5 md:px-8">
-          <Link href="/" aria-label="Rallvo home" className={GALLERY_FOCUS}>
-            <Brand weight="medium" />
-          </Link>
-          <Link href="/" className={`inline-flex min-h-11 items-center text-sm ${GALLERY_LINK}`}>
-            Back to Rallvo
-          </Link>
-        </nav>
-      </div>
+      <SiteNav tone="home" current="demo" />
       <main className="mx-auto max-w-[1160px] px-5 md:px-8">
         <DemoPlayer />
       </main>

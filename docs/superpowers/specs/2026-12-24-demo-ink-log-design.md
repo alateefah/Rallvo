@@ -110,9 +110,12 @@ Rules behind the table:
 - The page wrapper on `/demo` gets the homepage font variables (`homeFontVariables`) and
   `font-home-sans`, ground `bg-cream`, body text `ink-soft`. `/demo` preloads
   `Sentient-Light.woff2` the same way `/` does. Theme colour `#FBFAF6`.
-- Top bar: cream, a 1 px `rule` bottom border, the `Brand` logo (`weight="medium"`, as on the
-  homepage nav) linking home, and "Back to Rallvo" as a homepage-style text link
-  (`GALLERY_LINK`). No white bar.
+- Top bar: the homepage's own nav (`SiteNav tone="home" current="demo"`), so the header is the same
+  on every Gallery page: the logo linking home, the four section links pointing at the homepage
+  sections (`/#how`, `/#families`, `/#partners`, `/#pricing`), and "Try the demo" shown as the
+  current page (`aria-current="page"`, the primary ink button). It keeps the homepage nav's width
+  (`max-w-7xl`), slightly wider than the 1160 px content. No "Back to Rallvo" link. (Changed after
+  build, founder decision 2026-12-24.)
 - Container: max width 1160 px, centred; 20 px side padding on phones, 32 px from 768 px. `/demo` is a
   marketing page with two columns, not an app screen, so §2's 640 px app width does not apply; DESIGN.md says so.
 

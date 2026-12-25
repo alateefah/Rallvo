@@ -1,12 +1,25 @@
 import Link from 'next/link';
 import { Brand } from '@/components/brand';
-import { GALLERY_BUTTON_QUIET, GALLERY_FOCUS } from './home-styles';
+import { GALLERY_BUTTON_PRIMARY, GALLERY_BUTTON_QUIET, GALLERY_FOCUS } from './home-styles';
 import type { SiteTone } from './site-footer';
 
 const NAV_LINK = `font-medium text-ink-soft transition-colors hover:text-ink motion-reduce:transition-none ${GALLERY_FOCUS}`;
 
-export function SiteNav({ tone = 'default' }: { tone?: SiteTone }) {
+const HOME_SECTIONS = [
+  { id: 'how', label: 'How it works' },
+  { id: 'families', label: 'Families' },
+  { id: 'partners', label: 'Resorts & attractions' },
+  { id: 'pricing', label: 'Pricing' },
+] as const;
+
+/**
+ * `current="demo"` is the same home nav on `/demo`: section links go back to the homepage and
+ * "Try the demo" is shown as the current page.
+ */
+export function SiteNav({ tone = 'default', current }: { tone?: SiteTone; current?: 'demo' }) {
   if (tone === 'home') {
+    const onDemo = current === 'demo';
+    const sectionHref = (id: string) => (onDemo ? `/#${id}` : `#${id}`);
     return (
       <div className="border-b border-rule bg-cream text-ink">
         <nav
@@ -17,20 +30,17 @@ export function SiteNav({ tone = 'default' }: { tone?: SiteTone }) {
             <Brand weight="medium" />
           </Link>
           <div className="hidden items-center gap-8 text-sm md:flex">
-            <Link href="#how" className={NAV_LINK}>
-              How it works
-            </Link>
-            <Link href="#families" className={NAV_LINK}>
-              Families
-            </Link>
-            <Link href="#partners" className={NAV_LINK}>
-              Resorts &amp; attractions
-            </Link>
-            <Link href="#pricing" className={NAV_LINK}>
-              Pricing
-            </Link>
+            {HOME_SECTIONS.map(({ id, label }) => (
+              <Link key={id} href={sectionHref(id)} className={NAV_LINK}>
+                {label}
+              </Link>
+            ))}
           </div>
-          <Link href="/demo" className={`inline-flex items-center text-sm ${GALLERY_BUTTON_QUIET}`}>
+          <Link
+            href="/demo"
+            aria-current={onDemo ? 'page' : undefined}
+            className={`inline-flex items-center text-sm ${onDemo ? GALLERY_BUTTON_PRIMARY : GALLERY_BUTTON_QUIET}`}
+          >
             Try the demo
           </Link>
         </nav>
