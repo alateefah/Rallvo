@@ -101,6 +101,9 @@ test('the header is sticky and Pricing lands below it', async ({ browser }) => {
   const navBox = (await nav.boundingBox())!;
   const headingTop = (await page.locator('#pricing h2, #pricing h1').first().boundingBox())!.y;
   expect(headingTop).toBeGreaterThanOrEqual(navBox.y + navBox.height);
+  // The section lands one scroll-padding (7rem = 112px) from the top, not twice that.
+  const sectionTop = (await page.locator('#pricing').boundingBox())!.y;
+  expect(Math.abs(sectionTop - 112)).toBeLessThanOrEqual(4);
   await page.context().close();
 });
 
@@ -188,6 +191,26 @@ test('the When trigger and a calendar day show a focus outline', async ({ browse
   for (let i = 0; i < 12 && !(await onDay()); i++) await page.keyboard.press('Tab');
   expect(await onDay(), 'tabbed into a day').toBe(true);
   expect(await focusedOutline(), 'calendar day').not.toBe('none');
+  await page.context().close();
+});
+
+test('a focused invalid field lands below the sticky header', async ({ browser }) => {
+  const page = await openPage(browser, PHONE, { signedIn: true });
+  await page.goto('/outings');
+  await page.getByRole('link', { name: 'New outing' }).click();
+  await expect(page.getByLabel('Time zone')).not.toHaveValue('');
+  // A short window and a field low on the form, so the page can scroll it to the very top.
+  await page.setViewportSize({ width: 390, height: 500 });
+  const field = page.getByLabel('Time zone');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Safari and Firefox align a focused field to the top edge; Chromium centres it and would hide
+  // the bug. scrollIntoView start honours scroll-padding-top the same way, so use it here.
+  await field.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await settle(page);
+  const nav = page.getByRole('navigation', { name: 'Organizer' });
+  const navBox = (await nav.boundingBox())!;
+  const fieldBox = (await field.boundingBox())!;
+  expect(fieldBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
   await page.context().close();
 });
 

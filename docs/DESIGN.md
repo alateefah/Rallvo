@@ -114,7 +114,7 @@ organizer screen, its one matted card (§9), nowhere else.
   white card on the ink band: underline-only fields (1 px `line` bottom border), the same light
   error styles (sent: `teal-deep` on `teal-tint`), 4 px radius, and a 2 px `coral-ink` focus ring.
 - **Scope:** the font, label and radius rules above apply to every current screen (homepage, `/demo` and the
-  organizer screens). Nothing keeps Arial or the `.eyebrow` class.
+  organizer screens). The homepage, `/demo` and organizer screens keep neither Arial nor the `.eyebrow` class (Privacy and Terms still use `.eyebrow` through `legal-page.tsx`).
 
 ## 5. Status language and badges
 

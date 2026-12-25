@@ -116,7 +116,15 @@ export function WhenField({
   const showPanel = open && !locked;
 
   return (
-    <div className="space-y-1.5">
+    <div
+      className="space-y-1.5"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && showPanel) {
+          e.stopPropagation();
+          close();
+        }
+      }}
+    >
       <Field id="when" label="When" hint={hint} hintId={hintId}>
         <button
           ref={triggerRef}
@@ -142,22 +150,13 @@ export function WhenField({
         </button>
       </Field>
       {showPanel ? (
-        <div
-          id="when-panel"
-          className={cn(CARD_CLASS, 'space-y-4 p-4')}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            }
-          }}
-        >
+        <div id="when-panel" className={cn(CARD_CLASS, 'space-y-4 p-4')}>
           <p className="text-[13px] text-muted">Choose the start day, then the end day</p>
           <DayPicker
             mode="range"
             numberOfMonths={wide ? 2 : 1}
             selected={selected}
-            onDayClick={(date) => onChange(pickRange(value, fromPickerDate(date)))}
+            onSelect={(_range, tapped) => onChange(pickRange(value, fromPickerDate(tapped)))}
             disabled={disabled}
             today={today ? toPickerDate(today) : undefined}
             defaultMonth={today ? toPickerDate(value.startDate || today) : undefined}

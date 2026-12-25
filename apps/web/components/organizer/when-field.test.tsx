@@ -106,6 +106,51 @@ describe('WhenField', () => {
     expect(trigger()).toHaveFocus();
   });
 
+  describe('highlight matches the saved value', () => {
+    const highlighted = () =>
+      Array.from(document.querySelectorAll('#when-panel td[data-selected]')).map((td) =>
+        Number(td.querySelector('button')?.textContent),
+      );
+
+    it('restarting after a complete range highlights exactly the new range', async () => {
+      const onChange = jest.fn();
+      render(<Harness onChange={onChange} />);
+      await open();
+      for (const n of [26, 29, 27, 31]) await userEvent.click(day(n));
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ startDate: '2026-12-27', endDate: '2026-12-31' }),
+      );
+      expect(highlighted()).toEqual([27, 28, 29, 30, 31]);
+    });
+
+    it('a tap before the start restarts from that day', async () => {
+      render(<Harness />);
+      await open();
+      await userEvent.click(day(28));
+      await userEvent.click(day(26));
+      expect(highlighted()).toEqual([26]);
+      expect(trigger()).toHaveTextContent('Sat 26 Dec');
+    });
+
+    it('the same day twice is a one-day outing and stays highlighted', async () => {
+      render(<Harness />);
+      await open();
+      await userEvent.click(day(26));
+      await userEvent.click(day(26));
+      expect(highlighted()).toEqual([26]);
+      expect(trigger()).toHaveTextContent('Sat 26 Dec');
+    });
+  });
+
+  it('Escape closes it when focus is still on the trigger', async () => {
+    render(<Harness />);
+    await open();
+    trigger().focus();
+    await userEvent.keyboard('{Escape}');
+    expect(document.getElementById('when-panel')).toBeNull();
+    expect(trigger()).toHaveFocus();
+  });
+
   describe('picking', () => {
     it('sets the start, then the end, then restarts', async () => {
       const onChange = jest.fn();
