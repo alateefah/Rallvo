@@ -410,6 +410,10 @@ describe('Auth cookie in staging (integration)', () => {
       STRIPE_SECRET_KEY: 'sk_test_example',
       STRIPE_WEBHOOK_SECRET: 'whsec_example',
       STRIPE_PRICE_GROUP_PASS: 'price_example',
+      PUSH_PROVIDER: 'webpush',
+      VAPID_PUBLIC_KEY: 'dummy-public-key',
+      VAPID_PRIVATE_KEY: 'dummy-private-key',
+      VAPID_SUBJECT: 'mailto:ops@example.test',
     });
     const prisma = new PrismaClient();
     try {

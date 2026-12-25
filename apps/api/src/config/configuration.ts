@@ -49,6 +49,15 @@ export default () => {
       from: process.env.EMAIL_FROM,
       smtpUrl: process.env.SMTP_URL,
     },
+    push: {
+      provider: oneOf<'webpush' | 'fake'>(
+        process.env.PUSH_PROVIDER,
+        (process.env.APP_ENV || 'local') === 'local' ? 'fake' : 'webpush',
+      ),
+      vapidPublicKey: process.env.VAPID_PUBLIC_KEY || undefined,
+      vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || undefined,
+      vapidSubject: process.env.VAPID_SUBJECT || undefined,
+    },
     webUrl: process.env.WEB_URL || frontendUrl,
     trustProxy:
       trustProxy !== undefined && /^\d+$/.test(trustProxy)

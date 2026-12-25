@@ -142,3 +142,24 @@ export function groupErrorMessage(error: unknown): string {
         : GENERIC;
   }
 }
+
+/** Maps a notification set-up, test or confirm failure to plain words with a next step. */
+export function notificationsErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case 'invalid_subscription':
+        return "This browser's notification set-up didn't work. Try turning on notifications again.";
+      case 'no_subscription':
+        return "Notifications aren't set up on this device yet. Turn them on first.";
+      case 'test_not_sent':
+        return 'Send a test notification first, then say whether it arrived.';
+      case 'subscription_gone':
+        return 'This device stopped accepting notifications. Turn them on again.';
+      case 'push_failed':
+        return "We couldn't send the test. Try again in a moment.";
+      case 'too_many_tests':
+        return 'Too many tests. Wait a few minutes and try again.';
+    }
+  }
+  return groupErrorMessage(error);
+}

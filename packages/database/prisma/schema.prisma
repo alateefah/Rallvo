@@ -90,6 +90,10 @@ model Outing {
   members     Member[]
   children    Child[]
 
+  organizerNotifyStatus      NotifyStatus @default(not_confirmed)
+  organizerNotifyConfirmedAt DateTime?
+  pushSubscriptions          PushSubscription[]
+
   @@index([organizerId, status])
 }
 
@@ -226,6 +230,10 @@ model Member {
   sessions     GuestSession[]
   guardianOf   Child[]
 
+  notifyStatus      NotifyStatus       @default(not_confirmed)
+  notifyConfirmedAt DateTime?
+  pushSubscriptions PushSubscription[]
+
   @@index([outingId, status])
   // Hand-written partial unique index "member_one_co_organizer_per_outing": one Member per outing
   // WHERE role = 'co_organizer' AND status = 'approved'. See the phase_2a_group migration.
@@ -253,6 +261,30 @@ model Child {
   updatedAt           DateTime  @updatedAt
   outing              Outing    @relation(fields: [outingId], references: [id])
   guardian            Member?   @relation(fields: [guardianMemberId], references: [id])
+
+  @@index([outingId])
+}
+
+enum NotifyStatus {
+  not_confirmed
+  ready
+  unavailable
+}
+
+// One subscription per person per outing (memberId null = the organizer). The partial unique
+// indexes "push_subscription_one_per_member" and "push_subscription_one_organizer" are
+// hand-written in the phase_2b_notify migration.
+model PushSubscription {
+  id         String    @id @default(uuid())
+  outingId   String
+  memberId   String?
+  endpoint   String
+  p256dh     String
+  auth       String
+  createdAt  DateTime  @default(now())
+  testSentAt DateTime?
+  outing     Outing    @relation(fields: [outingId], references: [id])
+  member     Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([outingId])
 }

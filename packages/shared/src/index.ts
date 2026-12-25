@@ -253,6 +253,18 @@ export interface GroupAdult {
   role: MemberRoleValue;
   approvedAt: string;
 }
+export const NOTIFY_STATUSES = ['not_confirmed', 'ready', 'unavailable'] as const;
+export type NotifyStatusValue = (typeof NOTIFY_STATUSES)[number];
+export interface NotificationsSelf {
+  status: NotifyStatusValue;
+  confirmedAt: string | null;
+  endpoint: string | null;
+  testSent: boolean;
+  publicKey: string;
+}
+export interface ManagedAdult extends GroupAdult {
+  notifyStatus: NotifyStatusValue;
+}
 export interface GroupChild {
   id: string;
   name: string;
@@ -270,7 +282,9 @@ export interface GroupResponse {
   closedReason: GroupClosedReason | null;
   invitation: GroupInvitation | null;
   requests: GroupRequest[];
-  adults: GroupAdult[];
+  adults: ManagedAdult[];
+  organizerNotifyStatus: NotifyStatusValue;
+  self: NotificationsSelf | null;
   children: GroupChild[];
 }
 export interface InvitePreview {
@@ -297,5 +311,6 @@ export interface GuestOutingResponse {
   outing: { name: string; startsAt: string; endsAt: string; timeZone: string } | null;
   adults: GroupAdult[] | null;
   children: GroupChild[] | null;
+  notifications: NotificationsSelf | null;
   manage: GroupResponse | null; // co-organizer only
 }

@@ -3,6 +3,7 @@ import {
   cancelCheckoutErrorMessage,
   checkoutErrorMessage,
   groupErrorMessage,
+  notificationsErrorMessage,
   outingFormError,
 } from './outing-errors';
 
@@ -109,5 +110,32 @@ describe('groupErrorMessage', () => {
     expect(groupErrorMessage(err(401))).toMatch(/signed out/);
     expect(groupErrorMessage(new TypeError('x'))).toMatch(/reach Rallvo/);
     expect(groupErrorMessage(err(500))).toBe('Something went wrong. Try again.');
+  });
+});
+
+describe('notificationsErrorMessage', () => {
+  it('says the 429 copy from the spec', () => {
+    expect(notificationsErrorMessage(err(429, 'too_many_tests'))).toBe(
+      'Too many tests. Wait a few minutes and try again.',
+    );
+  });
+  it('gives each notification code its own next step', () => {
+    for (const code of [
+      'invalid_subscription',
+      'no_subscription',
+      'test_not_sent',
+      'subscription_gone',
+      'push_failed',
+    ]) {
+      const msg = notificationsErrorMessage(err(409, code));
+      expect(msg).not.toBe('Something went wrong. Try again.');
+      expect(msg).not.toContain('raw api text');
+    }
+  });
+  it('falls back to the group messages', () => {
+    expect(notificationsErrorMessage(err(409, 'group_closed'))).toBe(
+      'Group setup is closed for this outing.',
+    );
+    expect(notificationsErrorMessage(new TypeError('x'))).toContain("couldn't reach Rallvo");
   });
 });

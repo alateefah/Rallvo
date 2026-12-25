@@ -28,6 +28,7 @@ export default defineConfig({
         APP_ENV: 'local',
         ORGANIZER_APP_ENABLED: 'true',
         PAYMENTS_PROVIDER: 'fake',
+        PUSH_PROVIDER: 'fake',
         STRIPE_PRICE_GROUP_PASS: 'price_local_fake',
         FRONTEND_URL: baseURL,
         WEB_URL: baseURL,

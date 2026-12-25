@@ -7,6 +7,7 @@ locals {
     "STRIPE_WEBHOOK_SECRET",
     "STRIPE_PRICE_GROUP_PASS",
     "SENTRY_DSN",
+    "VAPID_PRIVATE_KEY", # Web Push signing key; the founder generates the pair and fills this by hand
     "CONTACT_NOTIFY_TO", # enquiry inbox address (an email, so a secret, not plain env)
     "db/app",            # JSON {"password": "..."} for the rallvo_app role, read by db-bootstrap
     "db/migrator",       # JSON {"password": "..."} for the rallvo_migrator role, read by db-bootstrap

@@ -4,9 +4,11 @@ import type { Member, Prisma } from '@rallvo/database';
 import type { GuestOutingResponse, InvitePreview } from '@rallvo/shared';
 import { newToken, hashToken } from '../auth/domain/tokens';
 import { CLOCK } from '../common/clock';
+import { PUSH_PROVIDER, type PushProvider } from '../integrations/push/push-provider';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroupNameError, parseGroupName } from './domain/display-name';
 import { setupState } from './domain/setup-state';
+import { toNotificationsSelf } from './domain/to-notifications-self';
 import type { JoinResult } from './dto/join-result.dto';
 import { GUEST_GRACE_MS } from './group.constants';
 import {
@@ -30,6 +32,7 @@ export class GuestAccessService {
     private readonly group: GroupService,
     private readonly sessions: GuestSessionsService,
     @Inject(CLOCK) private readonly now: () => Date,
+    @Inject(PUSH_PROVIDER) private readonly push: PushProvider,
   ) {}
 
   async preview(
@@ -138,7 +141,13 @@ export class GuestAccessService {
         include: { organizer: { select: { name: true } }, entitlement: true },
       });
       if (!outing || outing.status === 'canceled') throw guestNotFound();
-      const empty = { outing: null, adults: null, children: null, manage: null };
+      const empty = {
+        outing: null,
+        adults: null,
+        children: null,
+        notifications: null,
+        manage: null,
+      };
       const base = { me, organizerName: outing.organizer.name };
 
       if (resolved.expired) return { ...base, closedReason: 'ended' as const, ...empty };
@@ -159,6 +168,9 @@ export class GuestAccessService {
         now,
         tx,
       );
+      const subscription = await tx.pushSubscription.findFirst({
+        where: { outingId, memberId: member.id },
+      });
       return {
         ...base,
         closedReason: null,
@@ -168,8 +180,21 @@ export class GuestAccessService {
           endsAt: outing.endsAt.toISOString(),
           timeZone: outing.timeZone,
         },
-        adults: view.adults,
+        adults: view.adults.map((a) => ({
+          id: a.id,
+          displayName: a.displayName,
+          role: a.role,
+          approvedAt: a.approvedAt,
+        })),
         children: view.children,
+        notifications: toNotificationsSelf(
+          {
+            status: member.notifyStatus,
+            confirmedAt: member.notifyConfirmedAt,
+            subscription,
+          },
+          this.push.publicKey(),
+        ),
         manage: coOrganizer ? view : null,
       };
     });

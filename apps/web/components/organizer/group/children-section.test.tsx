@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { GroupAdult, GroupChild } from '@rallvo/shared';
+import type { GroupChild, ManagedAdult } from '@rallvo/shared';
 import { makeGroup } from '@/testing/group';
 import { ChildrenSection } from './children-section';
 
@@ -13,8 +13,14 @@ beforeEach(() => {
   onChanged.mockReset();
 });
 
-const adults: GroupAdult[] = [
-  { id: 'a', displayName: 'Sam', role: 'guest', approvedAt: '2026-12-26T10:00:00.000Z' },
+const adults: ManagedAdult[] = [
+  {
+    id: 'a',
+    displayName: 'Sam',
+    role: 'guest',
+    approvedAt: '2026-12-26T10:00:00.000Z',
+    notifyStatus: 'not_confirmed',
+  },
 ];
 const EXPLAIN =
   "Add each child's first name or a nickname. An age range is optional. Add a child only with their parent or guardian's agreement. Approved adults in this group see these names; the end-of-outing report is for you only.";

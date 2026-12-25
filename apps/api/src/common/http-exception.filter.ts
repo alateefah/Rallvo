@@ -19,6 +19,8 @@ const FIELD_KEY = /^[a-zA-Z]{1,32}$/;
 const GENERIC_SERVER_ERROR = 'Internal server error';
 /** The one code a 5xx may carry, so the web can say "payments are unavailable" and not "something broke". */
 const PAYMENTS_UNAVAILABLE = 'payments_unavailable';
+/** The one code a 502 may carry, so the web can say "the test didn't go out" and not "something broke". */
+const PUSH_FAILED = 'push_failed';
 
 /**
  * Errors from Express middleware (body-parser: malformed JSON, payload too
@@ -92,7 +94,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   /**
    * A machine-readable `code` (and `start`/`end` `field`) from a 4xx exception body. On 5xx only a
-   * 503 `payments_unavailable` keeps its code; every other server error stays fully redacted.
+   * 503 `payments_unavailable` and a 502 `push_failed` keep their code; every other server error stays fully redacted.
    */
   private clientCode(exception: unknown, status: number): { code?: string; field?: string } {
     if (!(exception instanceof HttpException)) return {};
@@ -101,9 +103,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const { code, field } = body as { code?: unknown; field?: unknown };
     if (typeof code !== 'string' || !ERROR_CODE.test(code)) return {};
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      return status === HttpStatus.SERVICE_UNAVAILABLE && code === PAYMENTS_UNAVAILABLE
-        ? { code }
-        : {};
+      const allowed =
+        (status === HttpStatus.SERVICE_UNAVAILABLE && code === PAYMENTS_UNAVAILABLE) ||
+        (status === HttpStatus.BAD_GATEWAY && code === PUSH_FAILED);
+      return allowed ? { code } : {};
     }
     return field === 'start' || field === 'end' ? { code, field } : { code };
   }

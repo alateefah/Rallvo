@@ -103,3 +103,33 @@ describe('configuration limits (group)', () => {
     ]);
   });
 });
+
+describe('configuration push', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('defaults to fake locally and webpush elsewhere', () => {
+    delete process.env.PUSH_PROVIDER;
+    delete process.env.APP_ENV;
+    expect(configuration().push.provider).toBe('fake');
+    process.env.APP_ENV = 'staging';
+    expect(configuration().push.provider).toBe('webpush');
+    process.env.PUSH_PROVIDER = 'fake';
+    expect(configuration().push.provider).toBe('fake');
+  });
+
+  it('maps the three VAPID variables', () => {
+    process.env.VAPID_PUBLIC_KEY = 'pub';
+    process.env.VAPID_PRIVATE_KEY = 'priv';
+    process.env.VAPID_SUBJECT = 'mailto:ops@example.test';
+    expect(configuration().push).toMatchObject({
+      vapidPublicKey: 'pub',
+      vapidPrivateKey: 'priv',
+      vapidSubject: 'mailto:ops@example.test',
+    });
+    delete process.env.VAPID_PUBLIC_KEY;
+    expect(configuration().push.vapidPublicKey).toBeUndefined();
+  });
+});

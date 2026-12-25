@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { AGE_RANGES } from '@rallvo/shared';
 import type { GroupResponse, GuestOutingResponse } from '@rallvo/shared';
+import { NotificationsCard } from '@/components/notifications/notifications-card';
 import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
 import { Notice } from '@/components/organizer/gallery/notice';
@@ -39,6 +40,8 @@ interface GuestGroupProps {
   onLeave: () => void;
   /** Takes the fresh management group a co-organizer's write returned. */
   onManageChanged: (group: GroupResponse) => void;
+  /** Refetches this page's data (used after a notification set-up step). */
+  onRefresh: () => void;
 }
 
 /** The approved guest's view: the outing, the adults, the children, and Leave group. */
@@ -49,6 +52,7 @@ export function GuestGroup({
   leaveError,
   onLeave,
   onManageChanged,
+  onRefresh,
 }: GuestGroupProps) {
   const [confirming, setConfirming] = useState(false);
   const { outing, manage } = data;
@@ -77,6 +81,15 @@ export function GuestGroup({
           <p className="text-[15px] text-slate">Coordination opens at the start time.</p>
         )}
       </section>
+
+      {data.notifications && (
+        <NotificationsCard
+          who="guest"
+          outingId={outingId}
+          self={data.notifications}
+          onChanged={onRefresh}
+        />
+      )}
 
       {props ? (
         <>

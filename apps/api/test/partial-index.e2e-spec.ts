@@ -88,5 +88,29 @@ describe('database partial indexes', () => {
       await expect(make('pending', 'co_organizer')).resolves.toBeDefined();
       await expect(make('approved', 'guest')).resolves.toBeDefined();
     });
+
+    it('allows one push subscription per member and one for the organizer', async () => {
+      const make = (memberId: string | null, tag: string) =>
+        prisma.pushSubscription.create({
+          data: {
+            outingId,
+            memberId,
+            endpoint: `https://fcm.googleapis.com/${tag}-${stamp}`,
+            p256dh: 'p',
+            auth: 'a',
+          },
+        });
+      const m1 = await prisma.member.create({
+        data: { outingId, invitationId, displayName: 'One', status: 'approved' },
+      });
+      const m2 = await prisma.member.create({
+        data: { outingId, invitationId, displayName: 'Two', status: 'approved' },
+      });
+      await make(null, 'org-a');
+      await expect(make(null, 'org-b')).rejects.toMatchObject({ code: 'P2002' });
+      await make(m1.id, 'm1-a');
+      await expect(make(m1.id, 'm1-b')).rejects.toMatchObject({ code: 'P2002' });
+      await expect(make(m2.id, 'm2-a')).resolves.toBeDefined();
+    });
   });
 });

@@ -29,7 +29,17 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders({ indexable }) }];
+    return [
+      { source: '/:path*', headers: securityHeaders({ indexable }) },
+      {
+        // The worker must never be served stale, and may control the whole origin.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ];
   },
 };
 
