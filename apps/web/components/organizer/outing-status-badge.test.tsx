@@ -25,9 +25,14 @@ describe('OutingStatusBadge (DESIGN §5)', () => {
     expect(screen.getByText('Checkout open')).toHaveClass('bg-coral-tint', 'text-coral-deep');
   });
 
-  it('Start time passed for an unpaid outing that already began', () => {
-    show({ startsAt: '2027-01-05T15:00:00.000Z' });
-    expect(screen.getByText('Start time passed')).toHaveClass('bg-stale-tint', 'text-stale');
+  it('an unpaid outing that began but has not ended is still Not paid (it can be paid)', () => {
+    show({ startsAt: '2027-01-05T15:00:00.000Z', endsAt: '2027-01-07T15:00:00.000Z' });
+    expect(screen.getByText('Not paid')).toBeInTheDocument();
+  });
+
+  it('Ended for an unpaid outing whose end has passed', () => {
+    show({ startsAt: '2027-01-04T15:00:00.000Z', endsAt: '2027-01-06T15:00:00.000Z' });
+    expect(screen.getByText('Ended')).toHaveClass('bg-stale-tint', 'text-stale');
   });
 
   it('under review, active and ended', () => {

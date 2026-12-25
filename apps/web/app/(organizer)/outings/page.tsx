@@ -37,8 +37,9 @@ export default function OutingsPage() {
       {outings && outings.length > 0 && (
         <div className={`${CARD_CLASS} flex flex-col`}>
           {outings.map((outing) => {
+            // Unpaid and over: it can only be paid after its dates change.
             const pastUnpaid =
-              !outing.hasEntitlement && new Date(outing.startsAt).getTime() <= now.getTime();
+              !outing.hasEntitlement && new Date(outing.endsAt).getTime() <= now.getTime();
             return (
               <Link
                 key={outing.id}

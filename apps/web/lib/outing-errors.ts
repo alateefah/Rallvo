@@ -82,8 +82,8 @@ export function checkoutErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return NETWORK;
   if (error.status === 401) return SIGNED_OUT;
   switch (error.code) {
-    case 'start_too_soon':
-      return 'The outing starts too soon to pay for it. Edit the dates to pay.';
+    case 'outing_ended':
+      return 'This outing has ended. Edit the dates to pay.';
     case 'already_paid':
       return 'This outing is already paid. Refresh the page to see it.';
     case 'under_review':

@@ -37,6 +37,8 @@ export interface CheckoutSessionDetails {
   amountTotal: number | null;
   currency: string | null;
   livemode: boolean;
+  /** The hosted payment page. Stripe drops it once the session is no longer open. */
+  url: string | null;
 }
 
 export type ExpireResult = 'expired' | 'already_complete';

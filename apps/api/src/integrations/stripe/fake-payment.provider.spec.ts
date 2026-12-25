@@ -40,6 +40,14 @@ describe('FakePaymentProvider', () => {
     expect(fake.calls('expireCheckout')).toEqual(['cs_1']);
   });
 
+  it('retrieve returns the url it handed out at create for that session', async () => {
+    const fake = new FakePaymentProvider();
+    const a = await fake.createCheckout(input);
+    const b = await fake.createCheckout({ ...input, idempotencyKey: 'checkout:pay_2' });
+    await expect(fake.retrieveCheckout(a.sessionId)).resolves.toMatchObject({ url: a.url });
+    await expect(fake.retrieveCheckout(b.sessionId)).resolves.toMatchObject({ url: b.url });
+  });
+
   it('replays the same session for the same idempotency key, like Stripe', async () => {
     const fake = new FakePaymentProvider();
     const a = await fake.createCheckout(input);

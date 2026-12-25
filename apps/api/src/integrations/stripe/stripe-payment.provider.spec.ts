@@ -14,6 +14,7 @@ const session = {
   amount_total: 1694,
   currency: 'cad',
   livemode: false,
+  url: 'https://checkout.stripe.test/c/pay/cs_1',
 };
 const details = {
   sessionId: 'cs_1',
@@ -27,6 +28,7 @@ const details = {
   amountTotal: 1694,
   currency: 'cad',
   livemode: false,
+  url: 'https://checkout.stripe.test/c/pay/cs_1',
 };
 
 const SECRET = 'whsec_test_secret';
@@ -352,6 +354,12 @@ describe('StripePaymentProvider', () => {
       const { client, provider } = build();
       client.checkout.sessions.retrieve.mockResolvedValue(session);
       await expect(provider.retrieveCheckout('cs_1')).resolves.toEqual(details);
+    });
+
+    it('maps a session without a url to null', async () => {
+      const { client, provider } = build();
+      client.checkout.sessions.retrieve.mockResolvedValue({ ...session, url: null });
+      await expect(provider.retrieveCheckout('cs_1')).resolves.toMatchObject({ url: null });
     });
 
     it('throws on a null or unknown status instead of reporting open', async () => {

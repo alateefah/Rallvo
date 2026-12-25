@@ -17,6 +17,7 @@ import {
 } from '../src/integrations/stripe/payment-provider';
 import { EntitlementsService } from '../src/entitlements/entitlements.service';
 import { CheckoutService } from '../src/payments/checkout.service';
+import { CHECKOUT_TTL_MS } from '../src/payments/domain/checkout-expiry';
 import { RECONCILE_LOCK_KEY, ReconcileTimer } from '../src/payments/reconcile.timer';
 
 const FRONTEND_URL = 'https://app.example.test';
@@ -35,6 +36,8 @@ const T0 = new Date('2030-06-01T12:00:00Z');
 const MIN = 60_000;
 const HOUR = 3_600_000;
 const at = (offsetMs: number) => new Date(T0.getTime() + offsetMs);
+/** Just past the expiry of a session created at T0. */
+const PAST_TTL = CHECKOUT_TTL_MS + MIN;
 
 interface Harness {
   app: INestApplication;
@@ -234,7 +237,7 @@ describe('Payments (integration)', () => {
       const row = await outing(s.outingId);
       expect(s.payment.scheduleStartsAt).toEqual(row.startsAt);
       expect(s.payment.scheduleEndsAt).toEqual(row.endsAt);
-      expect(s.payment.checkoutExpiresAt).toEqual(at(31 * MIN));
+      expect(s.payment.checkoutExpiresAt).toEqual(at(24 * HOUR - 5 * MIN));
       expect(row.status).toBe('payment_pending');
       const input = fake.calls('createCheckout').at(-1);
       expect(input).toMatchObject({
@@ -245,7 +248,7 @@ describe('Payments (integration)', () => {
         idempotencyKey: `checkout:${s.payment.id}`,
         successUrl: `${FRONTEND_URL}/outings/${s.outingId}/checkout/success`,
         cancelUrl: `${FRONTEND_URL}/outings/${s.outingId}/checkout/cancelled`,
-        expiresAt: at(31 * MIN),
+        expiresAt: at(24 * HOUR - 5 * MIN),
         automaticTax: false,
       });
     });
@@ -257,17 +260,99 @@ describe('Payments (integration)', () => {
       expect((second.body as { url: string }).url).toBe((first.body as { url: string }).url);
       expect(await prisma.payment.count({ where: { outingId: s.outingId } })).toBe(1);
       const p = await latestPayment(s.outingId);
+      // Reuse reads the session back; it never replays createCheckout.
       const mine = fake.calls('createCheckout').filter((c) => c.paymentId === p.id);
-      expect(mine.map((c) => c.idempotencyKey)).toEqual([`checkout:${p.id}`, `checkout:${p.id}`]);
-      // Stripe rejects a replay whose params differ, so they must be identical, expiresAt included.
-      expect(mine[1]).toEqual(mine[0]);
+      expect(mine).toHaveLength(1);
+      expect(fake.calls('retrieveCheckout')).toEqual([p.providerCheckoutSessionId]);
     });
 
-    it('checkout under 35 minutes before start → 400 start_too_soon', async () => {
+    it('reuse still works after a config read by createCheckout changed', async () => {
+      const s = await setup({ checkout: false });
+      const first = await s.checkout().expect(200);
+      const config = h.app.get(ConfigService);
+      const original = config.get.bind(config);
+      const spy = jest
+        .spyOn(config, 'get')
+        .mockImplementation(((key: string) =>
+          key === 'stripe.automaticTax' ? true : original(key)) as never);
+      try {
+        const second = await s.checkout().expect(200);
+        expect((second.body as { url: string }).url).toBe((first.body as { url: string }).url);
+      } finally {
+        spy.mockRestore();
+      }
+      const p = await latestPayment(s.outingId);
+      expect(fake.calls('createCheckout').filter((c) => c.paymentId === p.id)).toHaveLength(1);
+    });
+
+    it('reuse of a session Stripe already expired closes it and opens a fresh one', async () => {
+      const s = await setup({ checkout: false });
+      const first = await s.checkout().expect(200);
+      const old = await latestPayment(s.outingId);
+      fake.retrieveResult = { ...fake.retrieveResult, status: 'expired' };
+      const again = await s.checkout().expect(200);
+      expect((again.body as { url: string }).url).not.toBe((first.body as { url: string }).url);
+      expect((await payment(old.id)).status).toBe('expired');
+      const fresh = await latestPayment(s.outingId, [old]);
+      expect(fresh).toMatchObject({ status: 'pending' });
+      expect((await outing(s.outingId)).status).toBe('payment_pending');
+    });
+
+    it('reuse of a session that completed settles it, then answers already paid', async () => {
+      const s = await setup({ checkout: false });
+      await s.checkout().expect(200);
+      const p = await latestPayment(s.outingId);
+      fake.chargeCapturedAt.set(piOf(p), at(MIN));
+      fake.retrieveResult = {
+        ...fake.retrieveResult,
+        sessionId: p.providerCheckoutSessionId as string,
+        status: 'complete',
+        paymentStatus: 'paid',
+        clientReferenceId: p.id,
+        appEnv: 'local',
+        paymentId: p.id,
+        paymentIntentId: piOf(p),
+        amountSubtotal: 1499,
+        amountTotal: 1499,
+        currency: 'cad',
+        livemode: false,
+      };
+      const res = await s.checkout();
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: 'already_paid' });
+      expect((await payment(p.id)).status).toBe('paid');
+      expect(await entitlements(s.outingId)).toBe(1);
+    });
+
+    it('reuse that still finds a non-open session after one retry answers checkout_in_progress', async () => {
+      const s = await setup({ checkout: false });
+      await s.checkout().expect(200);
+      const p = await latestPayment(s.outingId);
+      // Completed but not paid yet (a delayed payment method): settling leaves it pending.
+      fake.retrieveResult = {
+        ...fake.retrieveResult,
+        sessionId: p.providerCheckoutSessionId as string,
+        status: 'complete',
+        paymentStatus: 'unpaid',
+        clientReferenceId: p.id,
+        appEnv: 'local',
+        paymentId: p.id,
+        paymentIntentId: piOf(p),
+        amountSubtotal: 1499,
+        amountTotal: 1499,
+        currency: 'cad',
+        livemode: false,
+      };
+      const res = await s.checkout();
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: 'checkout_in_progress' });
+    });
+
+    it('checkout after the start and before the end → 200', async () => {
       const org = await signedIn();
       const created = await send('post', '/v1/outings', {
         body: {
-          name: 'Soon',
+          name: 'Started',
           timeZone: 'UTC',
           startLocal: local(at(10 * MIN)),
           endLocal: local(at(2 * HOUR)),
@@ -275,30 +360,56 @@ describe('Payments (integration)', () => {
         cookie: org.session,
       }).expect(201);
       const id = (created.body as { id: string }).id;
+      h.clock.now = at(30 * MIN);
+      await send('post', `/v1/outings/${id}/checkout`, { cookie: org.session }).expect(200);
+      expect((await outing(id)).status).toBe('payment_pending');
+      // The link dies with the outing: it expires at the end, not 24 hours later.
+      const p = await prisma.payment.findFirstOrThrow({ where: { outingId: id } });
+      expect(p.checkoutExpiresAt).toEqual(at(2 * HOUR));
+      expect(fake.calls('createCheckout').at(-1)).toMatchObject({ expiresAt: at(2 * HOUR) });
+    });
+
+    it('checkout at or after the end → 400 outing_ended, nothing created', async () => {
+      const org = await signedIn();
+      const created = await send('post', '/v1/outings', {
+        body: {
+          name: 'Ended',
+          timeZone: 'UTC',
+          startLocal: local(at(10 * MIN)),
+          endLocal: local(at(2 * HOUR)),
+        },
+        cookie: org.session,
+      }).expect(201);
+      const id = (created.body as { id: string }).id;
+      h.clock.now = at(2 * HOUR);
       const res = await send('post', `/v1/outings/${id}/checkout`, { cookie: org.session });
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ code: 'start_too_soon' });
+      expect(res.body).toMatchObject({ code: 'outing_ended' });
       expect(await prisma.payment.count({ where: { outingId: id } })).toBe(0);
       expect((await outing(id)).status).toBe('draft');
     });
 
-    it('an open session is still returned after the start has moved inside 35 minutes', async () => {
+    it('an open session is returned after the start, but not once the outing has ended', async () => {
       const org = await signedIn();
       const created = await send('post', '/v1/outings', {
         body: {
-          name: 'Soon',
+          name: 'Open link',
           timeZone: 'UTC',
-          startLocal: local(at(36 * MIN)),
-          endLocal: local(at(3 * HOUR)),
+          startLocal: local(at(10 * MIN)),
+          endLocal: local(at(2 * HOUR)),
         },
         cookie: org.session,
       }).expect(201);
       const id = (created.body as { id: string }).id;
       const post = () => send('post', `/v1/outings/${id}/checkout`, { cookie: org.session });
       const first = await post().expect(200);
-      h.clock.now = at(2 * MIN);
+      h.clock.now = at(30 * MIN);
       const again = await post().expect(200);
       expect((again.body as { url: string }).url).toBe((first.body as { url: string }).url);
+      h.clock.now = at(2 * HOUR);
+      const ended = await post();
+      expect(ended.status).toBe(400);
+      expect(ended.body).toMatchObject({ code: 'outing_ended' });
     });
 
     it.each([
@@ -432,7 +543,11 @@ describe('Payments (integration)', () => {
         });
         expect((await outing(s.outingId)).status).toBe('payment_pending');
 
-        await checkout.reconcile(new Date((p.checkoutExpiresAt as Date).getTime() + 1));
+        // Replays keep failing: after 31 minutes the sweep gives up rather than hold the outing
+        // until the link's own expiry, which can be up to 24 hours away.
+        await checkout.reconcile(at(30 * MIN));
+        expect((await payment(p.id)).status).toBe('pending');
+        await checkout.reconcile(at(32 * MIN));
         expect((await payment(p.id)).status).toBe('expired');
         expect((await outing(s.outingId)).status).toBe('draft');
       } finally {
@@ -460,7 +575,7 @@ describe('Payments (integration)', () => {
       it('expired → Payment expired and the outing back to draft', async () => {
         const s = await setup();
         fake.retrieveResult = { ...fake.retrieveResult, status: 'expired' };
-        await h.app.get(CheckoutService).reconcile(at(32 * MIN));
+        await h.app.get(CheckoutService).reconcile(at(PAST_TTL));
         expect(fake.calls('retrieveCheckout')).toContain(s.payment.providerCheckoutSessionId);
         expect((await payment(s.payment.id)).status).toBe('expired');
         expect((await outing(s.outingId)).status).toBe('draft');
@@ -482,8 +597,9 @@ describe('Payments (integration)', () => {
           amountTotal: 1499,
           currency: 'cad',
           livemode: false,
+          url: null,
         };
-        await h.app.get(CheckoutService).reconcile(at(32 * MIN));
+        await h.app.get(CheckoutService).reconcile(at(PAST_TTL));
         expect((await payment(p.id)).status).toBe('paid');
         expect((await outing(s.outingId)).status).toBe('scheduled');
         expect(await entitlements(s.outingId)).toBe(1);
@@ -491,7 +607,7 @@ describe('Payments (integration)', () => {
 
       it('open → wait', async () => {
         const s = await setup();
-        await h.app.get(CheckoutService).reconcile(at(32 * MIN));
+        await h.app.get(CheckoutService).reconcile(at(PAST_TTL));
         expect((await payment(s.payment.id)).status).toBe('pending');
         expect((await outing(s.outingId)).status).toBe('payment_pending');
       });
@@ -508,13 +624,13 @@ describe('Payments (integration)', () => {
     it('reuse only a live session: within a minute of expiry it is not reused; once expired, reconcile runs first', async () => {
       const s = await setup();
       const before = fake.calls('createCheckout').length;
-      h.clock.now = at(30 * MIN + 30_000);
+      h.clock.now = at(CHECKOUT_TTL_MS - 30_000);
       const nearEnd = await s.checkout();
       expect(nearEnd.status).toBe(409);
       expect(nearEnd.body).toMatchObject({ code: 'checkout_in_progress' });
       expect(fake.calls('createCheckout')).toHaveLength(before);
 
-      h.clock.now = at(32 * MIN);
+      h.clock.now = at(PAST_TTL);
       fake.retrieveResult = { ...fake.retrieveResult, status: 'expired' };
       const fresh = await s.checkout();
       expect(fresh.status).toBe(200);
@@ -585,7 +701,7 @@ describe('Payments (integration)', () => {
       expect((await outing(s.outingId)).status).toBe('draft');
 
       fake.createCheckoutError = null;
-      h.clock.now = at(40 * MIN);
+      h.clock.now = at(PAST_TTL + 8 * MIN);
       await s.checkout().expect(200);
       const retry = await latestPayment(s.outingId, [p]);
 
@@ -768,14 +884,64 @@ describe('Payments (integration)', () => {
       expect((await outing(s.outingId)).status).toBe('payment_pending');
     });
 
-    it('cancel when expireCheckout returns already_complete changes nothing; the webhook decides', async () => {
+    it('cancel when the session already completed settles it at once; the later webhook is a no-op', async () => {
       const s = await setup();
       fake.expireResult = 'already_complete';
+      fake.retrieveResult = {
+        ...fake.retrieveResult,
+        sessionId: s.payment.providerCheckoutSessionId as string,
+        status: 'complete',
+        paymentStatus: 'paid',
+        clientReferenceId: s.payment.id,
+        appEnv: 'local',
+        paymentId: s.payment.id,
+        paymentIntentId: piOf(s.payment),
+        amountSubtotal: 1499,
+        amountTotal: 1499,
+        currency: 'cad',
+        livemode: false,
+      };
       await s.cancel().expect(204);
-      expect((await payment(s.payment.id)).status).toBe('pending');
-      expect((await outing(s.outingId)).status).toBe('payment_pending');
+      expect((await payment(s.payment.id)).status).toBe('paid');
+      expect(await entitlements(s.outingId)).toBe(1);
       await hook(paidEvent(s.payment)).expect(200);
       expect((await payment(s.payment.id)).status).toBe('paid');
+      expect(await entitlements(s.outingId)).toBe(1);
+    });
+
+    it('cancel when completed but unpaid (delayed method) changes nothing; the webhook decides', async () => {
+      const s = await setup();
+      fake.expireResult = 'already_complete';
+      fake.retrieveResult = {
+        ...fake.retrieveResult,
+        sessionId: s.payment.providerCheckoutSessionId as string,
+        status: 'complete',
+        paymentStatus: 'unpaid',
+      };
+      await s.cancel().expect(204);
+      expect((await payment(s.payment.id)).status).toBe('pending');
+      await hook(paidEvent(s.payment)).expect(200);
+      expect((await payment(s.payment.id)).status).toBe('paid');
+    });
+
+    it('cancel clears an attempt that never got a session, and a new checkout works', async () => {
+      fake.createCheckoutError = new PaymentProviderError('createCheckout', 'api_error', null, 500);
+      const s = await setup({ checkout: false });
+      await s.checkout().expect(503);
+      fake.createCheckoutError = null;
+      const p = await latestPayment(s.outingId);
+      expect(p).toMatchObject({ status: 'pending', providerCheckoutSessionId: null });
+      const expiresBefore = fake.calls('expireCheckout').length;
+      // Within the sweep's 5-minute grace the first create may still be in flight: leave it.
+      h.clock.now = at(4 * MIN);
+      await s.cancel().expect(204);
+      expect(await payment(p.id)).toMatchObject({ status: 'pending' });
+      h.clock.now = at(6 * MIN);
+      await s.cancel().expect(204);
+      expect(await payment(p.id)).toMatchObject({ status: 'expired' });
+      expect((await outing(s.outingId)).status).toBe('draft');
+      expect(fake.calls('expireCheckout')).toHaveLength(expiresBefore);
+      await s.checkout().expect(200);
     });
 
     it('is a quiet no-op when there is nothing to cancel', async () => {
@@ -959,23 +1125,35 @@ describe('Payments (integration)', () => {
       ).toBe(s.payment.id);
     });
 
-    it('captured before start, webhook after start → fulfilled; captured after start → paid_after_start', async () => {
-      const early = await setup();
+    it('captured after the start → fulfilled; captured at or after the end → outing_ended', async () => {
+      const mid = await setup();
       const late = await setup();
-      const start = (await outing(early.outingId)).startsAt;
-      h.clock.now = new Date(start.getTime() + HOUR);
-      await hook(paidEvent(early.payment, { capturedAt: at(10 * MIN) })).expect(200);
-      expect((await payment(early.payment.id)).reviewReason).toBeNull();
-      expect(await entitlements(early.outingId)).toBe(1);
-
-      await hook(paidEvent(late.payment, { capturedAt: new Date(start.getTime() + MIN) })).expect(
+      const { startsAt, endsAt } = await outing(mid.outingId);
+      h.clock.now = new Date(startsAt.getTime() + HOUR);
+      await hook(paidEvent(mid.payment, { capturedAt: new Date(startsAt.getTime() + MIN) })).expect(
         200,
       );
+      expect((await payment(mid.payment.id)).reviewReason).toBeNull();
+      expect(await entitlements(mid.outingId)).toBe(1);
+
+      h.clock.now = new Date(endsAt.getTime() + HOUR);
+      await hook(paidEvent(late.payment, { capturedAt: endsAt })).expect(200);
       expect(await payment(late.payment.id)).toMatchObject({
         status: 'paid',
-        reviewReason: 'paid_after_start',
+        reviewReason: 'outing_ended',
       });
       expect(await entitlements(late.outingId)).toBe(0);
+    });
+
+    it('captured before the end, webhook after the end → fulfilled', async () => {
+      const s = await setup();
+      const { endsAt } = await outing(s.outingId);
+      h.clock.now = new Date(endsAt.getTime() + HOUR);
+      await hook(paidEvent(s.payment, { capturedAt: new Date(endsAt.getTime() - MIN) })).expect(
+        200,
+      );
+      expect((await payment(s.payment.id)).reviewReason).toBeNull();
+      expect(await entitlements(s.outingId)).toBe(1);
     });
 
     it('a deleted outing → outing_canceled', async () => {
@@ -1010,13 +1188,16 @@ describe('Payments (integration)', () => {
       expect((await outing(s.outingId)).status).toBe('draft');
     });
 
-    it('a missing capture time never grants after the start', async () => {
-      const s = await setup();
-      const start = (await outing(s.outingId)).startsAt;
-      h.clock.now = new Date(start.getTime() + MIN);
-      const event = fake.event('checkout.session.completed', sessionData(s.payment));
-      await hook(event).expect(200);
-      expect((await payment(s.payment.id)).reviewReason).toBe('paid_after_start');
+    it('a missing capture time grants mid-outing and never after the end', async () => {
+      const mid = await setup();
+      const late = await setup();
+      const { startsAt, endsAt } = await outing(mid.outingId);
+      h.clock.now = new Date(startsAt.getTime() + MIN);
+      await hook(fake.event('checkout.session.completed', sessionData(mid.payment))).expect(200);
+      expect((await payment(mid.payment.id)).reviewReason).toBeNull();
+      h.clock.now = endsAt;
+      await hook(fake.event('checkout.session.completed', sessionData(late.payment))).expect(200);
+      expect((await payment(late.payment.id)).reviewReason).toBe('outing_ended');
     });
   });
 
@@ -1399,8 +1580,12 @@ describe('Payments (integration)', () => {
       await s.checkout().expect(200);
       const second = await latestPayment(s.outingId, [s.payment]);
       fake.createCheckoutError = new PaymentProviderError('createCheckout', 'api_error', null, 500);
-      await send('post', `/v1/outings/${s.outingId}/checkout`, { cookie: s.org.session });
+      const failing = await setup({ checkout: false });
+      await failing.checkout().expect(503);
       fake.createCheckoutError = null;
+      h.clock.now = at(6 * MIN);
+      await failing.cancel().expect(204);
+      h.clock.now = new Date(T0);
       await hook(paidEvent(second, { id: 'evt_logs_1' })).expect(200);
       await hook(refundEvent(await payment(second.id), 1499, 're_logs')).expect(200);
       await hook(fake.event('customer.created', {}, { id: 'evt_logs_2' })).expect(200);
@@ -1419,14 +1604,16 @@ describe('Payments (integration)', () => {
         amountTotal: 1499,
         currency: 'cad',
         livemode: false,
+        url: null,
       };
-      await h.app.get(CheckoutService).reconcile(at(32 * MIN));
+      await h.app.get(CheckoutService).reconcile(at(PAST_TTL));
       const text = lines.join('\n');
       for (const expected of [
         'evt_logs_1',
         'checkout.session.completed',
         'checkout.created',
         'checkout.canceled',
+        'checkout.canceled_sessionless',
         'checkout.create_failed',
         'reconcile outcome=',
       ]) {

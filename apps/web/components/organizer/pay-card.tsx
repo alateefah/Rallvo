@@ -43,6 +43,9 @@ export function PayCard({
   const [pending, setPending] = useState<'pay' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const price = formatCad(GROUP_PASS.amountMinor);
+  // Pay stays open after the start; only an ended outing can't be paid for.
+  const ended = new Date(outing.endsAt).getTime() <= Date.now();
+  const startAhead = new Date(outing.startsAt).getTime() > Date.now();
 
   // Back from Stripe can restore this page from the back/forward cache with the button
   // still pending. Make it usable again.
@@ -118,12 +121,18 @@ export function PayCard({
     return (
       <div className="flex flex-col gap-3 rounded-sm bg-sand p-6 text-ink">
         <p className="text-lg font-medium">Your checkout is open</p>
-        <p className="text-sm leading-[21px] text-slate">
-          Finish paying on Stripe, or cancel the checkout to edit the outing again.
-        </p>
-        <GalleryButton onClick={pay} disabled={pending !== null}>
-          {pending === 'pay' ? 'Opening Stripe…' : 'Continue to payment'}
-        </GalleryButton>
+        {ended ? (
+          <Notice>This outing has ended. Cancel checkout, then edit the dates to pay.</Notice>
+        ) : (
+          <>
+            <p className="text-sm leading-[21px] text-slate">
+              Finish paying on Stripe, or cancel the checkout to edit the outing again.
+            </p>
+            <GalleryButton onClick={pay} disabled={pending !== null}>
+              {pending === 'pay' ? 'Opening Stripe…' : 'Continue to payment'}
+            </GalleryButton>
+          </>
+        )}
         <GalleryButton
           variant="quiet"
           onClick={cancelCheckout}
@@ -141,7 +150,6 @@ export function PayCard({
     );
   }
 
-  const startPassed = new Date(outing.startsAt).getTime() <= Date.now();
   return (
     <div className="flex flex-col gap-3 rounded-sm bg-sand p-6 text-ink">
       <p className="text-lg font-medium">{GROUP_PASS.name}</p>
@@ -152,11 +160,11 @@ export function PayCard({
       </p>
       <p className="text-sm leading-[21px] text-slate">
         Covers this outing&apos;s dates. After paying you can invite adults and add children.
-        Coordination opens at the start time.
+        {startAhead ? ' Coordination opens at the start time.' : null}
       </p>
-      {startPassed ? (
+      {ended ? (
         <Notice>
-          The start time has passed. Edit the dates to pay.{' '}
+          This outing has ended. Edit the dates to pay.{' '}
           <Link className={editLink} href={`/outings/${outing.id}/edit`}>
             Edit dates
           </Link>

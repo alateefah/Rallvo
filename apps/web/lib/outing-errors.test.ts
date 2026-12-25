@@ -57,11 +57,14 @@ describe('401 on a write', () => {
 
 describe('checkoutErrorMessage', () => {
   it('has a next step for each checkout error', () => {
-    for (const code of ['already_paid', 'under_review', 'start_too_soon', 'payments_unavailable']) {
+    for (const code of ['already_paid', 'under_review', 'outing_ended', 'payments_unavailable']) {
       const msg = checkoutErrorMessage(err(code === 'payments_unavailable' ? 503 : 409, code));
       expect(msg).not.toMatch(/raw api text|_/);
       expect(msg.length).toBeGreaterThan(20);
     }
+    expect(checkoutErrorMessage(err(400, 'outing_ended'))).toBe(
+      'This outing has ended. Edit the dates to pay.',
+    );
     expect(checkoutErrorMessage(new TypeError('x'))).toMatch(/reach Rallvo/);
   });
 });

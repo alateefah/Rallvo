@@ -9,10 +9,10 @@ export const underReviewConflict = () =>
     code: 'under_review',
   });
 
-export const startTooSoon = () =>
+export const outingEnded = () =>
   new BadRequestException({
-    message: 'The outing must start at least 35 minutes from now to pay for it.',
-    code: 'start_too_soon',
+    message: "This outing has ended, so it can't be paid for.",
+    code: 'outing_ended',
   });
 
 export const checkoutInProgress = () =>

@@ -83,7 +83,7 @@ organizer screens there link to staging instead.
 | `timeZone`                    | Required IANA name, validated with `Intl.supportedValuesOf('timeZone')`. Pre-filled from the device, editable. All times are shown in this zone.                                                                                                                   |
 | `startsAt`, `endsAt`          | Entered as local date and time in `timeZone`, stored as UTC instants. `endsAt > startsAt`; `endsAt − startsAt ≤ 168 h` (measured in real elapsed time).                                                                                                            |
 | Daylight-saving gaps          | A local time that does not exist (spring forward) is **rejected** with "This time doesn't exist on that date (clocks change). Pick another time." A time that occurs twice (fall back) uses the **earlier** occurrence, and the confirmation shows its UTC offset. |
-| `startsAt` in the future      | At creation, must be at least 5 minutes ahead. At checkout, must be **at least 35 minutes** ahead (see §3, payment cutoff).                                                                                                                                        |
+| `startsAt` in the future      | At creation, must be at least 5 minutes ahead. At checkout, the outing must not have ended (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).                                                                                                    |
 | `destination`, `venueContact` | Optional free text, ≤ 200 characters each. No GPS and no venue lookup.                                                                                                                                                                                             |
 | Group size                    | Not asked.                                                                                                                                                                                                                                                         |
 
@@ -129,8 +129,8 @@ Phase 1 stores four statuses:
 - `active` = `scheduled` and `startsAt ≤ now < endsAt`;
 - `expired` = `scheduled` and `now ≥ endsAt`.
 
-An unpaid outing whose start has passed shows "Start time passed — edit the dates to pay". It can
-never become active.
+An unpaid outing can still be paid after its start, until it ends; once it has ended it shows "Ended"
+(amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`). It can never become active unpaid.
 
 | Transition                    | Trigger                                                                                                                                                                                                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -148,16 +148,15 @@ state machine, but only as a defensive fallback (see "Late or competing payments
 **One open checkout per outing, ever.**
 
 - `POST /outings/:id/checkout` (owner only) creates a Checkout Session only when the outing is `draft`,
-  has no entitlement, has no paid payment under review, and starts at least 35 minutes from now.
+  has no entitlement, has no paid payment under review, and has not ended (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).
 - If the outing is `payment_pending` with an open session, that session's URL is returned instead.
 - If a paid payment is under review, the request gets **409**: "We're checking a payment for this
   outing. Contact support."
 - If the outing is already entitled, the request gets **409**: "Already paid."
 - A partial unique index allows only one `pending` Payment per outing. The service checks the state
   first and answers 409 itself, so the index is a backstop and never a 500.
-- The session is created with `expires_at = now + 31 min` (Stripe's 30-minute minimum plus a 1-minute
-  buffer for latency). Together with the 35-minute
-  rule, every payable session ends before the outing starts.
+- The session is created with `expires_at = now + 24 h − 5 min` (Stripe's 24-hour maximum, less a margin
+  for clock skew and latency) (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).
 - **Schedule snapshot:** the Payment stores the outing's `startsAt` and `endsAt` as they were when checkout
   started. Fulfillment grants only if the outing still has exactly those dates. Otherwise the payment
   goes to review as `schedule_changed`, so a payment for one week can never grant another.
@@ -181,18 +180,17 @@ The cancelled page calls this endpoint.
    - the outing's dates still equal the Payment's snapshot;
    - the amount and currency match;
    - `livemode` is `true` in production and `false` everywhere else;
-   - the **payment was captured** before `startsAt`. The capture time is the charge's `created`
-     timestamp, read from the PaymentIntent's latest charge; the session's creation time is not used;
-   - `endsAt` is still in the future.
+   - the **payment was captured** before `endsAt`. The capture time is the charge's `created`
+     timestamp, read from the PaymentIntent's latest charge; the session's creation time is not used.
 
-   A webhook that arrives after the start still fulfills, as long as the capture happened before the
-   start.
+   A capture after the start fulfills, and so does a webhook that arrives after the end, as long as
+   the capture happened before the end (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).
 
 2. If every check passes: create the entitlement (`{ outingId, source: 'purchase', sourceRef:
 paymentId, productCode, startsAt, endsAt }`) and move the outing to `scheduled`.
 3. If any check fails, set the Payment's `reviewReason` and return 200.
-   - Reasons: `duplicate_payment`, `schedule_changed`, `outing_canceled`, `paid_after_start`,
-     `outing_ended`, `amount_mismatch`.
+   - Reasons: `duplicate_payment`, `schedule_changed`, `outing_canceled`, `outing_ended`,
+     `amount_mismatch` (`paid_after_start` is no longer produced since 2026-12-25).
    - A non-canceled outing without an entitlement goes to `payment_pending`, which is the review hold:
      nothing is editable and checkout gets the 409.
    - **Exit:** the founder refunds the payment in full from the Stripe Dashboard. When the succeeded
@@ -315,12 +313,12 @@ Rallvo colour tokens. Existing pages are not restyled.
 - **Competing sessions:** granting an entitlement expires every other open session for the outing.
 - **Review exit:** a full succeeded refund of a flagged payment clears the hold and returns the outing
   to `draft`. A partial refund does not.
-- A captured-after-start payment → `paid_after_start`, nothing granted.
+- A captured-after-start payment is fulfilled; a captured-at-or-after-end payment → `outing_ended`, nothing granted (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).
 - A soft-deleted outing returns 404, and a late payment for it → `outing_canceled`, 200.
-- An open session is reused. Checkout gets 409 when already paid or under review, and is refused
-  under 35 minutes before the start.
-- Payment before the start with a webhook arriving after it → fulfilled. An outing that has already
-  ended → flagged, nothing granted.
+- An open session is reused. Checkout gets 409 when already paid or under review, and 400
+  `outing_ended` once the outing has ended (amended 2026-12-25, see `2026-12-25-checkout-until-end-design.md`).
+- Payment before the end with a webhook arriving after it → fulfilled. A payment captured after the
+  end → flagged, nothing granted.
 - A second paid payment → `duplicate_payment` flag, 200, no constraint error.
 - Invalid signature → 400, nothing changes. A `livemode` mismatch or a foreign event → no change.
 - Amount mismatch → flagged, nothing granted, checkout blocked.

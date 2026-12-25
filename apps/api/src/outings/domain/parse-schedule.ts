@@ -3,7 +3,6 @@ import { ScheduleError } from './schedule-error';
 
 export const MAX_DURATION_HOURS = 168;
 export const MIN_LEAD_CREATE_MIN = 5;
-export const MIN_LEAD_CHECKOUT_MIN = 35;
 
 export interface ScheduleInput {
   startLocal: string;

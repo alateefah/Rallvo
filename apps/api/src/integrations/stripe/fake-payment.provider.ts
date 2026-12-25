@@ -51,6 +51,7 @@ export class FakePaymentProvider implements PaymentProvider {
     amountTotal: 1499,
     currency: 'cad',
     livemode: false,
+    url: null,
   };
   /** Per PaymentIntent; an id with no entry returns null. */
   readonly chargeCapturedAt = new Map<string, Date | null>();
@@ -72,6 +73,7 @@ export class FakePaymentProvider implements PaymentProvider {
     retrievePaymentIntent: [],
   };
   private readonly sessionsByKey = new Map<string, { params: string; session: CheckoutSession }>();
+  private readonly urlBySession = new Map<string, string>();
   private sessionCount = 0;
   private eventCount = 0;
 
@@ -126,6 +128,7 @@ export class FakePaymentProvider implements PaymentProvider {
     const url =
       this.options.checkoutUrl?.(sessionId) ?? `https://checkout.stripe.test/c/pay/${sessionId}`;
     const session = { sessionId, url };
+    this.urlBySession.set(sessionId, url);
     this.sessionsByKey.set(input.idempotencyKey, { params, session });
     return session;
   }
@@ -137,7 +140,9 @@ export class FakePaymentProvider implements PaymentProvider {
 
   async retrieveCheckout(sessionId: string): Promise<CheckoutSessionDetails> {
     this.recorded.retrieveCheckout.push(sessionId);
-    return this.retrieveResult;
+    // Like Stripe, an open session comes back with the url it was created with.
+    const url = this.urlBySession.get(sessionId);
+    return url === undefined ? this.retrieveResult : { ...this.retrieveResult, url };
   }
 
   async verifyWebhook(rawBody: Buffer, signature: string): Promise<ProviderEvent> {
