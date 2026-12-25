@@ -65,4 +65,17 @@ describe('check-email page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
   });
+
+  it('uses the Matted design: no lift, no bold, sand help panel, quiet button', () => {
+    const { container } = render(<CheckEmailPage />);
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.eyebrow')).toBeNull();
+    expect(container.querySelector('.shadow-lift')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(
+      'font-home-display',
+      'font-light',
+    );
+    expect(screen.getByText('Nothing arrived?').parentElement).toHaveClass('bg-sand');
+    expect(screen.getByRole('button', { name: 'Send a new link' })).toHaveClass('border-ink');
+  });
 });

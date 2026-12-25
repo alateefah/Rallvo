@@ -2,10 +2,13 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Field } from '@/components/organizer/gallery/field';
+import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
+import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
+import { Notice } from '@/components/organizer/gallery/notice';
+import { TextInput } from '@/components/organizer/gallery/text-input';
+import { GALLERY_LINK } from '@/components/landing/home-styles';
+
 import {
   EMAIL_PATTERN,
   rememberSignInEmail,
@@ -40,16 +43,14 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col gap-5 px-6 py-10">
-        <p className="eyebrow text-coral-ink">For organizers</p>
-        <h1 className="text-[30px] font-bold leading-9">Sign in to plan an outing</h1>
+    <div className="flex flex-1 flex-col px-6 py-10">
+      <form onSubmit={onSubmit} noValidate className={`flex flex-col gap-5 p-6 ${CARD_CLASS}`}>
+        <h1 className={TITLE_CLASS}>Sign in to plan an outing</h1>
         <p className="text-base leading-6 text-slate">
           We&apos;ll email you a sign-in link. No password needed.
         </p>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
+        <Field id="email" label="Email">
+          <TextInput
             id="email"
             name="email"
             type="email"
@@ -60,24 +61,24 @@ export default function SignInPage() {
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'email-error' : undefined}
           />
-        </div>
+        </Field>
         {error && (
-          <Alert id="email-error" role="alert">
+          <Notice id="email-error" role="alert">
             {error}
-          </Alert>
+          </Notice>
         )}
-        <Button type="submit" disabled={pending}>
+        <GalleryButton type="submit" disabled={pending}>
           {pending ? 'Sending…' : 'Email me a sign-in link'}
-        </Button>
+        </GalleryButton>
         <p className="text-[13px] leading-5 text-slate">
           Only the organizer who pays needs an account. Other adults join from an invitation,
           without signing up.
         </p>
       </form>
-      <p className="px-6 py-5 text-[13px] text-slate">
+      <p className="py-5 text-[13px] text-slate">
         Trouble signing in?{' '}
         <a
-          className="inline-flex min-h-11 items-center font-bold underline"
+          className={`inline-flex min-h-11 items-center font-medium ${GALLERY_LINK}`}
           href="mailto:hello@rallvo.com"
         >
           hello@rallvo.com

@@ -8,3 +8,6 @@ export const CARD_CLASS = 'rounded-sm bg-card shadow-lift';
 
 export const BUTTON_DISABLED_CLASS =
   'disabled:bg-mist disabled:text-slate disabled:border-mist disabled:cursor-not-allowed disabled:opacity-100';
+
+export const TITLE_CLASS =
+  'font-home-display font-light text-[clamp(1.75rem,1.2vw+1.3rem,2.125rem)] leading-tight text-ink';

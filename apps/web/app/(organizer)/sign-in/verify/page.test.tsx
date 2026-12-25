@@ -136,4 +136,39 @@ describe('verify page', () => {
     const alert = await screen.findByRole('alert');
     expect(screen.getByLabelText('Your name')).toHaveAttribute('aria-describedby', alert.id);
   });
+
+  it('name step uses the Matted card design with an svg check, not a glyph', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { nameRequired: true }));
+    const { container } = render(<VerifyPage />);
+    await screen.findByLabelText('Your name');
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.eyebrow')).toBeNull();
+    expect(container.querySelectorAll('.shadow-lift')).toHaveLength(1);
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.textContent).not.toContain('✓');
+    expect(screen.getByText('Email confirmed')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(
+      'font-home-display',
+      'font-light',
+    );
+  });
+
+  it('expired and error states are plain with the display title', async () => {
+    window.history.replaceState(null, '', '/sign-in/verify');
+    const { container } = render(<VerifyPage />);
+    const h = await screen.findByRole('heading', { name: 'This link has expired.' });
+    expect(h).toHaveClass('font-home-display', 'font-light');
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.shadow-lift')).toBeNull();
+  });
+
+  it('error state is plain: notice and Try again, no lift', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { container } = render(<VerifyPage />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('bg-coral-tint');
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute('type', 'button');
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.shadow-lift')).toBeNull();
+  });
 });
