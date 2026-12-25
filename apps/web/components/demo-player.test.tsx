@@ -98,7 +98,9 @@ describe('DemoPlayer', () => {
       }
     }
     for (const name of ['Back', 'Next']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('aria-disabled:hover:bg-transparent');
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        'aria-disabled:hover:bg-transparent',
+      );
     }
     expect(screen.getByTestId('progress')).toHaveClass('font-home-mono');
     expect(screen.getByTestId('story-clock')).toHaveClass('font-home-mono');

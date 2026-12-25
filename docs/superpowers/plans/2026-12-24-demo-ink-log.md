@@ -108,8 +108,8 @@ changes table and Decided section are the source of every value below). Mockup s
 - [ ] **Step 4: Keep the player compiling:** in `demo-player.tsx` render
       `` `${child.report}, ${child.reportAge}${child.askForUpdate ? '. Ask for an update.' : ''}` ``
       (or just `report` when `reportAge` is null) where `detail` was, and the timeline quote in curly
-      quotes after its text; update `demo-player.test.tsx` (`'Out of date · 25 min'` → `'Out of
-    date · 25 min ago'`, `'Earlier · Water park'` → `'Earlier: water park'`, the `report-*`
+      quotes after its text; update `demo-player.test.tsx` (`'Out of date · 25 min'` →
+      `'Out of date · 25 min ago'`, `'Earlier · Water park'` → `'Earlier: water park'`, the `report-*`
       strings) and `e2e/demo.spec.ts` (`/Out of date · 25 min ago/`). Task 3 replaces this rendering.
 - [ ] **Step 5: Run:** `pnpm --filter @rallvo/web test`, `pnpm --filter @rallvo/web typecheck` and
       `pnpm --filter @rallvo/web lint` → all clean.
