@@ -65,6 +65,26 @@ describe('SiteNav', () => {
   });
 });
 
+describe('SiteNav on /demo', () => {
+  it('home nav on the homepage keeps same-page section links and a quiet demo button', () => {
+    render(<SiteNav tone="home" />);
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '#pricing');
+    const demo = screen.getByRole('link', { name: 'Try the demo' });
+    expect(demo).not.toHaveAttribute('aria-current');
+    expect(demo).toHaveClass('bg-transparent');
+  });
+  it('current="demo" points section links at the homepage and marks the demo link current', () => {
+    render(<SiteNav tone="home" current="demo" />);
+    expect(screen.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/#pricing');
+    const demo = screen.getByRole('link', { name: 'Try the demo' });
+    expect(demo).toHaveAttribute('aria-current', 'page');
+    expect(demo).toHaveClass('bg-ink', 'text-cream');
+    expect(demo).not.toHaveClass('bg-transparent');
+    expect(demo.className).toContain('focus-visible:outline-coral-ink');
+  });
+});
+
 describe('home tone', () => {
   it('every link in the home nav and footer has the coral-ink focus outline', () => {
     const { container } = render(

@@ -25,7 +25,8 @@ Tokens live in `apps/web/tailwind.config.ts`. This file explains how to use them
   the stale threshold (15 minutes in the demo) is marked "Out of date".
 - **Never show a non-answer as a "no".** "Awaiting response" is its own state.
 - Mobile-first web/PWA. Every screen is designed at **390 px wide** first. On desktop it is the same
-  content, centred, with a maximum width of about 640 px for app screens.
+  content, centred, with a maximum width of about 640 px for app screens. `/demo` is a two-column
+  marketing page, so the 640 px width does not apply to it.
 
 ## 3. Colour
 
@@ -53,11 +54,12 @@ failures.
 Ink opacity on light backgrounds is **at least `ink/75`**. White on ink is **at least `white/70`**.
 Lower values fail contrast.
 
-### 3.1 Gallery surfaces (homepage)
+### 3.1 Gallery surfaces (homepage and `/demo`)
 
-The homepage uses the **Gallery** direction (approved 2026-12-24, see §9): a light cream page with
+The homepage and `/demo` use the **Gallery** direction (approved 2026-12-24, see §9): a light cream page with
 hairline rules, the outing card on a matted resort photograph, one `sand` panel and one ink band
-(contact). App screens keep today's palette.
+(contact). On `/demo` the one shadowed card is the Children/People card and the one ink band is
+the Activity panel. App screens keep today's palette.
 
 | Token         | Hex       | Use                                                      | Contrast                                           |
 | ------------- | --------- | -------------------------------------------------------- | -------------------------------------------------- |
@@ -68,29 +70,32 @@ hairline rules, the outing card on a matted resort photograph, one `sand` panel 
 | `ink-soft`    | `#2F4943` | Body text                                                | 9.33:1 on `cream`, 8.00:1 on `sand`                |
 | `muted`       | `#5B6B66` | Labels, captions, secondary text                         | 5.38:1 on `cream`, 4.61:1 on `sand`                |
 | `on-ink`      | `#DCE5E1` | Body text on the ink band                                | 10.30:1 on `ink`                                   |
+| `on-ink-soft` | `#B9C8C2` | Secondary text on the ink band (`/demo` Activity panel)  | 7.63:1 on `ink`                                    |
 | `coral-ink`   | `#C33613` | Link underlines and the focus ring on light grounds      | 5.21:1 on `cream`; not for text on `sand` (4.47:1) |
 | `coral-light` | `#F3947D` | Link underline and focus ring on the ink band            | 5.89:1 on `ink`                                    |
 
 Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The out-of-date row is the
 §5 style: `stale` on `stale-tint` (6.75:1) with the dashed `stale-border`. One soft card shadow is allowed on
-the photo mat, the outing card and the contact form card, nowhere else.
+the photo mat, the outing card, the contact form card and, on `/demo`, the Children/People card,
+nowhere else.
 
 ## 4. Type, spacing, shape
 
-- **Fonts** (homepage now; other screens move over as their mockups are approved, and keep Arial
+- **Fonts** (homepage and `/demo` now; other screens move over as their mockups are approved, and keep Arial
   until then):
   - **Sentient Light (300)** for headings, children's names, the price and figures; Regular (400)
     only where a size needs it. Never bold: hierarchy comes from size and colour.
   - **Hanken Grotesk** for everything else: 400 body, 500 labels, emphasis and buttons. No 700.
   - **IBM Plex Mono 400** only for report ages and times ("2 min ago", "Out of date"). This is the
-    product's signature detail: every report age uses it.
+    product's signature detail: every report age uses it. On `/demo` it also sets the story clock
+    and the step counter ("Step 4 of 12"), which are times and positions in the story.
   - Hanken Grotesk and Plex Mono load with `next/font/google`. Sentient (Fontshare, ITF Free Font
     License) is downloaded at build time (an uncached step, checksums pinned) into a git-ignored
     folder and loaded with a CSS `@font-face`; its files are never committed (the licence forbids
     publishing them) and never modified. A failed download fails production builds; elsewhere the
     build continues and headings fall back to Georgia.
 - **Sizes:**
-  - page title 26–30 px (48–92 px fluid for the homepage headline);
+  - page title 26–30 px (48–92 px fluid for the homepage headline, 32–48 px fluid on `/demo`);
   - section title 32–56 px fluid on the homepage, 16–22 px in the app;
   - body 16–17 px, line height 1.6;
   - small text 13–14 px, never below 12 px.
@@ -100,13 +105,14 @@ the photo mat, the outing card and the contact form card, nowhere else.
 - **Touch targets:** at least 44 px tall. Primary buttons are 48 px with a **4 px radius**.
 - **Radius:** buttons and badges-with-text 4 px, inputs 0–4 px, cards and panels 0–4 px. Only status
   dots and avatars are fully round. Sections are separated by 1 px rules, not floating cards.
-- **Shadows:** on the homepage only the one soft card shadow (§3.1); no other shadows.
+- **Shadows:** on the homepage only the one soft card shadow, and on `/demo` only the Children/People card
+  (§3.1); no other shadows.
 - **Spacing:** a 4 px base. Screen padding is 20–24 px on phones.
 - **Forms:** every input has a visible `<label>`. Errors are shown inline in `coral-deep` on
   `coral-tint`, with `role="alert"`, and say what to do next. On the homepage the form sits in a
   white card on the ink band: underline-only fields (1 px `line` bottom border), the same light
   error styles (sent: `teal-deep` on `teal-tint`), 4 px radius, and a 2 px `coral-ink` focus ring.
-- **Scope:** the font, label and radius rules above apply to the homepage now. Other screens keep
+- **Scope:** the font, label and radius rules above apply to the homepage and `/demo` now. Other screens keep
   their current look (Arial, the `.eyebrow` class) until their own mockups are approved.
 
 ## 5. Status language and badges
@@ -118,7 +124,7 @@ lightness, and the stale state adds an icon and a dashed border, so nothing reli
 | ------------------------- | --------------------------------------- | -------------------------------------------------- |
 | With an adult (recent)    | "With <adult>" / "With you and <adult>" | `teal-tint` / `teal-deep`                          |
 | Current sighting          | "<adult> can see her/him"               | `coral-tint` / `coral-deep`                        |
-| Out of date (≥ threshold) | "Out of date · <age>" + clock icon      | `stale-tint` / `stale`, dashed `stale-border` card |
+| Out of date (≥ threshold) | "Out of date · <age> ago" + clock icon  | `stale-tint` / `stale`, dashed `stale-border` card |
 | No report                 | "No update yet"                         | `mist` / `slate`                                   |
 | Hasn't answered a request | "No reply yet" (never shown as a no)    | `mist` / `slate`, italic                           |
 | Outing not paid           | "Not paid"                              | `mist` / `slate`                                   |
@@ -169,3 +175,4 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22        | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
 | Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
 | Homepage redesign: Gallery direction (Hallmark, option A), type, labels and radius rules            | Approved 2026-12-24        | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |
+| Demo page: Ink log (Hallmark, option B)                                                             | Approved 2026-12-24        | https://claude.ai/artifact/XvPTDWnz1qhU7qjp4MhA8D |

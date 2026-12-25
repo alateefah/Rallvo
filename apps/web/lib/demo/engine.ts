@@ -8,7 +8,7 @@
  * - typed notes never change a card: only the tapped reply and its structured place do;
  * - an adult who hasn't replied is "No reply yet", never a no.
  */
-import { STALE_AFTER_MINUTES, formatAge, formatAgo } from '../whereabouts';
+import { STALE_AFTER_MINUTES, formatAgo } from '../whereabouts';
 import type { ChildReport, DemoOuting, DemoStep, QuestionReply, UpdateReply } from './types';
 
 const MINUTE_MS = 60_000;
@@ -29,7 +29,7 @@ export const UPDATE_REPLY_LABELS: Record<UpdateReply, string> = {
   at_meeting_point: 'At the meeting point',
 };
 
-/** Drives the colour of a badge or timeline dot (see docs/DESIGN.md §5). */
+/** Drives the badge colour (see docs/DESIGN.md §5). */
 export type Tone = 'with' | 'seen' | 'stale' | 'none';
 
 export interface ChildCard {
@@ -38,8 +38,12 @@ export interface ChildCard {
   age: number;
   badge: string;
   tone: Tone;
-  /** Who reported what, where and how long ago. */
-  detail: string;
+  /** Who reported what and where, e.g. "Aunt Maya can see her, by the steps". */
+  report: string;
+  /** "just now", "25 min ago"; null when there is no report. */
+  reportAge: string | null;
+  /** True when the report is out of date, so the screen adds "Ask for an update.". */
+  askForUpdate: boolean;
 }
 
 export interface ReplyRow {
@@ -75,6 +79,8 @@ export interface TimelineEntry {
   id: string;
   clock: string;
   text: string;
+  /** A typed note, shown on its own line under the text. */
+  quote: string | null;
   tone: Tone;
 }
 
@@ -107,6 +113,29 @@ export function storyClock(start: DemoOuting['start'], minutes: number): string 
   const minute = total % 60;
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   return `${hour12}:${String(minute).padStart(2, '0')} ${hour24 < 12 ? 'am' : 'pm'}`;
+}
+
+/**
+ * Every place and setting the scenarios use, in the scenarios' spelling. A new
+ * place must be added here on purpose (a test pins this list).
+ */
+export const KNOWN_PLACES: readonly string[] = [
+  'By the fountain',
+  'By the steps',
+  'Courtyard',
+  'Outdoor pool',
+  'Outdoor pool, by the steps',
+  'Room 214',
+  'Wave pool',
+  'Water park',
+  'Back at the hotel',
+  'Main gate',
+  'Main stage',
+];
+
+/** A place that follows a comma or a colon starts in lower case: "by the steps". */
+export function placeAfterComma(place: string): string {
+  return place.charAt(0).toLowerCase() + place.slice(1);
 }
 
 const isYou = (name: string) => name === 'You';
@@ -174,7 +203,7 @@ function childCard(child: ChildState, now: number): ChildCard {
     badge = 'No update yet';
     tone = 'none';
   } else if (!isFresh(report.at, now)) {
-    badge = `Out of date · ${formatAge(report.at * MINUTE_MS, now * MINUTE_MS)}`;
+    badge = `Out of date · ${ago(report.at, now)}`;
     tone = 'stale';
   } else if (report.kind === 'can_see') {
     badge = reportPhrase(report, pronoun, true);
@@ -185,14 +214,32 @@ function childCard(child: ChildState, now: number): ChildCard {
     tone = 'none';
   }
 
-  if (!report) return { id, name, age, badge, tone, detail: 'No update yet in this outing' };
-  const place = report.place ? ` · ${report.place}` : '';
+  if (!report) {
+    return {
+      id,
+      name,
+      age,
+      badge,
+      tone,
+      report: 'No update yet in this outing',
+      reportAge: null,
+      askForUpdate: false,
+    };
+  }
+  const place = report.place ? `, ${placeAfterComma(report.place)}` : '';
   // A "with" report whose adult has since said "No longer with me" is past, however recent.
   const ended = report.kind === 'with' && !child.withAdults.some((w) => w.by === report.by);
-  const detail = isFresh(report.at, now)
-    ? `${reportPhrase(report, pronoun, !ended)}${place} · ${ago(report.at, now)}`
-    : `${reportPhrase(report, pronoun, false)}${place} · ${ago(report.at, now)}. Ask for an update.`;
-  return { id, name, age, badge, tone, detail };
+  const fresh = isFresh(report.at, now);
+  return {
+    id,
+    name,
+    age,
+    badge,
+    tone,
+    report: `${reportPhrase(report, pronoun, fresh && !ended)}${place}`,
+    reportAge: ago(report.at, now),
+    askForUpdate: !fresh,
+  };
 }
 
 function replyTone(step: DemoStep): Tone {
@@ -205,8 +252,6 @@ function replyTone(step: DemoStep): Tone {
   if (step.kind === 'update_reply') return step.reply === 'not_me' ? 'none' : 'with';
   return 'none';
 }
-
-const quoted = (note: string | undefined) => (note ? ` · “${note}”` : '');
 
 /** The demo after the first `count` steps have played (0 = the starting state). */
 export function viewAt(outing: DemoOuting, count: number): DemoView {
@@ -233,8 +278,9 @@ export function viewAt(outing: DemoOuting, count: number): DemoView {
           id: `${prefix}-${i}`,
           clock: clock(report.at),
           text: `${sentence(report.by, report.kind === 'with' ? 'with_me' : 'can_see', child)}${
-            report.place ? ` · ${report.place}` : ''
+            report.place ? `, ${placeAfterComma(report.place)}` : ''
           }`,
+          quote: null,
           tone: report.kind === 'with' ? 'with' : 'seen',
         }),
       );
@@ -250,8 +296,8 @@ export function viewAt(outing: DemoOuting, count: number): DemoView {
   const statuses = new Map<string, { label: string; tone: Tone; note: string | null }>();
 
   for (const [index, step] of steps.entries()) {
-    const entry = (text: string, tone: Tone) =>
-      timeline.push({ id: `step-${index}`, clock: clock(step.at), text, tone });
+    const entry = (text: string, tone: Tone, quote: string | null = null) =>
+      timeline.push({ id: `step-${index}`, clock: clock(step.at), text, quote, tone });
 
     switch (step.kind) {
       case 'ask': {
@@ -276,8 +322,9 @@ export function viewAt(outing: DemoOuting, count: number): DemoView {
         // Saw them earlier, Not with me, Checking, Unable to check: no new report on the card.
         // Typed notes go to the timeline only, never onto the card.
         entry(
-          `${sentence(step.by, step.reply, child.name)}${place ? ` · ${place}` : ''}${quoted(step.note)}`,
+          `${sentence(step.by, step.reply, child.name)}${place ? `, ${placeAfterComma(place)}` : ''}`,
           replyTone(step),
+          step.note ?? null,
         );
         break;
       }
@@ -302,7 +349,7 @@ export function viewAt(outing: DemoOuting, count: number): DemoView {
       case 'update_reply': {
         const label = UPDATE_REPLY_LABELS[step.reply];
         statuses.set(step.by, { label, tone: replyTone(step), note: step.note ?? null });
-        entry(`${step.by}: ${label}${quoted(step.note)}`, replyTone(step));
+        entry(`${step.by}: ${label}`, replyTone(step), step.note ?? null);
         break;
       }
       case 'note':
@@ -312,7 +359,8 @@ export function viewAt(outing: DemoOuting, count: number): DemoView {
         timeline.push({
           id: `step-${index}`,
           clock: '',
-          text: `Earlier · ${moment.setting}`,
+          text: `Earlier: ${placeAfterComma(moment.setting)}`,
+          quote: null,
           tone: 'none',
         });
         // Later the same day: a new moment with its own starting reports.

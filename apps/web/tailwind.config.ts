@@ -36,6 +36,7 @@ export default {
         'ink-soft': '#2F4943',
         muted: '#5B6B66',
         'on-ink': '#DCE5E1',
+        'on-ink-soft': '#B9C8C2',
         mist: '#E6E8E6',
         // Borders. `line` is for interactive controls (3:1 on white and cream); `line-soft` is
         // decorative only (dividers, cards).
