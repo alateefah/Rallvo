@@ -85,6 +85,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message: this.clientMessage(exception, status, redactor.replaceUrl),
       ...this.clientCode(exception, status),
       ...this.clientFields(exception, status),
+      ...this.clientRetryAfter(exception, status),
       path,
       // Set by the logging middleware; lets a user's error report be matched to its log line.
       requestId: (request as Request & { id?: unknown }).id,
@@ -109,6 +110,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return allowed ? { code } : {};
     }
     return field === 'start' || field === 'end' ? { code, field } : { code };
+  }
+
+  /** `retryAfterSeconds` (whole seconds, or null for a hard cap) of a 429 `reminder_limit`, and nothing else. */
+  private clientRetryAfter(
+    exception: unknown,
+    status: number,
+  ): { retryAfterSeconds?: number | null } {
+    if (status !== HttpStatus.TOO_MANY_REQUESTS || !(exception instanceof HttpException)) return {};
+    const body = exception.getResponse();
+    if (typeof body !== 'object' || body === null) return {};
+    const { code, retryAfterSeconds } = body as { code?: unknown; retryAfterSeconds?: unknown };
+    if (code !== 'reminder_limit') return {};
+    if (retryAfterSeconds === null) return { retryAfterSeconds: null };
+    return typeof retryAfterSeconds === 'number' && Number.isInteger(retryAfterSeconds)
+      ? { retryAfterSeconds }
+      : {};
   }
 
   /** Per-field messages of a 400 (the contact form), only when it is a plain map of short keys to strings. */

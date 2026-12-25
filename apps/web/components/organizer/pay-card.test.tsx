@@ -214,10 +214,10 @@ describe('PayCard', () => {
     expect(screen.getByRole('button', { name: 'Cancel checkout' })).toBeInTheDocument();
   });
 
-  it('says coordination opens at the start only while the start is ahead', () => {
+  it('never says coordination opens at the start time', () => {
     const hour = 3_600_000;
     const { unmount } = render(<PayCard outing={makeOuting()} onChanged={onChanged} />);
-    expect(screen.getByText(/Coordination opens at the start time\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Coordination opens at the start time/)).not.toBeInTheDocument();
     unmount();
     render(
       <PayCard

@@ -10,7 +10,7 @@ import { GuestSessionsService } from '../group/guest-sessions.service';
 import { PUSH_PROVIDER, type PushProvider } from '../integrations/push/push-provider';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotifyOwner } from './dto/notify-owner.dto';
-import type { PushAttempt } from './dto/push-outcome.dto';
+import type { PushAttempt, PushOutcome } from './dto/push-outcome.dto';
 import type { SaveSubscriptionDto } from './dto/save-subscription.dto';
 import { validateSubscription } from './domain/endpoint';
 import {
@@ -98,27 +98,53 @@ export class NotificationsService {
 
     // The person may have been removed, left, or replaced the subscription meanwhile. Only a row
     // that is still the same id and endpoint is touched; otherwise nothing is written.
-    const outcome = await this.prisma.$transaction(async (tx) => {
-      await this.group.lockOuting(tx, owner.outingId);
-      const now = this.now();
+    let outcome: PushOutcome | null;
+    if (sent.outcome === 'gone') {
+      outcome = (await this.handleGone(sub)) ? 'gone' : null;
+    } else {
+      outcome = await this.prisma.$transaction(async (tx) => {
+        await this.group.lockOuting(tx, owner.outingId);
+        const now = this.now();
+        const current = await tx.pushSubscription.findFirst({
+          where: { id: sub.id, endpoint: sub.endpoint },
+        });
+        if (!current) return null;
+        if (sent.outcome === 'sent') {
+          await tx.pushSubscription.update({
+            where: { id: current.id },
+            data: { testSentAt: now },
+          });
+          this.log('push.test_sent', owner);
+        } else {
+          this.log('push.test_failed', owner, { statusCode: sent.statusCode });
+        }
+        return sent.outcome;
+      });
+    }
+    if (outcome === 'gone') throw subscriptionGone();
+    if (outcome === 'failed') throw pushFailed();
+  }
+
+  /**
+   * A send came back "gone": under the outing lock, if the row is still the same id and endpoint,
+   * delete it and reset that person to not_confirmed. Returns whether anything was removed.
+   */
+  async handleGone(sub: PushSubscription): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.group.lockOuting(tx, sub.outingId);
       const current = await tx.pushSubscription.findFirst({
         where: { id: sub.id, endpoint: sub.endpoint },
       });
-      if (!current) return null;
-      if (sent.outcome === 'sent') {
-        await tx.pushSubscription.update({ where: { id: current.id }, data: { testSentAt: now } });
-        this.log('push.test_sent', owner);
-      } else if (sent.outcome === 'gone') {
-        await tx.pushSubscription.delete({ where: { id: current.id } });
-        await this.setStatus(tx, owner, 'not_confirmed', null);
-        this.log('push.gone', owner);
-      } else {
-        this.log('push.test_failed', owner, { statusCode: sent.statusCode });
-      }
-      return sent.outcome;
+      if (!current) return false;
+      await tx.pushSubscription.delete({ where: { id: current.id } });
+      const owner: NotifyOwner =
+        current.memberId === null
+          ? { kind: 'organizer', outingId: current.outingId }
+          : { kind: 'member', outingId: current.outingId, memberId: current.memberId };
+      await this.setStatus(tx, owner, 'not_confirmed', null);
+      this.log('push.gone', owner);
+      return true;
     });
-    if (outcome === 'gone') throw subscriptionGone();
-    if (outcome === 'failed') throw pushFailed();
   }
 
   async confirm(owner: NotifyOwner): Promise<void> {

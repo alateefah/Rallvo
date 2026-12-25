@@ -314,3 +314,130 @@ export interface GuestOutingResponse {
   notifications: NotificationsSelf | null;
   manage: GroupResponse | null; // co-organizer only
 }
+
+// ---- Phase 3: coordination ----
+export const FRESH_MINUTES = 15;
+export const PLACE_MAX = 60;
+export const QUESTION_TEXT_MAX = 140;
+export const OBSERVED_MINUTES = [5, 10, 15, 30, 60] as const;
+
+export const REPORT_KINDS = ['with_me', 'can_see', 'saw_earlier', 'no_longer'] as const;
+export type ReportKindValue = (typeof REPORT_KINDS)[number];
+export const REPLY_KINDS = [
+  'with_me',
+  'can_see',
+  'saw_earlier',
+  'not_with_me',
+  'checking',
+  'unable',
+] as const;
+export type ReplyKindValue = (typeof REPLY_KINDS)[number];
+export const QUESTION_OUTCOMES = ['resolved', 'unresolved', 'canceled'] as const;
+export type QuestionOutcomeValue = (typeof QUESTION_OUTCOMES)[number];
+export type QuestionStatusValue = 'open' | QuestionOutcomeValue;
+
+export const ORGANIZER_PARTICIPANT_ID = 'organizer';
+
+export interface ParticipantRef {
+  participantId: string;
+  displayName: string;
+  left: boolean;
+}
+export interface StatementView {
+  id: string;
+  source: 'report' | 'reply';
+  by: ParticipantRef;
+  kind: ReportKindValue | ReplyKindValue;
+  place: string | null;
+  observedAt: string | null;
+  at: string;
+  receivedAt: string;
+  late: boolean;
+  questionId: string | null;
+}
+export type ChildState = 'with' | 'seen' | 'earlier' | 'stale' | 'unclaimed' | 'none';
+export interface ChildStatus {
+  id: string;
+  name: string;
+  ageRange: AgeRangeValue | null;
+  state: ChildState;
+  withNow: { participantId: string; displayName: string; since: string }[];
+  latest: StatementView | null;
+  others: StatementView[];
+  othersMore: number;
+  recent: StatementView[];
+  openQuestionId: string | null;
+  viewerCanEndClaim: boolean;
+}
+export interface QuestionParticipant {
+  by: ParticipantRef;
+  latest: StatementView | null;
+}
+export type TimelineEntry =
+  | { kind: 'asked'; at: string; by: ParticipantRef; text: string | null }
+  | { kind: 'reply'; at: string; by: ParticipantRef; reply: StatementView }
+  | { kind: 'reminder'; at: string; by: ParticipantRef; recipientCount: number }
+  | {
+      kind: 'closed';
+      at: string;
+      by: ParticipantRef;
+      outcome: QuestionOutcomeValue;
+      sortedWith: string | null;
+    };
+export interface QuestionView {
+  id: string;
+  childId: string;
+  childName: string;
+  askedBy: ParticipantRef;
+  text: string | null;
+  status: QuestionStatusValue;
+  createdAt: string;
+  closedAt: string | null;
+  asked: QuestionParticipant[];
+  repliedCount: number;
+  askedCount: number;
+  remindableCount: number;
+  remindersLeft: number;
+  remindRetryAfterSeconds: number | null;
+  canMarkSorted: boolean;
+  viewerCanCancel: boolean;
+  timeline: TimelineEntry[];
+}
+export interface CoordinationResponse {
+  serverNow: string;
+  open: boolean;
+  closedReason: GroupClosedReason | null;
+  viewer: { participantId: string; displayName: string; canCancelAny: boolean };
+  participants: { id: string; displayName: string; role: 'organizer' | MemberRoleValue }[];
+  children: ChildStatus[];
+  questions: QuestionView[];
+}
+
+export interface ReportBody {
+  childId: string;
+  kind: ReportKindValue;
+  place?: string;
+  observedMinutesAgo?: (typeof OBSERVED_MINUTES)[number];
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface QuestionBody {
+  childId: string;
+  text?: string;
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface ReplyBody {
+  kind: ReplyKindValue;
+  place?: string;
+  observedMinutesAgo?: (typeof OBSERVED_MINUTES)[number];
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface ReminderBody {
+  clientRef: string;
+}
+export interface CloseBody {
+  outcome: QuestionOutcomeValue;
+  clientRef: string;
+}

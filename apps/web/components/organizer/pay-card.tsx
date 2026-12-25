@@ -45,7 +45,6 @@ export function PayCard({
   const price = formatCad(GROUP_PASS.amountMinor);
   // Pay stays open after the start; only an ended outing can't be paid for.
   const ended = new Date(outing.endsAt).getTime() <= Date.now();
-  const startAhead = new Date(outing.startsAt).getTime() > Date.now();
 
   // Back from Stripe can restore this page from the back/forward cache with the button
   // still pending. Make it usable again.
@@ -160,7 +159,6 @@ export function PayCard({
       </p>
       <p className="text-sm leading-[21px] text-slate">
         Covers this outing&apos;s dates. After paying you can invite adults and add children.
-        {startAhead ? ' Coordination opens at the start time.' : null}
       </p>
       {ended ? (
         <Notice>

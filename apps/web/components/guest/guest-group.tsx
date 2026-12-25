@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { AGE_RANGES } from '@rallvo/shared';
 import type { GroupResponse, GuestOutingResponse } from '@rallvo/shared';
+import { CoordinationDashboard } from '@/components/coordination/coordination-dashboard';
 import { NotificationsCard } from '@/components/notifications/notifications-card';
 import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
@@ -59,7 +60,6 @@ export function GuestGroup({
   if (!outing) return null;
   const adults = data.adults ?? [];
   const children = data.children ?? [];
-  const notStarted = Date.now() < new Date(outing.startsAt).getTime();
   const props = manage
     ? { outingId, group: manage, call: guestCall, onChanged: onManageChanged }
     : null;
@@ -77,10 +77,10 @@ export function GuestGroup({
           {formatDateTime(outing.startsAt, outing.timeZone)} to{' '}
           {formatDateTime(outing.endsAt, outing.timeZone)} ({timeZoneLabel(outing.timeZone)})
         </p>
-        {notStarted && (
-          <p className="text-[15px] text-slate">Coordination opens at the start time.</p>
-        )}
       </section>
+
+      {/* Right after the outing title (h1 first), above the rest of the group. */}
+      <CoordinationDashboard call={apiFetch} outingId={outingId} hideWhenClosed />
 
       {data.notifications && (
         <NotificationsCard

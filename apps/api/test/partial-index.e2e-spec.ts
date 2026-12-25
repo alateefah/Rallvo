@@ -112,5 +112,17 @@ describe('database partial indexes', () => {
       await expect(make(m1.id, 'm1-b')).rejects.toMatchObject({ code: 'P2002' });
       await expect(make(m2.id, 'm2-a')).resolves.toBeDefined();
     });
+
+    it('allows only one open whereabouts question per child', async () => {
+      const mkChild = (name: string) => prisma.child.create({ data: { outingId, name } });
+      const c1 = await mkChild('Child one');
+      const c2 = await mkChild('Child two');
+      const ask = (childId: string, status: 'open' | 'resolved') =>
+        prisma.whereaboutsQuestion.create({ data: { outingId, childId, status } });
+      await ask(c1.id, 'open');
+      await expect(ask(c1.id, 'open')).rejects.toMatchObject({ code: 'P2002' });
+      await expect(ask(c1.id, 'resolved')).resolves.toBeDefined();
+      await expect(ask(c2.id, 'open')).resolves.toBeDefined();
+    });
   });
 });

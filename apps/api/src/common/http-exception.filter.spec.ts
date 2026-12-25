@@ -329,6 +329,35 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
+  describe('retryAfterSeconds', () => {
+    const run = (status: number, body: object) => {
+      const json = jest.fn();
+      new HttpExceptionFilter().catch(new HttpException(body, status), hostFor(json));
+      return json.mock.calls[0]?.[0] as Record<string, unknown>;
+    };
+
+    it('passes a whole number or null through on a 429 reminder_limit', () => {
+      expect(run(429, { message: 'x', code: 'reminder_limit', retryAfterSeconds: 120 })).toEqual(
+        expect.objectContaining({ code: 'reminder_limit', retryAfterSeconds: 120 }),
+      );
+      expect(run(429, { message: 'x', code: 'reminder_limit', retryAfterSeconds: null })).toEqual(
+        expect.objectContaining({ retryAfterSeconds: null }),
+      );
+    });
+
+    it('drops it for other codes, other statuses and non-integers', () => {
+      expect(
+        run(429, { message: 'x', code: 'too_many_actions', retryAfterSeconds: 5 }),
+      ).not.toHaveProperty('retryAfterSeconds');
+      expect(
+        run(409, { message: 'x', code: 'reminder_limit', retryAfterSeconds: 5 }),
+      ).not.toHaveProperty('retryAfterSeconds');
+      expect(
+        run(429, { message: 'x', code: 'reminder_limit', retryAfterSeconds: '5' }),
+      ).not.toHaveProperty('retryAfterSeconds');
+    });
+  });
+
   describe('error codes', () => {
     const bodyOf = (json: jest.Mock) => json.mock.calls[0]?.[0] as Record<string, unknown>;
 

@@ -94,14 +94,14 @@ test('an organizer invites an adult, approves them, adds a child and removes the
     await expect(page.getByText('Guardian: Sam')).toBeVisible();
 
     // Guest sees Mia.
-    await expect(guest.getByText('Mia')).toBeVisible(POLL_WAIT);
+    await expect(guest.getByText('Mia', { exact: true })).toBeVisible(POLL_WAIT);
 
     // Organizer removes Sam; the guest is told, and Mia needs a new guardian.
     await page.getByRole('button', { name: 'Remove Sam', exact: true }).click();
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(guest.getByText("You're no longer in this group.")).toBeVisible(POLL_WAIT);
     await expect(page.getByText('Choose a guardian')).toBeVisible();
-    await expect(page.getByText('Mia')).toBeVisible();
+    await expect(page.locator('#group').getByText('Mia', { exact: true })).toBeVisible();
   } finally {
     await guestContext.close();
   }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { OutingResponse, OutingPaymentItem } from '@rallvo/shared';
+import { CoordinationDashboard } from '@/components/coordination/coordination-dashboard';
 import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { Notice } from '@/components/organizer/gallery/notice';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
@@ -18,6 +19,7 @@ import {
   formatPaymentTime,
   timeZoneLabel,
 } from '@/lib/outing-format';
+import { useAuthedApi } from '@/lib/use-authed-api';
 import { useApiData } from '@/lib/use-api-data';
 
 const PAYMENT_LABEL: Record<OutingPaymentItem['status'], { text: string; className: string }> = {
@@ -31,6 +33,7 @@ const PAYMENT_LABEL: Record<OutingPaymentItem['status'], { text: string; classNa
 
 export default function OutingPage() {
   const { id } = useParams<{ id: string }>();
+  const call = useAuthedApi();
   const { data: outing, error, loading, reload } = useApiData<OutingResponse>(`/outings/${id}`);
 
   const editable =
@@ -90,6 +93,9 @@ export default function OutingPage() {
 
             <PayCard outing={outing} onChanged={reload} />
             <DeleteDraft outing={outing} />
+            {outing.isPaid && ['scheduled', 'active', 'completed'].includes(outing.status) && (
+              <CoordinationDashboard call={call} outingId={outing.id} />
+            )}
             <GroupSection outingId={outing.id} />
 
             {outing.payments.length > 0 && (

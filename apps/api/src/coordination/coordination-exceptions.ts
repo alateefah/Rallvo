@@ -1,0 +1,46 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+} from '@nestjs/common';
+
+export const notFound = () =>
+  new NotFoundException({ message: 'Not found in this group.', code: 'not_found' });
+export const notWithChild = () =>
+  new ConflictException({
+    message: "You can't end a claim you haven't made.",
+    code: 'not_with_child',
+  });
+export const questionClosed = () =>
+  new ConflictException({ message: 'This question is already closed.', code: 'question_closed' });
+export const notSortedYet = () =>
+  new ConflictException({
+    message: 'Someone needs to say they are with this child first.',
+    code: 'not_sorted_yet',
+  });
+export const cannotClose = () =>
+  new ForbiddenException({
+    message: "You can't close this question.",
+    code: 'cannot_close',
+  });
+export const tooManyQuestions = () =>
+  new HttpException(
+    { message: 'Too many questions. Try again soon.', code: 'too_many_questions' },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+export const reminderLimit = (retryAfterSeconds: number | null) =>
+  new HttpException(
+    {
+      message: 'A reminder was sent recently.',
+      code: 'reminder_limit',
+      retryAfterSeconds,
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+export const tooManyActions = () =>
+  new HttpException(
+    { message: 'Too many actions. Try again in a moment.', code: 'too_many_actions' },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
