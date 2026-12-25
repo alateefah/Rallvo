@@ -10,6 +10,7 @@ import { GalleryButton } from './gallery/gallery-button';
 import { CARD_CLASS, INPUT_CLASS, LOCKED_INPUT_CLASS } from './gallery/gallery-classes';
 import { TextInput } from './gallery/text-input';
 import { fromPickerDate, lastEndDay, todayInZone, toPickerDate } from './domain/when-dates';
+import { dayButtonLabel } from './domain/day-button-label';
 import { pickRange } from './domain/pick-range';
 import type { WhenFieldProps } from './when-field-types';
 
@@ -161,6 +162,7 @@ export function WhenField({
             today={today ? toPickerDate(today) : undefined}
             defaultMonth={today ? toPickerDate(value.startDate || today) : undefined}
             classNames={CALENDAR_CLASSES}
+            labels={{ labelDayButton: (date, modifiers) => dayButtonLabel(date, modifiers) }}
           />
           <div className="mt-4 grid grid-cols-1 gap-3 border-t border-rule pt-4 min-[380px]:grid-cols-2">
             <Field id="start-time" label="Start time">

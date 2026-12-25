@@ -58,12 +58,24 @@ function Harness({
 
 const trigger = () => document.getElementById('when') as HTMLButtonElement;
 const day = (n: number, month = 'December', year = 2026) =>
-  screen.getByRole('button', { name: new RegExp(`${month} ${n}(st|nd|rd|th), ${year}`) });
+  screen.getByRole('button', { name: new RegExp(`\\b${n} ${month} ${year}\\b`) });
 const open = async () => userEvent.click(trigger());
 
 beforeEach(() => mockMatchMedia(false));
 
 describe('WhenField', () => {
+  it('names every day button so it contains the visible day number as a whole word', async () => {
+    render(<Harness />);
+    await open();
+    const buttons = Array.from(document.querySelectorAll('#when-panel td button'));
+    expect(buttons.length).toBeGreaterThan(27);
+    for (const button of buttons) {
+      const visible = button.textContent ?? '';
+      const name = button.getAttribute('aria-label') ?? '';
+      expect(name.split(/[\s,]+/)).toContain(visible);
+    }
+  });
+
   it('is closed and empty by default', () => {
     render(<Harness />);
     expect(trigger()).toHaveTextContent('Start and end');

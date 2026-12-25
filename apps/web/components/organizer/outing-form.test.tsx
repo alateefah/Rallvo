@@ -42,10 +42,10 @@ async function setTime(user: User, id: 'start-time' | 'end-time', value: string)
   await user.type(input, value);
 }
 
-async function fillCreate(user: User, endDay = /January 16th/) {
+async function fillCreate(user: User, endDay = /\b16 January\b/) {
   await user.type(screen.getByLabelText('Outing name'), 'Palm Cove weekend');
   await openWhen(user);
-  await pickDay(user, /January 9th/);
+  await pickDay(user, /\b9 January\b/);
   await pickDay(user, endDay);
   await setTime(user, 'start-time', '10:00');
   await setTime(user, 'end-time', '18:00');
@@ -232,8 +232,8 @@ describe('OutingForm: fix round 1', () => {
     const user = userEvent.setup();
     render(<OutingForm mode="edit" outing={makeOuting()} now={NOW} />);
     await openWhen(user);
-    await pickDay(user, /January 9th/);
-    await pickDay(user, /January 11th/);
+    await pickDay(user, /\b9 January\b/);
+    await pickDay(user, /\b11 January\b/);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
@@ -279,8 +279,8 @@ describe('OutingForm: When field', () => {
     );
     expect(when()).toHaveTextContent('10:07 AM');
     await openWhen(user);
-    await pickDay(user, /January 9th/);
-    await pickDay(user, /January 11th/);
+    await pickDay(user, /\b9 January\b/);
+    await pickDay(user, /\b11 January\b/);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -293,7 +293,7 @@ describe('OutingForm: When field', () => {
     render(<OutingForm mode="create" now={NOW} />);
     await user.type(screen.getByLabelText('Outing name'), 'Palm Cove weekend');
     await openWhen(user);
-    await pickDay(user, /January 9th/);
+    await pickDay(user, /\b9 January\b/);
     await setTime(user, 'start-time', '10:00');
     await user.click(panel().getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
