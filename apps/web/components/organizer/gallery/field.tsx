@@ -1,9 +1,9 @@
 import type { FieldProps } from './types';
 
-export function Field({ id, label, hint, hintId, children }: FieldProps) {
+export function Field({ id, label, hint, hintId, labelId, children }: FieldProps) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
+      <label id={labelId} htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       {children}

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { settle, summarise } from './landing-checks';
-import { createOuting, signInAsNewOrganizer } from './organizer-helpers';
+import { createOuting, pickDays, signInAsNewOrganizer } from './organizer-helpers';
 
 type Size = { width: number; height: number };
 const PHONE: Size = { width: 390, height: 844 };
@@ -60,9 +60,7 @@ async function openWhenWithRange(page: Page): Promise<void> {
   await page.getByLabel('Outing name').fill('Check outing');
   await expect(page.getByLabel('Time zone')).not.toHaveValue('');
   await page.locator('#when').click();
-  const days = page.locator('#when-panel td button:not([disabled])');
-  await days.nth(2).click();
-  await days.nth(3).click();
+  await pickDays(page, 3, 4);
 }
 
 /** Counts elements with a box-shadow after moving the mouse away and blurring. */

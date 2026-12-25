@@ -23,6 +23,22 @@ export async function signInAsNewOrganizer(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/outings$/);
 }
 
+/**
+ * With the When panel open, taps the day `startAhead` days from now and then the day `endAhead`
+ * days from now, stepping to the next month when a day is not on screen (one month shows below
+ * 640px, and the last days of a month have few days left after them).
+ */
+export async function pickDays(page: Page, startAhead: number, endAhead: number): Promise<void> {
+  const panel = page.locator('#when-panel');
+  for (const ahead of [startAhead, endAhead]) {
+    const dayButton = panel.getByRole('button', { name: dayLabel(ahead) });
+    for (let i = 0; i < 2 && !(await dayButton.isVisible()); i++) {
+      await panel.getByRole('button', { name: 'Go to the Next Month' }).click();
+    }
+    await dayButton.click();
+  }
+}
+
 /** Creates an outing three days from now and returns its page URL path. */
 export async function createOuting(page: Page, name: string): Promise<string> {
   await page.getByRole('link', { name: 'New outing' }).click();
@@ -30,18 +46,10 @@ export async function createOuting(page: Page, name: string): Promise<string> {
   // The time zone is filled in after the page loads.
   await expect(page.getByLabel('Time zone')).not.toHaveValue('');
   await page.locator('#when').click();
-  const panel = page.locator('#when-panel');
-  const day = dayLabel(3);
-  // One month shows at 390px: step forward when the day is in the next month.
-  const dayButton = panel.getByRole('button', { name: day });
-  for (let i = 0; i < 2 && !(await dayButton.isVisible()); i++) {
-    await panel.getByRole('button', { name: 'Go to the Next Month' }).click();
-  }
-  await dayButton.click();
-  await dayButton.click();
+  await pickDays(page, 3, 3);
   await page.locator('#start-time').fill('10:00');
   await page.locator('#end-time').fill('16:00');
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await page.locator('#when-panel').getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Save outing' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   return new URL(page.url()).pathname;

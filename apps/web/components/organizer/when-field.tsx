@@ -125,7 +125,7 @@ export function WhenField({
         }
       }}
     >
-      <Field id="when" label="When" hint={hint} hintId={hintId}>
+      <Field id="when" label="When" labelId="when-label" hint={hint} hintId={hintId}>
         <button
           ref={triggerRef}
           type="button"
@@ -133,6 +133,7 @@ export function WhenField({
           disabled={locked}
           aria-expanded={showPanel}
           aria-controls="when-panel"
+          aria-labelledby="when-label when-summary"
           aria-describedby={describedBy}
           data-invalid={invalid ? 'true' : undefined}
           onClick={() => setOpen((o) => !o)}
@@ -144,7 +145,7 @@ export function WhenField({
           )}
         >
           <CalendarIcon />
-          <span className={cn(summary ? 'font-home-mono text-sm' : 'text-muted')}>
+          <span id="when-summary" className={cn(summary ? 'font-home-mono text-sm' : 'text-muted')}>
             {summary || 'Start and end'}
           </span>
         </button>

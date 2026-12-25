@@ -106,6 +106,24 @@ describe('WhenField', () => {
     expect(trigger()).toHaveFocus();
   });
 
+  it('names the trigger with the label and the summary', async () => {
+    const { unmount } = render(<Harness />);
+    expect(screen.getByRole('button', { name: 'When Start and end' })).toBe(trigger());
+    unmount();
+    render(
+      <Harness
+        initial={{
+          startDate: '2026-12-26',
+          startTime: '10:00',
+          endDate: '2026-12-28',
+          endTime: '16:00',
+        }}
+      />,
+    );
+    expect(trigger()).toHaveAccessibleName(/^When Sat 26 Dec/);
+    expect(trigger()).toHaveAccessibleName(/28 Dec/);
+  });
+
   describe('highlight matches the saved value', () => {
     const highlighted = () =>
       Array.from(document.querySelectorAll('#when-panel td[data-selected]')).map((td) =>

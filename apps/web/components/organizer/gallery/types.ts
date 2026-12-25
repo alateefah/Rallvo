@@ -6,6 +6,7 @@ export interface FieldProps {
   label: ReactNode;
   hint?: ReactNode;
   hintId?: string;
+  labelId?: string;
   children: ReactNode;
 }
 
