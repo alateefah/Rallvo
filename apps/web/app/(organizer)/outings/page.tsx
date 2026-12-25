@@ -1,45 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
 import { Alert } from '@/components/ui/alert';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
-import { textLink } from '@/components/organizer/page-bar';
-import { apiFetch } from '@/lib/api';
 import { formatRange, timeZoneLabel } from '@/lib/outing-format';
 import { useApiData } from '@/lib/use-api-data';
-import { useMe } from '@/lib/use-me';
 
 const card = 'flex flex-col gap-1.5 rounded-2xl border border-line-soft bg-white p-4';
 
 export default function OutingsPage() {
-  const router = useRouter();
-  const { organizer } = useMe();
   const { data: outings, error, loading } = useApiData<OutingResponse[]>('/outings');
   const now = new Date();
 
-  async function signOut() {
-    try {
-      await apiFetch('/auth/sign-out', { method: 'POST' });
-    } catch {
-      // Leave anyway: the sign-in page will show the right state.
-    }
-    router.replace('/sign-in');
-  }
-
   return (
     <div className="flex flex-col gap-3.5 px-5 py-4">
-      <div className="flex min-h-11 items-center justify-end text-sm text-slate">
-        {organizer && (
-          <span>
-            {organizer.name} ·{' '}
-            <button type="button" onClick={signOut} className={`${textLink} text-ink`}>
-              Sign out
-            </button>
-          </span>
-        )}
-      </div>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">My outings</h1>
         <Link

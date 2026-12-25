@@ -53,6 +53,7 @@ describe('organizer layout', () => {
       'href',
       'https://staging.rallvo.com',
     );
+    expect(screen.getByRole('link', { name: 'Rallvo home' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
@@ -70,6 +71,14 @@ describe('organizer layout', () => {
     env.ORGANIZER_APP_ENABLED = 'true';
     render(await OrganizerLayout({ children: <p>inner</p> }));
     expect(screen.getByText('inner')).toBeInTheDocument();
-    expect(screen.getByText('Rallvo')).toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rallvo')).not.toBeInTheDocument();
+  });
+
+  it('wraps in the home fonts on cream', async () => {
+    env.ORGANIZER_APP_ENABLED = 'true';
+    const { container } = render(await OrganizerLayout({ children: <p>inner</p> }));
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper).toHaveClass('font-home-sans', 'bg-cream');
   });
 });

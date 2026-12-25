@@ -85,6 +85,17 @@ describe('SiteNav on /demo', () => {
   });
 });
 
+describe('SiteNav homeLinks', () => {
+  it('points section links at the homepage with no aria-current', () => {
+    render(<SiteNav tone="home" homeLinks />);
+    expect(screen.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/#pricing');
+    const demo = screen.getByRole('link', { name: 'Try the demo' });
+    expect(demo).not.toHaveAttribute('aria-current');
+    expect(demo).toHaveClass('bg-transparent');
+  });
+});
+
 describe('home tone', () => {
   it('every link in the home nav and footer has the coral-ink focus outline', () => {
     const { container } = render(

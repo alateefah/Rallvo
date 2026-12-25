@@ -161,6 +161,6 @@ describe('checkout success page', () => {
     render(<SuccessPage />);
     await tick(0);
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn't find this outing/);
-    expect(screen.getByRole('link', { name: '← My outings' })).toHaveAttribute('href', '/outings');
+    expect(screen.getByRole('link', { name: 'My outings' })).toHaveAttribute('href', '/outings');
   });
 });

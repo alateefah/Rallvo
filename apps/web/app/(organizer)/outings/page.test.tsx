@@ -52,7 +52,8 @@ describe('My outings', () => {
       '/outings/new',
     );
     expect(screen.getByText(/Only you can see these outings/)).toBeInTheDocument();
-    expect(await screen.findByText(/Priya/)).toBeInTheDocument();
+    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Priya/)).not.toBeInTheDocument();
   });
 
   it('a refunded outing that kept its pass and has started is not "Not paid"', async () => {
