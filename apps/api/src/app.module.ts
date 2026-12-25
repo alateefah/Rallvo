@@ -10,6 +10,7 @@ import { ContactModule } from './contact/contact.module';
 import { GroupModule } from './group/group.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OutingsModule } from './outings/outings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -32,6 +33,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ContactModule,
     OutingsModule,
     GroupModule,
+    NotificationsModule,
     PaymentsModule,
   ],
 })

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { GroupAdult } from '@rallvo/shared';
+import type { ManagedAdult } from '@rallvo/shared';
 import { makeGroup } from '@/testing/group';
 import { AdultsList } from './adults-list';
 
@@ -16,14 +16,15 @@ beforeEach(() => {
 const adult = (
   id: string,
   displayName: string,
-  role: GroupAdult['role'] = 'guest',
-): GroupAdult => ({
+  role: ManagedAdult['role'] = 'guest',
+): ManagedAdult => ({
   id,
   displayName,
   role,
   approvedAt: '2026-12-26T10:00:00.000Z',
+  notifyStatus: 'not_confirmed',
 });
-const renderList = (adults: GroupAdult[], overrides = {}, youLabel?: string) =>
+const renderList = (adults: ManagedAdult[], overrides = {}, youLabel?: string) =>
   render(
     <AdultsList
       outingId="out-1"
@@ -119,5 +120,42 @@ describe('AdultsList', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Sam' }));
     await user.click(within(screen.getByRole('group')).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Adults' })).toHaveFocus());
+  });
+
+  describe('notification badges', () => {
+    const withStatus = (a: ManagedAdult, notifyStatus: ManagedAdult['notifyStatus']) => ({
+      ...a,
+      notifyStatus,
+    });
+
+    it('badges every adult and the organizer row, counting the organizer', () => {
+      renderList(
+        [
+          withStatus(adult('a', 'Sam'), 'ready'),
+          withStatus(adult('b', 'Lee'), 'unavailable'),
+          withStatus(adult('c', 'Kai'), 'not_confirmed'),
+        ],
+        { organizerNotifyStatus: 'ready' },
+      );
+      const rowOf = (name: string) => screen.getByText(name).closest('li')!;
+      expect(within(rowOf('You (organizer)')).getByText('Ready')).toBeInTheDocument();
+      expect(within(rowOf('Sam')).getByText('Ready')).toBeInTheDocument();
+      expect(within(rowOf('Lee')).getByText('Unavailable')).toBeInTheDocument();
+      expect(within(rowOf('Kai')).getByText('Not confirmed')).toBeInTheDocument();
+      expect(
+        screen.getByText('Notifications: 2 ready, 1 not confirmed, 1 unavailable.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Ready means a test arrived on that person's device. It doesn't mean every notification will.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('uses the success tint only for Ready', () => {
+      renderList([withStatus(adult('a', 'Sam'), 'ready')]);
+      expect(screen.getAllByText('Ready')[0]).toHaveClass('bg-teal-tint');
+      expect(screen.getByText('Not confirmed')).toHaveClass('bg-mist');
+    });
   });
 });

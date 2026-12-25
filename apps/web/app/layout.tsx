@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   },
   description:
     'Rallvo helps travelling families communicate whereabouts and who is accompanying each child.',
+  icons: { apple: '/icons/apple-touch-icon.png' },
   openGraph: {
     title: 'Rallvo — Better experiences, together',
     description: 'A simpler way for travelling families to stay coordinated.',

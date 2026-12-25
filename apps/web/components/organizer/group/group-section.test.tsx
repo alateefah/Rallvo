@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { makeGroup } from '@/testing/group';
+import { makeGroup, makeNotificationsSelf } from '@/testing/group';
 
 const replace = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: jest.fn() }) }));
@@ -112,7 +112,13 @@ describe('GroupSection', () => {
     const stale = makeGroup({ requests: [sam] });
     const fresh = makeGroup({
       adults: [
-        { id: 'm1', displayName: 'Sam', role: 'guest', approvedAt: new Date().toISOString() },
+        {
+          id: 'm1',
+          displayName: 'Sam',
+          role: 'guest',
+          approvedAt: new Date().toISOString(),
+          notifyStatus: 'not_confirmed',
+        },
       ],
     });
     let releasePoll: (v: unknown) => void = () => undefined;
@@ -190,5 +196,25 @@ describe('GroupSection', () => {
     await screen.findByRole('button', { name: 'Create invite link' });
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { level: 2, name: 'Group' })).not.toHaveFocus();
+  });
+
+  it('shows the Notifications card above Adults when the organizer has a self record', async () => {
+    respond(makeGroup({ self: makeNotificationsSelf() }));
+    render(<GroupSection outingId="out-1" />);
+    const card = await screen.findByRole('heading', { level: 3, name: 'Notifications' });
+    const adults = screen.getByRole('heading', { name: 'Adults' });
+    expect(card.compareDocumentPosition(adults) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('has no Notifications card without a self record or once the group is closed', async () => {
+    respond(makeGroup({ self: null }));
+    const { unmount } = render(<GroupSection outingId="out-1" />);
+    await screen.findByRole('heading', { name: 'Adults' });
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
+    unmount();
+    respond(makeGroup({ self: makeNotificationsSelf(), closedReason: 'ended' }));
+    render(<GroupSection outingId="out-1" />);
+    await screen.findByRole('heading', { name: 'Adults' });
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
   });
 });

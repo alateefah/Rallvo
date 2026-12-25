@@ -1,2 +1,8 @@
 # Copy to private.auto.tfvars (gitignored) and set your real address.
 alert_email = "you@example.test"
+# Web Push (VAPID). Generate the pair yourself; the private half goes in the
+# rallvo/staging/VAPID_PRIVATE_KEY secret, never in this file.
+vapid_public_key = "replace-with-your-vapid-public-key"
+# Prefer an https:// subject (the site URL). A mailto: address also works, but
+# then the address is visible in the ECS task definition.
+vapid_subject    = "https://rallvo.example.test"

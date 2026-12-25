@@ -157,6 +157,7 @@ export function GuestStatus({ outingId }: { outingId: string }) {
           leaveError={leaveError}
           onLeave={leave}
           onManageChanged={onManageChanged}
+          onRefresh={load}
         />
       );
   }

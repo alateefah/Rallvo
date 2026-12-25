@@ -17,10 +17,13 @@ locals {
     PAYMENTS_RECONCILE_ENABLED = "true"
     SENTRY_ENVIRONMENT         = "staging"
     LOG_LEVEL                  = "info"
+    PUSH_PROVIDER              = "webpush"
+    VAPID_PUBLIC_KEY           = var.vapid_public_key
+    VAPID_SUBJECT              = var.vapid_subject
   }
 
   secret_env = {
-    for k in ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_GROUP_PASS", "SENTRY_DSN", "CONTACT_NOTIFY_TO"] :
+    for k in ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_GROUP_PASS", "SENTRY_DSN", "CONTACT_NOTIFY_TO", "VAPID_PRIVATE_KEY"] :
     k => aws_secretsmanager_secret.this[k].arn
   }
 }

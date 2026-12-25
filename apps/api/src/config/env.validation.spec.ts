@@ -8,6 +8,9 @@ const DEPLOY_EXTRAS = {
   EMAIL_PROVIDER: 'ses',
   EMAIL_FROM: 'Rallvo <noreply@example.com>',
   TRUST_PROXY: '1',
+  VAPID_PUBLIC_KEY: 'dummy-public',
+  VAPID_PRIVATE_KEY: 'dummy-private',
+  VAPID_SUBJECT: 'mailto:ops@example.test',
 };
 
 describe('validateEnv', () => {
@@ -107,6 +110,9 @@ describe('validateEnv', () => {
           ORGANIZER_APP_ENABLED: 'true',
           TRUST_PROXY: '1',
           ...stripeOk,
+          VAPID_PUBLIC_KEY: 'dummy-public',
+          VAPID_PRIVATE_KEY: 'dummy-private',
+          VAPID_SUBJECT: 'mailto:ops@example.test',
         }),
       ).not.toThrow();
     });
@@ -139,6 +145,9 @@ describe('validateEnv', () => {
         EMAIL_PROVIDER: 'ses',
         EMAIL_FROM: 'Rallvo <noreply@example.com>',
         TRUST_PROXY: '1',
+        VAPID_PUBLIC_KEY: 'dummy-public',
+        VAPID_PRIVATE_KEY: 'dummy-private',
+        VAPID_SUBJECT: 'mailto:ops@example.test',
       };
 
       it('accepts a fully configured deploy with the organizer app off', () => {
@@ -252,7 +261,14 @@ describe('validateEnv', () => {
 
     it('refuses a live key in production without PAYMENTS_LIVE_ENABLED=true', () => {
       expect(() =>
-        validateEnv({ APP_ENV: 'production', TRUST_PROXY: '1', STRIPE_SECRET_KEY: 'sk_live_x' }),
+        validateEnv({
+          APP_ENV: 'production',
+          TRUST_PROXY: '1',
+          STRIPE_SECRET_KEY: 'sk_live_x',
+          VAPID_PUBLIC_KEY: 'dummy-public',
+          VAPID_PRIVATE_KEY: 'dummy-private',
+          VAPID_SUBJECT: 'mailto:ops@example.test',
+        }),
       ).toThrow(/PAYMENTS_LIVE_ENABLED/);
       expect(() =>
         validateEnv({
@@ -260,6 +276,9 @@ describe('validateEnv', () => {
           TRUST_PROXY: '1',
           STRIPE_SECRET_KEY: 'sk_live_x',
           PAYMENTS_LIVE_ENABLED: 'true',
+          VAPID_PUBLIC_KEY: 'dummy-public',
+          VAPID_PRIVATE_KEY: 'dummy-private',
+          VAPID_SUBJECT: 'mailto:ops@example.test',
         }),
       ).not.toThrow();
     });
@@ -337,6 +356,9 @@ describe('validateEnv', () => {
         STRIPE_PRICE_GROUP_PASS: 'price_example',
         EMAIL_FROM: 'Rallvo <noreply@example.test>',
         SMTP_URL: 'smtp://mail.example.test:25',
+        VAPID_PUBLIC_KEY: 'dummy-public',
+        VAPID_PRIVATE_KEY: 'dummy-private',
+        VAPID_SUBJECT: 'mailto:ops@example.test',
       };
       expect(() => validateEnv(staging)).toThrow(/TRUST_PROXY must be set/);
       expect(() => validateEnv({ ...staging, TRUST_PROXY: '' })).toThrow(/TRUST_PROXY must be set/);
@@ -366,6 +388,54 @@ describe('validateEnv', () => {
       }
       expect(unknown).toMatch(/unknown Stripe key/);
       expect(unknown).not.toContain('topsecret');
+    });
+  });
+
+  describe('push provider', () => {
+    const vapid = {
+      TRUST_PROXY: '1',
+      VAPID_PUBLIC_KEY: 'dummy-public',
+      VAPID_PRIVATE_KEY: 'dummy-private',
+      VAPID_SUBJECT: 'mailto:ops@example.test',
+    };
+
+    it('defaults to fake locally, so no VAPID keys are needed', () => {
+      expect(() => validateEnv({})).not.toThrow();
+      expect(() => validateEnv({ APP_ENV: 'local' })).not.toThrow();
+    });
+
+    it('rejects an unknown provider', () => {
+      expect(() => validateEnv({ PUSH_PROVIDER: 'carrier-pigeon' })).toThrow(
+        'PUSH_PROVIDER must be webpush or fake',
+      );
+    });
+
+    it('allows fake only when APP_ENV=local', () => {
+      expect(() => validateEnv({ APP_ENV: 'local', PUSH_PROVIDER: 'fake' })).not.toThrow();
+      expect(() => validateEnv({ APP_ENV: 'staging', PUSH_PROVIDER: 'fake', ...vapid })).toThrow(
+        'PUSH_PROVIDER=fake is only allowed when APP_ENV=local',
+      );
+    });
+
+    it('defaults to webpush outside local and then requires all three VAPID values', () => {
+      const msg =
+        'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are required when PUSH_PROVIDER=webpush';
+      expect(() => validateEnv({ APP_ENV: 'staging', TRUST_PROXY: '1' })).toThrow(msg);
+      expect(() => validateEnv({ APP_ENV: 'local', PUSH_PROVIDER: 'webpush' })).toThrow(msg);
+      expect(() => validateEnv({ APP_ENV: 'staging', ...vapid, VAPID_PRIVATE_KEY: '' })).toThrow(
+        msg,
+      );
+      expect(() => validateEnv({ APP_ENV: 'staging', ...vapid })).not.toThrow();
+    });
+
+    it('requires the subject to start with mailto: or https://', () => {
+      const msg = 'VAPID_SUBJECT must start with mailto: or https://';
+      expect(() => validateEnv({ APP_ENV: 'staging', ...vapid, VAPID_SUBJECT: 'ops' })).toThrow(
+        msg,
+      );
+      expect(() =>
+        validateEnv({ APP_ENV: 'staging', ...vapid, VAPID_SUBJECT: 'https://rallvo.com' }),
+      ).not.toThrow();
     });
   });
 });

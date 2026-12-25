@@ -8,6 +8,8 @@ const base = (over: Partial<GroupResponseInput> = {}): GroupResponseInput => ({
   invitation: { token: 'tok', expiresAt: T },
   members: [],
   children: [],
+  organizerNotifyStatus: 'not_confirmed',
+  self: null,
   ...over,
 });
 
@@ -91,5 +93,47 @@ describe('toGroupResponse', () => {
       null,
       null,
     ]);
+  });
+
+  describe('notification status', () => {
+    const member = (id: string, notifyStatus: 'ready' | 'unavailable' | 'not_confirmed') => ({
+      id,
+      displayName: id,
+      status: 'approved' as const,
+      role: 'guest' as const,
+      requestedAt: T,
+      decidedAt: T,
+      notifyStatus,
+    });
+
+    it('gives a manager every adult status and the organizer status', () => {
+      const r = toGroupResponse(
+        base({ members: [member('a', 'ready')], organizerNotifyStatus: 'unavailable' }),
+      );
+      expect(r.adults[0]?.notifyStatus).toBe('ready');
+      expect(r.organizerNotifyStatus).toBe('unavailable');
+    });
+
+    it('gives a co-organizer the statuses too', () => {
+      const r = toGroupResponse(
+        base({
+          actor: { kind: 'co_organizer', memberId: 'x' },
+          members: [member('a', 'unavailable')],
+        }),
+      );
+      expect(r.adults[0]?.notifyStatus).toBe('unavailable');
+    });
+
+    it('leaves the statuses out when there is no manager', () => {
+      const r = toGroupResponse(
+        base({
+          actor: null,
+          members: [member('a', 'ready')],
+          organizerNotifyStatus: 'ready',
+        }),
+      );
+      expect(JSON.stringify(r)).not.toContain('notifyStatus');
+      expect(JSON.stringify(r)).not.toContain('NotifyStatus');
+    });
   });
 });

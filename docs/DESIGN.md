@@ -168,14 +168,17 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 
 ## 9. Approved screens
 
-| Screen                                                                                              | Status                                   | Mockup                                            |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
-| Demo status cards (Option B: time + "Out of date")                                                  | Approved 2026-12-21, built               | https://claude.ai/artifact/T2Cwwi5jj6hnDcoN3zLaoc |
-| Colour contrast (coral ink)                                                                         | Approved 2026-12-21, built               | same                                              |
-| Homepage pricing section                                                                            | Approved 2026-12-21, built               | same                                              |
-| Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result | Approved 2026-12-22                      | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
-| Landing page cleanup: homepage, contact form, Privacy and Terms                                     | Approved 2026-12-23, built               | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
-| Homepage redesign: Gallery direction (Hallmark, option A), type, labels and radius rules            | Approved 2026-12-24                      | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |
-| Demo page: Ink log (Hallmark, option B)                                                             | Approved 2026-12-24                      | https://claude.ai/artifact/XvPTDWnz1qhU7qjp4MhA8D |
-| Organizer screens: Matted card (Hallmark, option B) and the When field                              | Approved 2026-12-24                      | https://claude.ai/artifact/DgZj2FqE6bS3QicMpFwtAC |
-| Phase 2a: Group section, invite, requests, adults, children, guest join and group pages             | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
+| Screen                                                                                                          | Status                                   | Mockup                                            |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| Demo status cards (Option B: time + "Out of date")                                                              | Approved 2026-12-21, built               | https://claude.ai/artifact/T2Cwwi5jj6hnDcoN3zLaoc |
+| Colour contrast (coral ink)                                                                                     | Approved 2026-12-21, built               | same                                              |
+| Homepage pricing section                                                                                        | Approved 2026-12-21, built               | same                                              |
+| Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result             | Approved 2026-12-22                      | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup |
+| Landing page cleanup: homepage, contact form, Privacy and Terms                                                 | Approved 2026-12-23, built               | https://claude.ai/artifact/RVNKJqi8XU8j5mh3EJkfDe |
+| Homepage redesign: Gallery direction (Hallmark, option A), type, labels and radius rules                        | Approved 2026-12-24                      | https://claude.ai/artifact/KQkJhDhesBGn88hQF1ccct |
+| Demo page: Ink log (Hallmark, option B)                                                                         | Approved 2026-12-24                      | https://claude.ai/artifact/XvPTDWnz1qhU7qjp4MhA8D |
+| Organizer screens: Matted card (Hallmark, option B) and the When field                                          | Approved 2026-12-24                      | https://claude.ai/artifact/DgZj2FqE6bS3QicMpFwtAC |
+| Phase 2a: Group section, invite, requests, adults, children, guest join and group pages                         | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
+| Phase 2b: Notifications card (set up, test, Ready / Not confirmed / Unavailable) and organizer readiness counts | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
+
+Merge gate for Phase 2b: before it merges to `staging`, the founder generates the VAPID key pair, fills the `rallvo/staging/VAPID_PRIVATE_KEY` secret, sets `vapid_public_key` and `vapid_subject` in `private.auto.tfvars` and applies Terraform. Otherwise the staging API fails at start-up.

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { GroupResponse } from '@rallvo/shared';
+import { NotificationsCard } from '@/components/notifications/notifications-card';
 import { Notice } from '@/components/organizer/gallery/notice';
 import { useGroupState } from '@/lib/use-group-state';
 import { usePolling } from '@/lib/use-polling';
@@ -69,6 +70,14 @@ export function GroupSection({ outingId }: { outingId: string }) {
           )}
           <InviteLinkCard {...props} group={group} />
           <RequestsList {...props} group={group} />
+          {group.self && group.closedReason === null && (
+            <NotificationsCard
+              who="organizer"
+              outingId={outingId}
+              self={group.self}
+              onChanged={load}
+            />
+          )}
           <AdultsList {...props} group={group} />
           <ChildrenSection {...props} group={group} />
         </>

@@ -4,10 +4,12 @@ import type { Member, Prisma } from '@rallvo/database';
 import type { GroupResponse } from '@rallvo/shared';
 import { newToken } from '../auth/domain/tokens';
 import { CLOCK } from '../common/clock';
+import { PUSH_PROVIDER, type PushProvider } from '../integrations/push/push-provider';
 import { PrismaService } from '../prisma/prisma.service';
 import { canRemoveMember } from './domain/permissions';
 import { setupState } from './domain/setup-state';
 import { toGroupResponse } from './domain/to-group-response';
+import { toNotificationsSelf } from './domain/to-notifications-self';
 import type { GroupActor } from './dto/group-actor.dto';
 import {
   groupClosed,
@@ -25,6 +27,7 @@ export class GroupService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Inject(CLOCK) private readonly now: () => Date,
+    @Inject(PUSH_PROVIDER) private readonly push: PushProvider,
   ) {}
 
   /** Serialises every group write on one outing (like the Organizer lock in OutingsService). */
@@ -89,6 +92,8 @@ export class GroupService {
         invitations: { where: { revokedAt: null }, take: 1 },
         members: { where: { status: { in: ['pending', 'approved'] } } },
         children: true,
+        // Only the organizer's own subscription (memberId null); it feeds `self`, nobody else's.
+        pushSubscriptions: { where: { memberId: null }, take: 1 },
       },
     });
     if (!outing || outing.status === 'canceled') throw new NotFoundException();
@@ -102,6 +107,19 @@ export class GroupService {
       invitation: outing.invitations[0] ?? null,
       members: outing.members,
       children: outing.children,
+      organizerNotifyStatus: outing.organizerNotifyStatus,
+      // Only the organizer gets `self`; a co-organizer's own readiness is in the guest response.
+      self:
+        actor?.kind === 'organizer'
+          ? toNotificationsSelf(
+              {
+                status: outing.organizerNotifyStatus,
+                confirmedAt: outing.organizerNotifyConfirmedAt,
+                subscription: outing.pushSubscriptions[0] ?? null,
+              },
+              this.push.publicKey(),
+            )
+          : null,
     });
   }
 
@@ -117,6 +135,7 @@ export class GroupService {
       data: { status, endedAt: now, role: 'guest' },
     });
     await this.clearGuardian(tx, member.id);
+    await tx.pushSubscription.deleteMany({ where: { memberId: member.id } });
   }
 
   private async clearGuardian(tx: Prisma.TransactionClient, memberId: string): Promise<void> {
@@ -188,6 +207,7 @@ export class GroupService {
       });
       if (count === 0) throw memberNotApproved();
       await this.clearGuardian(tx, memberId);
+      await tx.pushSubscription.deleteMany({ where: { memberId } });
       this.logger.log({ event: 'member.removed', outingId, memberId });
     });
   }

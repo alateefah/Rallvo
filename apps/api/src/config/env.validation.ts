@@ -130,6 +130,8 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
     problems.push('fake email only allowed locally (APP_ENV=local)');
   }
 
+  validatePush(env, appEnv, problems);
+
   const liveEnabled = isTrue(env.PAYMENTS_LIVE_ENABLED);
   const rawKey = env.STRIPE_SECRET_KEY;
   try {
@@ -209,5 +211,29 @@ function validateContactAndEmail(env: Record<string, unknown>, problems: string[
     if (provider === 'smtp' && !isSet(env.SMTP_URL)) {
       problems.push('SMTP_URL is required in production when EMAIL_PROVIDER=smtp');
     }
+  }
+}
+
+/** Web Push. Fake only locally; webpush needs a full VAPID identity. Never echoes a value. */
+function validatePush(env: Record<string, unknown>, appEnv: unknown, problems: string[]): void {
+  const provider = isSet(env.PUSH_PROVIDER)
+    ? String(env.PUSH_PROVIDER)
+    : appEnv === 'local'
+      ? 'fake'
+      : 'webpush';
+  if (!['webpush', 'fake'].includes(provider)) {
+    problems.push('PUSH_PROVIDER must be webpush or fake');
+    return;
+  }
+  if (provider === 'fake') {
+    if (appEnv !== 'local') problems.push('PUSH_PROVIDER=fake is only allowed when APP_ENV=local');
+    return;
+  }
+  if (!isSet(env.VAPID_PUBLIC_KEY) || !isSet(env.VAPID_PRIVATE_KEY) || !isSet(env.VAPID_SUBJECT)) {
+    problems.push(
+      'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are required when PUSH_PROVIDER=webpush',
+    );
+  } else if (!/^(mailto:|https:\/\/)/.test(String(env.VAPID_SUBJECT))) {
+    problems.push('VAPID_SUBJECT must start with mailto: or https://');
   }
 }

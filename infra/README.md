@@ -25,7 +25,7 @@ working after step (j).
 What Terraform builds (summary): a VPC with 2 public and 2 private subnets (no NAT gateway), an RDS
 PostgreSQL 17 instance (private, deletion protection on), an ECS Fargate cluster `rallvo-staging`
 with the service `rallvo-api` behind an Application Load Balancer, an ECR repository `rallvo-api`,
-SES for email, nine empty Secrets Manager secrets, and alerts (SNS email, budget, CloudWatch alarms).
+SES for email, ten empty Secrets Manager secrets, and alerts (SNS email, budget, CloudWatch alarms).
 
 ## (a) Prerequisites
 
@@ -109,6 +109,32 @@ cp private.auto.tfvars.example private.auto.tfvars
 
 Edit `private.auto.tfvars` and set `alert_email` to the address that should receive alerts. The
 file is gitignored: keep it that way, and never commit it.
+
+Phase 2b (notification readiness) adds Web Push, which needs a VAPID key pair. The staging API will
+not start without it, so do this **before** merging Phase 2b to staging, in this order:
+
+1. Generate the key pair locally: `npx web-push generate-vapid-keys`. Keep the output out of the
+   repo, your shell history notes and chat.
+2. In `private.auto.tfvars`, set `vapid_public_key` (the **public** key) and `vapid_subject`.
+   Use an `https://` subject, the site URL (for example `https://rallvo.com`). A `mailto:` address
+   also works, but then the address is visible in the ECS task definition. Both are variables in
+   `infra/envs/staging`; the example file shows the shape and holds no real values.
+3. Run `terraform plan` and `terraform apply` (founder only). This creates the new, empty
+   `rallvo/staging/VAPID_PRIVATE_KEY` secret. Nothing rolls out, because the service ignores
+   task-definition changes until a deploy.
+4. Immediately paste the **private** key into that secret (the step (f) script does not ask for
+   it). Copy the private key to the clipboard, then:
+
+   ```bash
+   pbpaste | tr -d '\n' | aws secretsmanager put-secret-value --profile rallvo-staging \
+     --secret-id rallvo/staging/VAPID_PRIVATE_KEY --secret-string file:///dev/stdin
+   pbcopy </dev/null
+   ```
+
+   Any deploy to staging between steps 3 and 4 would fail to start, because the task now expects
+   this secret to have a value.
+
+5. Only then merge Phase 2b to staging.
 
 Initialise with the state bucket (the bucket name is not committed, because it contains the account
 id):
@@ -204,7 +230,7 @@ Every command in this step runs from the repo root:
 cd "$(git rev-parse --show-toplevel)"
 ```
 
-Terraform created nine empty secrets (containers only; it never sees a value). **All nine must have
+Terraform created ten empty secrets (containers only; it never sees a value). **All ten must have
 a value before the first deploy, or the tasks cannot start.** They are:
 
 | Secret                                   | Filled in step                       |
@@ -218,6 +244,7 @@ a value before the first deploy, or the tasks cannot start.** They are:
 | `rallvo/staging/STRIPE_PRICE_GROUP_PASS` | (g)                                  |
 | `rallvo/staging/SENTRY_DSN`              | (f), you paste it (staging Sentry)   |
 | `rallvo/staging/CONTACT_NOTIFY_TO`       | (f), you paste it (enquiry inbox)    |
+| `rallvo/staging/VAPID_PRIVATE_KEY`       | (d) Phase 2b step 4, you paste it    |
 
 `CONTACT_NOTIFY_TO` is the inbox that receives website enquiries (the website branch needs it). It
 is stored as a secret because it is an email address.
@@ -383,7 +410,7 @@ Do not merge into `staging` until steps (f), (g) and (i) are all complete.
    button does not exist. The "Run workflow" (`workflow_dispatch`) button appears only once the
    file is on the default branch (`main`). Until then, a deploy is a push to `staging`. The push that
    merges `feature/staging-infra` into `staging` touches the workflow file, so **that push is the
-   first deploy**. It must happen only after steps (f) (all nine secrets have a value) and (i) (the
+   first deploy**. It must happen only after steps (f) (all ten secrets have a value) and (i) (the
    three GitHub variables) are complete; otherwise it fails. Open the merge pull request into
    `staging` as usual and merge it when you are ready. The workflow builds both images, runs the
    migration as a one-off task, then rolls the service. Watch it under Actions, "Deploy API

@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GuestOutingResponse } from '@rallvo/shared';
-import { makeGroup } from '@/testing/group';
+import { makeGroup, makeNotificationsSelf } from '@/testing/group';
 
 import { GuestStatus } from './guest-status';
 
@@ -26,6 +26,7 @@ function make(over: Partial<GuestOutingResponse> = {}, status = 'approved'): Gue
       { id: 'm2', displayName: 'Bo', role: 'co_organizer', approvedAt: '2026-12-25T10:00:00Z' },
     ],
     children: [{ id: 'c1', name: 'Kit', ageRange: 'age_3_5', guardian: null }],
+    notifications: null,
     manage: null,
     ...over,
   };
@@ -148,8 +149,20 @@ describe('GuestStatus', () => {
         },
       ],
       adults: [
-        { id: 'm1', displayName: 'Dana', role: 'co_organizer', approvedAt: '2026-12-25T10:00:00Z' },
-        { id: 'm2', displayName: 'Bo', role: 'guest', approvedAt: '2026-12-25T10:00:00Z' },
+        {
+          id: 'm1',
+          displayName: 'Dana',
+          role: 'co_organizer',
+          approvedAt: '2026-12-25T10:00:00Z',
+          notifyStatus: 'not_confirmed',
+        },
+        {
+          id: 'm2',
+          displayName: 'Bo',
+          role: 'guest',
+          approvedAt: '2026-12-25T10:00:00Z',
+          notifyStatus: 'not_confirmed',
+        },
       ],
     });
     fetchMock.mockResolvedValue(
@@ -275,5 +288,24 @@ describe('GuestStatus', () => {
     render(<GuestStatus outingId="../../x" />);
     expect(await screen.findByText(/not in this group on this device/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('approved guest: Notifications card below the outing card, and no status badges on adults', async () => {
+    fetchMock.mockResolvedValue(ok(make({ notifications: makeNotificationsSelf() })));
+    render(<GuestStatus outingId={OUTING} />);
+    const card = await screen.findByRole('heading', { level: 2, name: 'Notifications' });
+    const outing = screen.getByRole('heading', { level: 1, name: 'Pool day' });
+    expect(outing.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Ready')).toBeNull();
+    expect(screen.queryByText('Not confirmed')).toBeNull();
+    expect(screen.queryByText('Unavailable')).toBeNull();
+    expect(screen.queryByText(/Notifications: \d+ ready/)).toBeNull();
+  });
+
+  it('approved guest with no notifications record shows no card', async () => {
+    fetchMock.mockResolvedValue(ok(make()));
+    render(<GuestStatus outingId={OUTING} />);
+    await screen.findByText('Pool day');
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
   });
 });

@@ -106,7 +106,9 @@ override_resource {
 }
 
 variables {
-  alert_email = "alerts@example.test"
+  alert_email      = "alerts@example.test"
+  vapid_public_key = "test-public-key"
+  vapid_subject    = "mailto:test@example.test"
 }
 
 run "plain_env_matches_spec" {
@@ -129,8 +131,11 @@ run "plain_env_matches_spec" {
         PAYMENTS_RECONCILE_ENABLED = "true"
         SENTRY_ENVIRONMENT         = "staging"
         LOG_LEVEL                  = "info"
+        PUSH_PROVIDER              = "webpush"
+        VAPID_PUBLIC_KEY           = "test-public-key"
+        VAPID_SUBJECT              = "mailto:test@example.test"
       } : try(local.plain_env[k], null) == v
-    ]) && length(local.plain_env) == 14
+    ]) && length(local.plain_env) == 17
     error_message = "plain_env must match the spec exactly"
   }
   assert {
@@ -143,11 +148,11 @@ run "secrets_no_values" {
   command = apply
 
   assert {
-    condition     = length(aws_secretsmanager_secret.this) == 9
-    error_message = "expected exactly 9 secrets"
+    condition     = length(aws_secretsmanager_secret.this) == 10
+    error_message = "expected exactly 10 secrets"
   }
   assert {
-    condition     = toset(keys(local.secret_env)) == toset(["CONTACT_NOTIFY_TO", "DATABASE_URL", "SENTRY_DSN", "STRIPE_PRICE_GROUP_PASS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"])
+    condition     = toset(keys(local.secret_env)) == toset(["CONTACT_NOTIFY_TO", "DATABASE_URL", "SENTRY_DSN", "STRIPE_PRICE_GROUP_PASS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "VAPID_PRIVATE_KEY"])
     error_message = "app secret_env names wrong"
   }
   assert {
@@ -155,7 +160,7 @@ run "secrets_no_values" {
     error_message = "app DATABASE_URL must be the app secret, not the migrator one"
   }
   assert {
-    condition     = toset(keys(module.api_service.app_container_secrets)) == toset(["CONTACT_NOTIFY_TO", "DATABASE_URL", "SENTRY_DSN", "STRIPE_PRICE_GROUP_PASS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"])
+    condition     = toset(keys(module.api_service.app_container_secrets)) == toset(["CONTACT_NOTIFY_TO", "DATABASE_URL", "SENTRY_DSN", "STRIPE_PRICE_GROUP_PASS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "VAPID_PRIVATE_KEY"])
     error_message = "app container secret names wrong"
   }
   assert {
@@ -171,7 +176,7 @@ run "secrets_no_values" {
     error_message = "recovery window must be 7 days"
   }
   assert {
-    condition     = toset([for s in aws_secretsmanager_secret.this : s.name]) == toset(["rallvo/staging/DATABASE_URL", "rallvo/staging/MIGRATOR_DATABASE_URL", "rallvo/staging/STRIPE_SECRET_KEY", "rallvo/staging/STRIPE_WEBHOOK_SECRET", "rallvo/staging/STRIPE_PRICE_GROUP_PASS", "rallvo/staging/SENTRY_DSN", "rallvo/staging/db/app", "rallvo/staging/db/migrator", "rallvo/staging/CONTACT_NOTIFY_TO"])
+    condition     = toset([for s in aws_secretsmanager_secret.this : s.name]) == toset(["rallvo/staging/DATABASE_URL", "rallvo/staging/MIGRATOR_DATABASE_URL", "rallvo/staging/STRIPE_SECRET_KEY", "rallvo/staging/STRIPE_WEBHOOK_SECRET", "rallvo/staging/STRIPE_PRICE_GROUP_PASS", "rallvo/staging/SENTRY_DSN", "rallvo/staging/db/app", "rallvo/staging/db/migrator", "rallvo/staging/CONTACT_NOTIFY_TO", "rallvo/staging/VAPID_PRIVATE_KEY"])
     error_message = "secret names wrong"
   }
 }

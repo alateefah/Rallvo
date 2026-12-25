@@ -120,6 +120,35 @@ describe('HttpExceptionFilter', () => {
     });
   });
 
+  describe('502 push_failed code', () => {
+    it('passes push_failed through on 502 with a generic message, and drops other codes', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const json = jest.fn();
+      const filter = new HttpExceptionFilter();
+      filter.catch(
+        new HttpException({ message: 'endpoint x', code: 'push_failed' }, HttpStatus.BAD_GATEWAY),
+        hostFor(json),
+      );
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 502,
+          code: 'push_failed',
+          message: 'Internal server error',
+        }),
+      );
+      filter.catch(
+        new HttpException({ message: 'm', code: 'other_code' }, HttpStatus.BAD_GATEWAY),
+        hostFor(json),
+      );
+      expect(json.mock.calls[1]?.[0]).not.toHaveProperty('code');
+      filter.catch(
+        new HttpException({ message: 'm', code: 'push_failed' }, HttpStatus.INTERNAL_SERVER_ERROR),
+        hostFor(json),
+      );
+      expect(json.mock.calls[2]?.[0]).not.toHaveProperty('code');
+    });
+  });
+
   it('does not log expected 4xx HTTP exceptions and keeps their message', () => {
     const logSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const json = jest.fn();

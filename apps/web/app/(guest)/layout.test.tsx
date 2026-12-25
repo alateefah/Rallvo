@@ -11,7 +11,7 @@ jest.mock('next/headers', () => ({
 
 import GuestLayout, { dynamic } from './layout';
 import { metadata as joinMetadata } from './join/page';
-import { metadata as groupMetadata } from './g/[outingId]/page';
+import { generateMetadata as groupMetadata } from './g/[outingId]/page';
 
 const env = process.env as Record<string, string | undefined>;
 beforeEach(() => {
@@ -55,8 +55,15 @@ describe('guest layout', () => {
     expect(screen.queryByRole('link', { name: /staging\.rallvo\.com/ })).toBeNull();
   });
 
-  it('titles both guest pages "Rallvo"', () => {
+  it('titles both guest pages "Rallvo", and links the outing manifest', async () => {
     expect(joinMetadata).toEqual({ title: { absolute: 'Rallvo' } });
-    expect(groupMetadata).toEqual({ title: { absolute: 'Rallvo' } });
+    const id = '0b7e6f0e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+    expect(await groupMetadata({ params: Promise.resolve({ outingId: id }) })).toEqual({
+      title: { absolute: 'Rallvo' },
+      manifest: `/g/${id}/manifest.webmanifest`,
+    });
+    expect(
+      (await groupMetadata({ params: Promise.resolve({ outingId: 'nope' }) })).manifest,
+    ).toBeUndefined();
   });
 });

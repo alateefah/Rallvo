@@ -1,11 +1,13 @@
 import type {
   AgeRangeValue,
-  GroupAdult,
   GroupChild,
   GroupClosedReason,
   GroupRequest,
   GroupResponse,
+  ManagedAdult,
   MemberRoleValue,
+  NotificationsSelf,
+  NotifyStatusValue,
 } from '@rallvo/shared';
 import type { GroupActor } from '../dto/group-actor.dto';
 import { nameKey } from './same-name';
@@ -17,6 +19,7 @@ export interface GroupMemberRow {
   role: MemberRoleValue;
   requestedAt: Date;
   decidedAt: Date | null;
+  notifyStatus?: NotifyStatusValue;
 }
 
 export interface GroupChildRow {
@@ -35,6 +38,9 @@ export interface GroupResponseInput {
   invitation: { token: string; expiresAt: Date } | null;
   members: GroupMemberRow[];
   children: GroupChildRow[];
+  organizerNotifyStatus: NotifyStatusValue;
+  /** The organizer's own readiness; the caller passes it only for the organizer. */
+  self: NotificationsSelf | null;
 }
 
 const byTime = (a: Date | null, b: Date | null) => (a?.getTime() ?? 0) - (b?.getTime() ?? 0);
@@ -60,12 +66,16 @@ export function toGroupResponse(input: GroupResponseInput): GroupResponse {
     requestedAt: m.requestedAt.toISOString(),
     sameNameAsOther: (keyCounts.get(nameKey(m.displayName)) ?? 0) > 1,
   }));
-  const adults: GroupAdult[] = approved.map((m) => ({
-    id: m.id,
-    displayName: m.displayName,
-    role: m.role,
-    approvedAt: (m.decidedAt ?? m.requestedAt).toISOString(),
-  }));
+  // Readiness is for managers only: with no manager the adults carry no `notifyStatus` key at all.
+  const adults = approved.map((m) => {
+    const adult = {
+      id: m.id,
+      displayName: m.displayName,
+      role: m.role,
+      approvedAt: (m.decidedAt ?? m.requestedAt).toISOString(),
+    };
+    return actor === null ? adult : { ...adult, notifyStatus: m.notifyStatus ?? 'not_confirmed' };
+  }) as ManagedAdult[];
   const approvedById = new Map(approved.map((m) => [m.id, m]));
   const children: GroupChild[] = [...input.children]
     .sort((a, b) => byTime(a.createdAt, b.createdAt))
@@ -82,7 +92,7 @@ export function toGroupResponse(input: GroupResponseInput): GroupResponse {
       return { id: c.id, name: c.name, ageRange: c.ageRange, guardian };
     });
 
-  return {
+  const response: GroupResponse = {
     organizerName: input.organizerName,
     open: state.open,
     canManage: state.open && actor !== null,
@@ -95,6 +105,11 @@ export function toGroupResponse(input: GroupResponseInput): GroupResponse {
         : null,
     requests,
     adults,
+    organizerNotifyStatus: input.organizerNotifyStatus,
+    self: input.self,
     children,
   };
+  // Readiness is for managers only: with no manager the key is not there at all.
+  if (actor === null) delete (response as Partial<GroupResponse>).organizerNotifyStatus;
+  return response;
 }
