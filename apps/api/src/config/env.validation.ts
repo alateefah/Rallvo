@@ -183,6 +183,9 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
   }
   validatePositiveInt(env, 'MAX_FUTURE_UNPAID_OUTINGS', problems);
   validatePositiveInt(env, 'OUTING_CREATES_PER_HOUR', problems);
+  validatePositiveInt(env, 'GROUP_MAX_ADULTS', problems);
+  validatePositiveInt(env, 'GROUP_MAX_PENDING', problems);
+  validatePositiveInt(env, 'GROUP_MAX_CHILDREN', problems);
 }
 
 /** Resort enquiries are emailed, so a deployed API needs somewhere to send them and a sender. */

@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-/** Only this hash is ever stored; the raw value exists in the email link or the cookie. */
+/**
+ * Only this hash is ever stored; the raw value exists in the email link or the cookie. The one
+ * exception: group invitation tokens are stored as-is so the organizer can copy the link again;
+ * they only let someone ask to join (approval is still required). Spec decision 2.
+ */
 export function hashToken(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
 }

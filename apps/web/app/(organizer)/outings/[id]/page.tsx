@@ -8,6 +8,7 @@ import { Notice } from '@/components/organizer/gallery/notice';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
 import { PageBar, textLink } from '@/components/organizer/page-bar';
 import { DeleteDraft } from '@/components/organizer/delete-draft';
+import { GroupSection } from '@/components/organizer/group/group-section';
 import { PayCard } from '@/components/organizer/pay-card';
 import { ApiError } from '@/lib/api';
 import { isHeldForReview } from '@/lib/outing-state';
@@ -89,6 +90,7 @@ export default function OutingPage() {
 
             <PayCard outing={outing} onChanged={reload} />
             <DeleteDraft outing={outing} />
+            <GroupSection outingId={outing.id} />
 
             {outing.payments.length > 0 && (
               <div className="flex flex-col">

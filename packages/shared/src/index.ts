@@ -221,3 +221,81 @@ export function scrubSentryEvent<T extends ScrubbableEvent>(event: T, options: S
 
   return scrubbed;
 }
+
+// Group onboarding (phase 2a)
+export const GROUP_NAME_MAX = 40;
+
+export const AGE_RANGES = [
+  { value: 'under_3', label: 'Under 3' },
+  { value: 'age_3_5', label: '3–5' },
+  { value: 'age_6_8', label: '6–8' },
+  { value: 'age_9_12', label: '9–12' },
+  { value: 'age_13_plus', label: '13+' },
+] as const;
+export type AgeRangeValue = (typeof AGE_RANGES)[number]['value'];
+export type MemberStatusValue = 'pending' | 'approved' | 'declined' | 'removed' | 'left';
+export type MemberRoleValue = 'guest' | 'co_organizer';
+export type GroupClosedReason = 'ended' | 'pass_inactive' | 'unpaid';
+
+export interface GroupInvitation {
+  token: string;
+  expiresAt: string;
+}
+export interface GroupRequest {
+  id: string;
+  displayName: string;
+  requestedAt: string;
+  sameNameAsOther: boolean;
+}
+export interface GroupAdult {
+  id: string;
+  displayName: string;
+  role: MemberRoleValue;
+  approvedAt: string;
+}
+export interface GroupChild {
+  id: string;
+  name: string;
+  ageRange: AgeRangeValue | null;
+  // null means a guardian is needed.
+  guardian:
+    { kind: 'organizer' } | { kind: 'member'; memberId: string; displayName: string } | null;
+}
+export interface GroupResponse {
+  organizerName: string;
+  open: boolean;
+  canManage: boolean;
+  canEditChildren: boolean;
+  canSetCoOrganizer: boolean;
+  closedReason: GroupClosedReason | null;
+  invitation: GroupInvitation | null;
+  requests: GroupRequest[];
+  adults: GroupAdult[];
+  children: GroupChild[];
+}
+export interface InvitePreview {
+  organizerName: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  existing?: { outingId: string };
+}
+export interface JoinResponse {
+  outingId: string;
+  status: MemberStatusValue;
+}
+export interface GuestMe {
+  memberId: string;
+  displayName: string;
+  status: MemberStatusValue;
+  role: MemberRoleValue;
+}
+export interface GuestOutingResponse {
+  me: GuestMe;
+  organizerName: string;
+  closedReason: GroupClosedReason | null;
+  outing: { name: string; startsAt: string; endsAt: string; timeZone: string } | null;
+  adults: GroupAdult[] | null;
+  children: GroupChild[] | null;
+  manage: GroupResponse | null; // co-organizer only
+}

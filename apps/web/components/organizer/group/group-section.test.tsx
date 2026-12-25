@@ -1,0 +1,194 @@
+import '@testing-library/jest-dom';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { makeGroup } from '@/testing/group';
+
+const replace = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: jest.fn() }) }));
+
+import { GroupSection } from './group-section';
+
+const fetchMock = jest.fn();
+beforeEach(() => {
+  replace.mockClear();
+  fetchMock.mockReset();
+  process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
+afterEach(() => {
+  jest.useRealTimers();
+  window.location.hash = '';
+});
+
+const respond = (body: unknown) =>
+  fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => body });
+
+describe('GroupSection', () => {
+  it('is a labelled section with an h2 "Group" that loads the group', async () => {
+    respond(makeGroup());
+    const { container } = render(<GroupSection outingId="out-1" />);
+    expect(await screen.findByRole('button', { name: 'Create invite link' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Group' })).toBeInTheDocument();
+    const section = container.querySelector('section#group');
+    expect(section).toHaveAttribute('aria-labelledby', 'group-title');
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/v1/outings/out-1/group');
+    expect(screen.getByRole('heading', { name: 'Adults' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Children' })).toBeInTheDocument();
+  });
+
+  it('shows only the pay line when unpaid', async () => {
+    respond(
+      makeGroup({ open: false, canManage: false, canEditChildren: false, closedReason: 'unpaid' }),
+    );
+    render(<GroupSection outingId="out-1" />);
+    expect(await screen.findByText('Pay to invite adults and add children.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Adults' })).not.toBeInTheDocument();
+  });
+
+  it('shows the ended line with read-only lists', async () => {
+    respond(
+      makeGroup({
+        open: false,
+        canManage: false,
+        canEditChildren: false,
+        canSetCoOrganizer: false,
+        closedReason: 'ended',
+        children: [{ id: 'c1', name: 'Ola', ageRange: null, guardian: { kind: 'organizer' } }],
+      }),
+    );
+    render(<GroupSection outingId="out-1" />);
+    expect(await screen.findByText('This outing has ended.')).toBeInTheDocument();
+    expect(screen.getByText('Ola')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it("says the group isn't available when the pass is inactive", async () => {
+    respond(
+      makeGroup({
+        open: false,
+        canManage: false,
+        canEditChildren: false,
+        closedReason: 'pass_inactive',
+      }),
+    );
+    render(<GroupSection outingId="out-1" />);
+    expect(
+      await screen.findByText("Group setup is paused while we check this outing's payment."),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a plain error when the group cannot be loaded', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    render(<GroupSection outingId="out-1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't load the group. Refresh the page to try again.",
+    );
+  });
+
+  it('refreshes every 10 seconds while the tab is visible', async () => {
+    jest.useFakeTimers();
+    respond(makeGroup());
+    render(<GroupSection outingId="out-1" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a write's fresh group when an older poll answers afterwards", async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const sam = {
+      id: 'm1',
+      displayName: 'Sam',
+      requestedAt: new Date().toISOString(),
+      sameNameAsOther: false,
+    };
+    const stale = makeGroup({ requests: [sam] });
+    const fresh = makeGroup({
+      adults: [
+        { id: 'm1', displayName: 'Sam', role: 'guest', approvedAt: new Date().toISOString() },
+      ],
+    });
+    let releasePoll: (v: unknown) => void = () => undefined;
+    let gets = 0;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve({ ok: true, status: 200, json: async () => fresh });
+      }
+      gets += 1;
+      if (gets === 2) {
+        // The poll: held open until after the write.
+        return new Promise((resolve) => {
+          releasePoll = () => resolve({ ok: true, status: 200, json: async () => stale });
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => stale });
+    });
+    render(<GroupSection outingId="out-1" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(gets).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Approve Sam' }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole('heading', { name: 'Waiting for approval' })).not.toBeInTheDocument();
+    await act(async () => {
+      releasePoll(null);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole('heading', { name: 'Waiting for approval' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sam')).toBeInTheDocument();
+  });
+
+  it.each(['unpaid', 'ended'] as const)(
+    'stops polling once the group is closed as %s',
+    async (reason) => {
+      jest.useFakeTimers();
+      respond(
+        makeGroup({ open: false, canManage: false, canEditChildren: false, closedReason: reason }),
+      );
+      render(<GroupSection outingId="out-1" />);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('scrolls to the section and focuses its heading after the first load when the URL is #group', async () => {
+    window.location.hash = '#group';
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    respond(makeGroup());
+    render(<GroupSection outingId="out-1" />);
+    const heading = screen.getByRole('heading', { level: 2, name: 'Group' });
+    await screen.findByRole('button', { name: 'Create invite link' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not steal focus or scroll when the URL has no #group', async () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    respond(makeGroup());
+    render(<GroupSection outingId="out-1" />);
+    await screen.findByRole('button', { name: 'Create invite link' });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 2, name: 'Group' })).not.toHaveFocus();
+  });
+});

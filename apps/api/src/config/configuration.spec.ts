@@ -76,3 +76,30 @@ describe('configuration contact', () => {
     expect(configuration().contact.cleanupEnabled).toBe(false);
   });
 });
+
+describe('configuration limits (group)', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('defaults to 50 adults, 20 pending and 30 children', () => {
+    delete process.env.GROUP_MAX_ADULTS;
+    delete process.env.GROUP_MAX_PENDING;
+    delete process.env.GROUP_MAX_CHILDREN;
+    const { limits } = configuration();
+    expect(limits.groupMaxAdults).toBe(50);
+    expect(limits.groupMaxPending).toBe(20);
+    expect(limits.groupMaxChildren).toBe(30);
+  });
+
+  it('reads overrides', () => {
+    process.env.GROUP_MAX_ADULTS = '5';
+    process.env.GROUP_MAX_PENDING = '6';
+    process.env.GROUP_MAX_CHILDREN = '7';
+    const { limits } = configuration();
+    expect([limits.groupMaxAdults, limits.groupMaxPending, limits.groupMaxChildren]).toEqual([
+      5, 6, 7,
+    ]);
+  });
+});

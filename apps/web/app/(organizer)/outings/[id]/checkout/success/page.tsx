@@ -88,7 +88,7 @@ export default function CheckoutSuccessPage() {
           <p className="text-[15px] leading-[22px] text-teal-deep">
             {outing.name} is paid. Next: invite the adults in your group.
           </p>
-          <GalleryButtonLink href={`/outings/${id}`} className="self-start">
+          <GalleryButtonLink href={`/outings/${id}#group`} className="self-start">
             Go to my outing
           </GalleryButtonLink>
         </div>

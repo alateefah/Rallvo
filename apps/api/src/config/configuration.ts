@@ -57,6 +57,9 @@ export default () => {
     limits: {
       maxFutureUnpaidOutings: intOr(process.env.MAX_FUTURE_UNPAID_OUTINGS, 10),
       outingCreatesPerHour: intOr(process.env.OUTING_CREATES_PER_HOUR, 20),
+      groupMaxAdults: intOr(process.env.GROUP_MAX_ADULTS, 50),
+      groupMaxPending: intOr(process.env.GROUP_MAX_PENDING, 20),
+      groupMaxChildren: intOr(process.env.GROUP_MAX_CHILDREN, 30),
     },
   };
 };

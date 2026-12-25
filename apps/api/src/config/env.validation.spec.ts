@@ -320,6 +320,14 @@ describe('validateEnv', () => {
       );
     });
 
+    it('validates the group limits as positive integers', () => {
+      for (const name of ['GROUP_MAX_ADULTS', 'GROUP_MAX_PENDING', 'GROUP_MAX_CHILDREN']) {
+        expect(() => validateEnv({ [name]: '12' })).not.toThrow();
+        expect(() => validateEnv({ [name]: '0' })).toThrow(new RegExp(name));
+        expect(() => validateEnv({ [name]: 'x' })).toThrow(new RegExp(name));
+      }
+    });
+
     it('F5: staging with the organizer app on requires TRUST_PROXY, any explicit value', () => {
       const staging = {
         APP_ENV: 'staging',
