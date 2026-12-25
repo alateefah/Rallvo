@@ -28,22 +28,24 @@ export function OrganizerNav() {
         aria-label="Organizer"
         className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-8"
       >
-        <Link href="/" aria-label="Rallvo home" className={GALLERY_FOCUS}>
+        <Link href="/" aria-label="Rallvo home" className={`shrink-0 ${GALLERY_FOCUS}`}>
           <Brand weight="medium" />
         </Link>
-        <div className="flex items-center gap-4 text-sm md:gap-6">
+        <div className="ml-4 flex min-w-0 flex-1 items-center justify-end gap-3 text-sm md:gap-6">
           <Link
             href="/outings"
             aria-current={pathname === '/outings' ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center ${GALLERY_LINK}`}
+            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap ${GALLERY_LINK}`}
           >
             My outings
           </Link>
-          <span className="max-w-[40vw] truncate text-muted">{organizer?.name ?? ''}</span>
+          <span className="min-w-0 max-w-[40vw] flex-initial truncate text-muted">
+            {organizer?.name ?? ''}
+          </span>
           <button
             type="button"
             onClick={signOut}
-            className={`inline-flex min-h-11 items-center ${GALLERY_LINK}`}
+            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap ${GALLERY_LINK}`}
           >
             Sign out
           </button>

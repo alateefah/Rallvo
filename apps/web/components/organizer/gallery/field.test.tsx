@@ -16,6 +16,11 @@ describe('Field', () => {
     const hint = screen.getByText('Shown to guests');
     expect(hint).toHaveAttribute('id', 't-hint');
     expect(hint).toHaveClass('text-[13px]', 'text-muted');
+    // The hint sits below the control.
+    expect(
+      screen.getByLabelText('Title').compareDocumentPosition(hint) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('omits the hint when none is given', () => {

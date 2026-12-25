@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { makeOuting } from '@/testing/outing';
 
@@ -21,12 +21,35 @@ beforeEach(() => {
 const fail = (status: number, body: object) =>
   fetchMock.mockResolvedValue({ ok: false, status, json: async () => body });
 
-async function fillCreate(user: ReturnType<typeof userEvent.setup>) {
+// Before every date used below, in every zone the tests run in.
+const NOW = new Date('2027-01-05T17:00:00Z');
+type User = ReturnType<typeof userEvent.setup>;
+
+const panel = () => within(document.getElementById('when-panel') as HTMLElement);
+const when = () => document.getElementById('when') as HTMLElement;
+
+async function openWhen(user: User) {
+  await user.click(when());
+}
+
+async function pickDay(user: User, dayText: RegExp) {
+  await user.click(panel().getByRole('button', { name: dayText }));
+}
+
+async function setTime(user: User, id: 'start-time' | 'end-time', value: string) {
+  const input = document.getElementById(id) as HTMLInputElement;
+  await user.clear(input);
+  await user.type(input, value);
+}
+
+async function fillCreate(user: User, endDay = /January 16th/) {
   await user.type(screen.getByLabelText('Outing name'), 'Palm Cove weekend');
-  await user.type(screen.getByLabelText('Starts'), '2027-01-09');
-  await user.type(screen.getByLabelText(/^Time.*start/i), '10:00');
-  await user.type(screen.getByLabelText('Ends'), '2027-01-17');
-  await user.type(screen.getByLabelText(/^Time.*end/i), '18:00');
+  await openWhen(user);
+  await pickDay(user, /January 9th/);
+  await pickDay(user, endDay);
+  await setTime(user, 'start-time', '10:00');
+  await setTime(user, 'end-time', '18:00');
+  await user.click(panel().getByRole('button', { name: 'Done' }));
 }
 
 describe('OutingForm: create', () => {
@@ -34,7 +57,7 @@ describe('OutingForm: create', () => {
     const spy = jest
       .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockReturnValue({ timeZone: 'America/Toronto' } as Intl.ResolvedDateTimeFormatOptions);
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     expect(screen.getByLabelText('Time zone')).toHaveValue('America/Toronto');
     expect(screen.getByText(/Taken from this device/)).toBeInTheDocument();
     spy.mockRestore();
@@ -43,7 +66,7 @@ describe('OutingForm: create', () => {
   it('posts the local schedule and opens the outing', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 201, json: async () => ({ id: 'new-1' }) });
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await fillCreate(user);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/outings/new-1'));
@@ -54,7 +77,7 @@ describe('OutingForm: create', () => {
     expect(body).toMatchObject({
       name: 'Palm Cove weekend',
       startLocal: '2027-01-09T10:00',
-      endLocal: '2027-01-17T18:00',
+      endLocal: '2027-01-16T18:00',
     });
     expect(typeof body.timeZone).toBe('string');
     expect(body).not.toHaveProperty('destination');
@@ -63,36 +86,38 @@ describe('OutingForm: create', () => {
   it('shows too_long inline under the end fields, with aria-describedby', async () => {
     fail(400, { message: 'raw', code: 'too_long', field: undefined });
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await fillCreate(user);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      'An outing can last up to 7 days (168 hours). This one is 8 days',
+      'An outing can last up to 7 days (168 hours). This one is 7 days, 8 hours',
     );
     expect(alert).not.toHaveTextContent('raw');
-    expect(screen.getByLabelText('Ends')).toHaveAttribute('aria-describedby', alert.id);
-    expect(screen.getByLabelText('Ends')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Starts')).not.toHaveAttribute('aria-invalid');
+    expect(alert.id).toBe('end-error');
+    expect(when()).toHaveAttribute('aria-describedby', 'end-error');
+    expect(when()).toHaveAttribute('data-invalid', 'true');
+    expect(document.getElementById('start-error')).toBeNull();
   });
 
   it('shows nonexistent_local_time under the field the API names', async () => {
     fail(400, { message: 'raw', code: 'nonexistent_local_time', field: 'start' });
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await fillCreate(user);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
       "This time doesn't exist on that date (clocks change). Pick another time.",
     );
-    expect(screen.getByLabelText('Starts')).toHaveAttribute('aria-describedby', alert.id);
+    expect(alert.id).toBe('start-error');
+    expect(when()).toHaveAttribute('aria-describedby', 'start-error');
   });
 
   it('turns other codes into a plain role=alert message', async () => {
     fail(429, { message: 'raw', code: 'too_many_unpaid' });
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await fillCreate(user);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     const alert = await screen.findByRole('alert');
@@ -101,7 +126,7 @@ describe('OutingForm: create', () => {
 
   it('asks for a name without calling the API', async () => {
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     const alerts = await screen.findAllByRole('alert');
     expect(alerts[0]).toHaveTextContent('Enter a name for the outing.');
@@ -114,9 +139,8 @@ describe('OutingForm: edit', () => {
   it('pre-fills from the outing and sends only the changed fields for a draft', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     const user = userEvent.setup();
-    render(<OutingForm mode="edit" outing={makeOuting()} />);
-    expect(screen.getByLabelText('Starts')).toHaveValue('2027-01-09');
-    expect(screen.getByLabelText(/^Time.*start/i)).toHaveValue('10:00');
+    render(<OutingForm mode="edit" outing={makeOuting()} now={NOW} />);
+    expect(when()).toHaveTextContent('Sat 9 Jan, 10:00 AM to Sun 10 Jan, 6:00 PM');
     expect(screen.getByLabelText('Time zone')).toHaveValue('America/Toronto');
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/outings/out-1'));
@@ -140,10 +164,8 @@ describe('OutingForm: edit', () => {
         outing={makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true })}
       />,
     );
-    for (const label of ['Time zone', 'Starts', 'Ends']) {
-      expect(screen.getByLabelText(label)).toBeDisabled();
-    }
-    expect(screen.getByLabelText(/^Time.*start/i)).toBeDisabled();
+    expect(screen.getByLabelText('Time zone')).toBeDisabled();
+    expect(when()).toBeDisabled();
     expect(screen.getByLabelText('Outing name')).toBeEnabled();
     expect(screen.getAllByText('Locked because the pass covers these dates')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
@@ -172,7 +194,7 @@ describe('OutingForm: fix round 1', () => {
     const spy = jest
       .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockReturnValue({ timeZone: 'Europe/Paris' } as Intl.ResolvedDateTimeFormatOptions);
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     const values = Array.from(
       (screen.getByLabelText('Time zone') as HTMLSelectElement).querySelectorAll('option'),
     ).map((o) => o.value);
@@ -186,7 +208,7 @@ describe('OutingForm: fix round 1', () => {
   it('F2: a 401 on save goes to sign-in', async () => {
     fail(401, { message: 'x' });
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await fillCreate(user);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
@@ -195,7 +217,7 @@ describe('OutingForm: fix round 1', () => {
   it('F11: renaming a draft does not resend an unchanged schedule', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     const user = userEvent.setup();
-    render(<OutingForm mode="edit" outing={makeOuting()} />);
+    render(<OutingForm mode="edit" outing={makeOuting()} now={NOW} />);
     await user.type(screen.getByLabelText('Outing name'), ' 2');
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -208,9 +230,10 @@ describe('OutingForm: fix round 1', () => {
   it('F11: a changed end date sends all three schedule fields together', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     const user = userEvent.setup();
-    render(<OutingForm mode="edit" outing={makeOuting()} />);
-    await user.clear(screen.getByLabelText('Ends'));
-    await user.type(screen.getByLabelText('Ends'), '2027-01-11');
+    render(<OutingForm mode="edit" outing={makeOuting()} now={NOW} />);
+    await openWhen(user);
+    await pickDay(user, /January 9th/);
+    await pickDay(user, /January 11th/);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
@@ -228,13 +251,78 @@ describe('OutingForm: fix round 1', () => {
       />,
     );
     const note = screen.getByText('Locked because the pass covers these dates');
-    for (const label of ['Time zone', 'Starts', 'Ends']) {
-      expect(screen.getByLabelText(label)).toHaveAttribute('aria-describedby', note.id);
+    expect(note.id).toBe('schedule-locked');
+    for (const el of [screen.getByLabelText('Time zone'), when()]) {
+      expect(el).toHaveAttribute('aria-describedby', note.id);
     }
     unmount();
     const user = userEvent.setup();
-    render(<OutingForm mode="create" />);
+    render(<OutingForm mode="create" now={NOW} />);
     await user.click(screen.getByRole('button', { name: 'Save outing' }));
     await waitFor(() => expect(screen.getByLabelText('Outing name')).toHaveFocus());
+  });
+});
+
+describe('OutingForm: When field', () => {
+  it('edit keeps an off-step time exactly', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    const user = userEvent.setup();
+    render(
+      <OutingForm
+        mode="edit"
+        outing={makeOuting({
+          startsAt: '2027-01-09T15:07:00.000Z',
+          endsAt: '2027-01-10T21:23:00.000Z',
+        })}
+        now={NOW}
+      />,
+    );
+    expect(when()).toHaveTextContent('10:07 AM');
+    await openWhen(user);
+    await pickDay(user, /January 9th/);
+    await pickDay(user, /January 11th/);
+    await user.click(screen.getByRole('button', { name: 'Save outing' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.startLocal).toBe('2027-01-09T10:07');
+    expect(body.endLocal).toBe('2027-01-11T16:23');
+  });
+
+  it('a start day only asks for an end and focuses the When trigger', async () => {
+    const user = userEvent.setup();
+    render(<OutingForm mode="create" now={NOW} />);
+    await user.type(screen.getByLabelText('Outing name'), 'Palm Cove weekend');
+    await openWhen(user);
+    await pickDay(user, /January 9th/);
+    await setTime(user, 'start-time', '10:00');
+    await user.click(panel().getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save outing' }));
+    expect(await screen.findByText('Choose an end date and time.')).toHaveAttribute(
+      'id',
+      'end-error',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(when()).toHaveFocus());
+  });
+
+  it('a locked schedule disables the trigger, described by the lock note', () => {
+    render(
+      <OutingForm
+        mode="edit"
+        outing={makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true })}
+      />,
+    );
+    expect(when()).toBeDisabled();
+    expect(when()).toHaveAttribute('aria-describedby', 'schedule-locked');
+  });
+
+  it('uses the new type: no bold, no eyebrow, a Notice for errors', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<OutingForm mode="create" now={NOW} />);
+    await user.click(screen.getByRole('button', { name: 'Save outing' }));
+    await screen.findAllByRole('alert');
+    expect(container.querySelector('.font-bold')).toBeNull();
+    expect(container.querySelector('.eyebrow')).toBeNull();
+    expect(screen.getByText('After payment')).toHaveClass('font-medium');
   });
 });

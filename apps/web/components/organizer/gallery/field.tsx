@@ -6,12 +6,12 @@ export function Field({ id, label, hint, hintId, children }: FieldProps) {
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
+      {children}
       {hint ? (
         <p id={hintId} className="text-[13px] text-muted">
           {hint}
         </p>
       ) : null}
-      {children}
     </div>
   );
 }

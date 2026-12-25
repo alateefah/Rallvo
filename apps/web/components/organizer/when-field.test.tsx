@@ -310,4 +310,68 @@ describe('WhenField', () => {
     expect(trigger().textContent).toBe(before);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  describe('look', () => {
+    it('strikes through a disabled past day on the button', async () => {
+      render(<Harness />);
+      await open();
+      const past = day(20);
+      expect(past).toBeDisabled();
+      expect(past.closest('td')?.className).toMatch(/_button\]:line-through/);
+    });
+
+    it('one month: the arrows are top right, before the grid in DOM order', async () => {
+      render(<Harness />);
+      await open();
+      const nav = screen.getByRole('navigation');
+      expect(nav.className).toContain('absolute');
+      expect(nav.className).not.toContain('order-last');
+      const grid = screen.getByRole('grid');
+      expect(nav.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Next Month/ }).className).toContain('h-11');
+    });
+
+    it('two months: the arrows are absolutely placed at the top right', async () => {
+      mockMatchMedia(true);
+      render(<Harness />);
+      await open();
+      const nav = screen.getByRole('navigation');
+      expect(nav.className).toContain('absolute');
+      expect(nav.className).toContain('right-0');
+      expect(nav.className).not.toContain('order-last');
+    });
+
+    it('puts the calendar icon before the text on the trigger', () => {
+      render(<Harness />);
+      expect(trigger().firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    });
+
+    it('shows a hint under the label when given', () => {
+      render(
+        <WhenField
+          value={EMPTY}
+          onChange={() => {}}
+          timeZone="America/Toronto"
+          locked
+          invalid={false}
+          hint="Locked"
+          hintId="h1"
+        />,
+      );
+      expect(screen.getByText('Locked')).toHaveAttribute('id', 'h1');
+    });
+
+    it('fits narrow widths: fixed-layout grid, fluid day buttons, stacked times', async () => {
+      render(<Harness />);
+      await open();
+      expect(screen.getByRole('grid').className).toContain('table-fixed');
+      expect(screen.getByRole('grid').className).toContain('w-full');
+      const btn = day(28);
+      expect(btn.className).toContain('w-full');
+      expect(btn.className).not.toMatch(/(^|\s)w-10(\s|$)/);
+      const times = document.getElementById('start-time')!.closest('.grid')!;
+      expect(times.className).toContain('grid-cols-1');
+      expect(times.className).toContain('min-[380px]:grid-cols-2');
+    });
+  });
 });

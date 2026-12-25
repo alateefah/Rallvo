@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { DayPicker, type Matcher } from 'react-day-picker';
+import { DayPicker, type ClassNames, type Matcher } from 'react-day-picker';
 import { cn } from '@/lib/utils';
 import { GALLERY_FOCUS } from '@/components/landing/home-styles';
 import { formatLocalRange } from '@/lib/outing-format';
@@ -31,24 +31,24 @@ function useWide(): boolean {
 
 const DAY_FOCUS = `${GALLERY_FOCUS} focus-visible:outline-offset-[-2px]`;
 
-const CALENDAR_CLASSES = {
-  root: 'text-ink',
-  months: 'relative flex flex-col gap-6 sm:flex-row',
-  month: 'space-y-2',
-  month_caption: 'flex h-10 items-center justify-center',
-  caption_label: 'font-normal text-base',
-  nav: 'mt-3 flex items-center justify-between',
-  button_previous: `inline-flex h-10 w-10 items-center justify-center rounded motion-reduce:transition-none ${DAY_FOCUS}`,
-  button_next: `inline-flex h-10 w-10 items-center justify-center rounded motion-reduce:transition-none ${DAY_FOCUS}`,
+const CALENDAR_CLASSES: Partial<ClassNames> = {
+  root: 'relative w-full text-ink',
+  months: 'relative flex w-full flex-col gap-6 sm:flex-row',
+  month: 'min-w-0 flex-1 space-y-2',
+  month_caption: 'flex h-11 items-center justify-start pr-24',
+  caption_label: 'font-home-display font-light text-[22px] text-ink',
+  nav: 'absolute right-0 top-0 flex gap-1',
+  button_previous: `inline-flex h-11 w-11 items-center justify-center rounded motion-reduce:transition-none ${DAY_FOCUS}`,
+  button_next: `inline-flex h-11 w-11 items-center justify-center rounded motion-reduce:transition-none ${DAY_FOCUS}`,
   chevron: 'h-4 w-4 fill-ink',
-  month_grid: 'border-collapse',
-  weekday: 'h-10 w-10 text-center text-[13px] font-normal text-muted',
-  day: 'h-10 w-10 p-0 text-center text-sm font-normal',
-  day_button: `h-10 w-10 rounded text-sm font-normal [color:inherit] motion-reduce:transition-none ${DAY_FOCUS}`,
+  month_grid: 'w-full table-fixed border-collapse',
+  weekday: 'h-10 text-center text-[13px] font-normal text-muted',
+  day: 'h-10 p-0 text-center text-sm font-normal',
+  day_button: `mx-auto block h-10 w-full max-w-[40px] rounded text-sm font-normal [color:inherit] motion-reduce:transition-none ${DAY_FOCUS}`,
   today: 'underline underline-offset-4',
   outside: 'text-muted',
   disabled:
-    '[&:not([data-selected])]:text-muted [&:not([data-selected])]:line-through [&_button]:cursor-not-allowed',
+    '[&:not([data-selected])]:text-muted [&:not([data-selected])_button]:line-through [&_button]:cursor-not-allowed',
   hidden: 'invisible',
   range_start: `rounded bg-ink text-cream`,
   range_end: `rounded bg-ink text-cream`,
@@ -79,6 +79,8 @@ export function WhenField({
   locked,
   describedBy,
   invalid,
+  hint,
+  hintId,
   now,
 }: WhenFieldProps) {
   const [open, setOpen] = useState(false);
@@ -114,7 +116,7 @@ export function WhenField({
 
   return (
     <div className="space-y-1.5">
-      <Field id="when" label="When">
+      <Field id="when" label="When" hint={hint} hintId={hintId}>
         <button
           ref={triggerRef}
           type="button"
@@ -127,15 +129,15 @@ export function WhenField({
           onClick={() => setOpen((o) => !o)}
           className={cn(
             INPUT_CLASS,
-            'flex items-center justify-between gap-3 text-left',
+            'flex items-center gap-3 text-left',
             'data-[invalid=true]:border-coral-deep',
             locked && LOCKED_INPUT_CLASS,
           )}
         >
+          <CalendarIcon />
           <span className={cn(summary ? 'font-home-mono text-sm' : 'text-muted')}>
             {summary || 'Start and end'}
           </span>
-          <CalendarIcon />
         </button>
       </Field>
       {showPanel ? (
@@ -152,7 +154,6 @@ export function WhenField({
           <p className="text-[13px] text-muted">Choose the start day, then the end day</p>
           <DayPicker
             mode="range"
-            navLayout={wide ? 'around' : 'after'}
             numberOfMonths={wide ? 2 : 1}
             selected={selected}
             onDayClick={(date) => onChange(pickRange(value, fromPickerDate(date)))}
@@ -161,7 +162,7 @@ export function WhenField({
             defaultMonth={today ? toPickerDate(value.startDate || today) : undefined}
             classNames={CALENDAR_CLASSES}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-rule pt-4 min-[380px]:grid-cols-2">
             <Field id="start-time" label="Start time">
               <TextInput
                 id="start-time"
@@ -179,13 +180,15 @@ export function WhenField({
               />
             </Field>
           </div>
-          <p
-            data-testid="when-summary"
-            className={cn(summary ? 'font-home-mono text-sm text-ink' : 'text-muted')}
-          >
-            {summary || 'Start and end'}
-          </p>
-          <GalleryButton onClick={close}>Done</GalleryButton>
+          <div className="space-y-3 min-[640px]:flex min-[640px]:items-center min-[640px]:justify-between min-[640px]:space-y-0 min-[640px]:gap-4">
+            <p
+              data-testid="when-summary"
+              className={cn('text-sm', summary ? 'font-home-mono text-ink' : 'text-muted')}
+            >
+              {summary || 'Start and end'}
+            </p>
+            <GalleryButton onClick={close}>Done</GalleryButton>
+          </div>
         </div>
       ) : null}
     </div>

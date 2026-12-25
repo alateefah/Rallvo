@@ -4,10 +4,17 @@ import { signInLinkFor } from './mailpit';
 
 const NOT_FOUND = /We couldn't find this outing/;
 
-const localDate = (daysAhead: number): string => {
+const ordinal = (n: number): string => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+};
+
+/** A partial match for the calendar's day button: react-day-picker adds words like "Today". */
+const dayLabel = (daysAhead: number): RegExp => {
   const d = new Date(Date.now() + daysAhead * 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const month = d.toLocaleString('en-US', { month: 'long' });
+  return new RegExp(`${month} ${ordinal(d.getDate())}`);
 };
 
 /** Signs a new organizer in through the real email link, including the name step. */
@@ -30,10 +37,19 @@ async function createOuting(page: Page, name: string): Promise<string> {
   await page.getByLabel('Outing name').fill(name);
   // The time zone is filled in after the page loads.
   await expect(page.getByLabel('Time zone')).not.toHaveValue('');
-  await page.getByLabel('Starts').fill(localDate(3));
+  await page.locator('#when').click();
+  const panel = page.locator('#when-panel');
+  const day = dayLabel(3);
+  // One month shows at 390px: step forward when the day is in the next month.
+  const dayButton = panel.getByRole('button', { name: day });
+  for (let i = 0; i < 2 && !(await dayButton.isVisible()); i++) {
+    await panel.getByRole('button', { name: 'Go to the Next Month' }).click();
+  }
+  await dayButton.click();
+  await dayButton.click();
   await page.locator('#start-time').fill('10:00');
-  await page.getByLabel('Ends').fill(localDate(3));
   await page.locator('#end-time').fill('16:00');
+  await panel.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Save outing' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   return new URL(page.url()).pathname;

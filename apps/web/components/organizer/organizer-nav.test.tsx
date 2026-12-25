@@ -36,6 +36,24 @@ describe('OrganizerNav', () => {
     expect(bar).toHaveClass('border-b', 'border-rule', 'bg-cream');
   });
 
+  it('keeps the links on one line and lets only the name shrink', () => {
+    render(<OrganizerNav />);
+    for (const el of [
+      screen.getByRole('link', { name: 'My outings' }),
+      screen.getByRole('button', { name: 'Sign out' }),
+    ]) {
+      expect(el).toHaveClass('whitespace-nowrap', 'shrink-0');
+    }
+    expect(screen.getByText('Priya')).toHaveClass('min-w-0', 'flex-initial', 'truncate');
+    expect(screen.getByRole('link', { name: 'Rallvo home' })).toHaveClass('shrink-0');
+    expect(screen.getByRole('link', { name: 'My outings' }).parentElement).toHaveClass(
+      'min-w-0',
+      'flex-1',
+      'justify-end',
+      'ml-4',
+    );
+  });
+
   it('marks My outings current only on exactly /outings', () => {
     const { unmount } = render(<OrganizerNav />);
     expect(screen.getByRole('link', { name: 'My outings' })).toHaveAttribute(
