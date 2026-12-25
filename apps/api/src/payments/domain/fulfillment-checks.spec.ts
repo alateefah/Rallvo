@@ -120,11 +120,11 @@ describe('fulfillmentProblem', () => {
     expect(fulfillmentProblem(change((c) => (c.session.currency = 'CAD')))).toBeNull();
   });
 
-  it('paid_after_start: captured at or after the start', () => {
-    expect(fulfillmentProblem(change((c) => (c.capturedAt = start)))).toBe('paid_after_start');
-    expect(fulfillmentProblem(change((c) => (c.capturedAt = new Date(start.getTime() + 1))))).toBe(
-      'paid_after_start',
-    );
+  it('a capture at or after the start still grants (pay until the end)', () => {
+    expect(fulfillmentProblem(change((c) => (c.capturedAt = start)))).toBeNull();
+    expect(
+      fulfillmentProblem(change((c) => (c.capturedAt = new Date(start.getTime() + 1)))),
+    ).toBeNull();
   });
 
   it('captured before the start still grants when the webhook arrives after the start', () => {
@@ -137,18 +137,22 @@ describe('fulfillmentProblem', () => {
 
   it('an unknown capture time falls back to now, which is never earlier than the capture', () => {
     expect(fulfillmentProblem(change((c) => (c.capturedAt = null)))).toBeNull();
-    const late = change((c) => {
+    const ended = change((c) => {
       c.capturedAt = null;
-      c.now = new Date(start.getTime() + 1);
+      c.now = end;
     });
-    expect(fulfillmentProblem(late)).toBe('paid_after_start');
+    expect(fulfillmentProblem(ended)).toBe('outing_ended');
   });
 
-  it('outing_ended: the end is not in the future', () => {
+  it('outing_ended: captured at or after the end', () => {
+    expect(fulfillmentProblem(change((c) => (c.capturedAt = end)))).toBe('outing_ended');
+  });
+
+  it('captured before the end still grants when the webhook arrives after the end', () => {
     const c = change((x) => {
-      x.now = end;
-      x.capturedAt = new Date(start.getTime() - 60_000);
+      x.now = new Date(end.getTime() + 60_000);
+      x.capturedAt = new Date(end.getTime() - 60_000);
     });
-    expect(fulfillmentProblem(c)).toBe('outing_ended');
+    expect(fulfillmentProblem(c)).toBeNull();
   });
 });

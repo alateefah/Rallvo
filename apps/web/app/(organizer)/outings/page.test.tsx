@@ -43,7 +43,8 @@ describe('My outings', () => {
       '/outings/out-1',
     );
     expect(screen.getByText('Not paid')).toBeInTheDocument();
-    expect(screen.getByText('Start time passed')).toBeInTheDocument();
+    expect(screen.getByText('Ended')).toBeInTheDocument();
+    expect(screen.getByText('Not paid. Edit the dates to pay.')).toBeInTheDocument();
     const range = screen.getByText(/Sat 9 Jan, 10:00 AM to Sun 10 Jan, 6:00 PM/);
     expect(range).toHaveClass('font-home-mono');
     expect(screen.getAllByText(/· Toronto time/)[0]?.parentElement).toHaveClass('text-muted');
@@ -71,6 +72,20 @@ describe('My outings', () => {
     render(<OutingsPage />);
     expect(await screen.findByText('Paid · under way')).toBeInTheDocument();
     expect(screen.queryByText(/Not paid/)).not.toBeInTheDocument();
+  });
+
+  it('an unpaid outing that has started but not ended keeps its dates and Not paid', async () => {
+    route([
+      makeOuting({
+        name: 'Under way',
+        startsAt: '2020-01-01T10:00:00.000Z',
+        endsAt: '2099-01-01T12:00:00.000Z',
+      }),
+    ]);
+    render(<OutingsPage />);
+    expect(await screen.findByText('Not paid')).toBeInTheDocument();
+    expect(screen.queryByText('Not paid. Edit the dates to pay.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ended')).not.toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {

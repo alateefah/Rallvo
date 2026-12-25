@@ -3,6 +3,7 @@ export type ReviewReason =
   | 'duplicate_payment'
   | 'schedule_changed'
   | 'outing_canceled'
+  /** No longer produced (pay until the end, 2026-12-25); kept for rows stored before then. */
   | 'paid_after_start'
   | 'outing_ended'
   | 'amount_mismatch'
@@ -77,7 +78,7 @@ export function fulfillmentProblem(ctx: FulfillmentContext): ReviewReason | null
   // The charge's own capture time decides, never the session's creation time. If Stripe cannot say,
   // "now" is the safe stand-in: a capture can never be later than the moment we are looking.
   const captured = ctx.capturedAt ?? ctx.now;
-  if (captured.getTime() >= outing.startsAt.getTime()) return 'paid_after_start';
-  if (outing.endsAt.getTime() <= ctx.now.getTime()) return 'outing_ended';
+  // Paying mid-outing is fine; only a capture at or after the end is held for review.
+  if (captured.getTime() >= outing.endsAt.getTime()) return 'outing_ended';
   return null;
 }

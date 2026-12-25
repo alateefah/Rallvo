@@ -98,7 +98,7 @@ describe('PayCard', () => {
   });
 
   it.each([
-    [400, 'start_too_soon', /Edit the dates/],
+    [400, 'outing_ended', /has ended\. Edit the dates/],
     [409, 'already_paid', /already paid/i],
     [409, 'under_review', /checking a payment/i],
     [503, 'payments_unavailable', /try again/i],
@@ -165,7 +165,22 @@ describe('PayCard', () => {
     );
   });
 
-  it('start already passed: explains instead of offering Pay', () => {
+  it('started but not ended: Pay is still offered', () => {
+    const hour = 3_600_000;
+    render(
+      <PayCard
+        outing={makeOuting({
+          startsAt: new Date(Date.now() - hour).toISOString(),
+          endsAt: new Date(Date.now() + hour).toISOString(),
+        })}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /^Pay/ })).toBeInTheDocument();
+    expect(screen.queryByText(/has ended/i)).not.toBeInTheDocument();
+  });
+
+  it('ended: explains instead of offering Pay, with the Edit dates link', () => {
     render(
       <PayCard
         outing={makeOuting({
@@ -175,8 +190,46 @@ describe('PayCard', () => {
         onChanged={onChanged}
       />,
     );
-    expect(screen.getByText(/start time has passed/i)).toBeInTheDocument();
+    expect(screen.getByText(/This outing has ended\. Edit the dates to pay\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit dates' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument();
+  });
+
+  it('open checkout on an ended outing: no Continue, explains and offers Cancel checkout', () => {
+    render(
+      <PayCard
+        outing={makeOuting({
+          status: 'payment_pending',
+          hasOpenCheckout: true,
+          startsAt: '2020-01-01T10:00:00.000Z',
+          endsAt: '2020-01-02T10:00:00.000Z',
+        })}
+        onChanged={onChanged}
+      />,
+    );
+    expect(
+      screen.getByText('This outing has ended. Cancel checkout, then edit the dates to pay.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue to payment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel checkout' })).toBeInTheDocument();
+  });
+
+  it('says coordination opens at the start only while the start is ahead', () => {
+    const hour = 3_600_000;
+    const { unmount } = render(<PayCard outing={makeOuting()} onChanged={onChanged} />);
+    expect(screen.getByText(/Coordination opens at the start time\./)).toBeInTheDocument();
+    unmount();
+    render(
+      <PayCard
+        outing={makeOuting({
+          startsAt: new Date(Date.now() - hour).toISOString(),
+          endsAt: new Date(Date.now() + hour).toISOString(),
+        })}
+        onChanged={onChanged}
+      />,
+    );
+    expect(screen.queryByText(/Coordination opens at the start time/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Covers this outing's dates\./)).toBeInTheDocument();
   });
 
   it('F1: a held payment is never shown as paid', () => {

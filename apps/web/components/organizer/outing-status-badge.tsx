@@ -5,7 +5,7 @@ import { isEntitled, isHeldForReview } from '@/lib/outing-state';
 
 type BadgeInput = Pick<
   OutingResponse,
-  'status' | 'hasEntitlement' | 'hasOpenCheckout' | 'underReview' | 'startsAt'
+  'status' | 'hasEntitlement' | 'hasOpenCheckout' | 'underReview' | 'startsAt' | 'endsAt'
 >;
 
 /** One label and one colour per state, from docs/DESIGN.md §5. */
@@ -45,11 +45,10 @@ export function OutingStatusBadge({
       </Badge>
     );
   }
-  if (new Date(outing.startsAt).getTime() <= now.getTime()) {
+  // An unpaid outing can be paid until it ends, so only the end changes its label.
+  if (new Date(outing.endsAt).getTime() <= now.getTime()) {
     // Amber like the "out of date" state, but a plain pill: it is not a stale report.
-    return (
-      <Badge className={`bg-stale-tint text-stale ${className ?? ''}`}>Start time passed</Badge>
-    );
+    return <Badge className={`bg-stale-tint text-stale ${className ?? ''}`}>Ended</Badge>;
   }
   return <Badge className={className}>Not paid</Badge>;
 }

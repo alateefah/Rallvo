@@ -9,21 +9,21 @@ import {
   PaymentProviderError,
   type PaymentProvider,
 } from '../integrations/stripe/payment-provider';
-import { MIN_LEAD_CHECKOUT_MIN } from '../outings/domain/parse-schedule';
 import { isPaid, underReview } from '../outings/domain/payment-flags';
 import { OutingsService } from '../outings/outings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompetingSessionsService } from './competing-sessions.service';
 import { checkoutReturnUrls } from './domain/checkout-return-urls';
 import { isDefiniteFailure } from './domain/provider-failure';
+import { CHECKOUT_MIN_TTL_MS, CHECKOUT_TTL_MS, checkoutExpiry } from './domain/checkout-expiry';
 import { isExpectedPrice } from './domain/price-check';
 import type { BegunCheckout } from './dto/begun-checkout.dto';
 import type { CheckoutResponse } from './dto/checkout-response.dto';
 import {
   alreadyPaid,
   checkoutInProgress,
+  outingEnded,
   paymentsUnavailable,
-  startTooSoon,
   underReviewConflict,
 } from './payment-exceptions';
 import { lockOrganizer } from './organizer-lock';
@@ -32,11 +32,6 @@ import { releaseOutingIfIdle } from './release-outing';
 import { WebhookService } from './webhook.service';
 
 const MINUTE_MS = 60_000;
-/**
- * Checkout sessions live 31 minutes: Stripe's minimum of 30, plus 1 minute for the latency between
- * reading the clock and Stripe receiving the request. Still ends 4+ minutes before the 35-minute lead.
- */
-export const CHECKOUT_TTL_MS = 31 * MINUTE_MS;
 /** A session is reused only while it has more than this left. */
 const REUSE_MARGIN_MS = MINUTE_MS;
 /** A pending Payment with no session id is recovered by the sweep only after this long. */
@@ -56,7 +51,8 @@ export class CheckoutService {
     @Inject(CLOCK) private readonly now: () => Date,
   ) {}
 
-  async start(organizerId: string, outingId: string): Promise<CheckoutResponse> {
+  /** `retried` is set on the one re-entry after reuse() settled a closed session. */
+  async start(organizerId: string, outingId: string, retried = false): Promise<CheckoutResponse> {
     const now = this.now();
     await this.outings.getOwned(organizerId, outingId);
     await this.reconcileOuting(outingId, now);
@@ -72,33 +68,86 @@ export class CheckoutService {
       begun = await this.begin(organizerId, outingId, this.now());
     }
 
-    // The network call runs outside any transaction. A repeated call with the same idempotency
-    // key returns the same session, which is how an open session is reused.
+    // The network calls run outside any transaction. An open session is reused by reading it back,
+    // never by replaying createCheckout: a replay under the same idempotency key is refused if any
+    // config read by inputFor changed since the first call, which would lock the outing for the
+    // session's whole life.
+    if (begun.reused) return this.reuse(begun.payment, organizerId, outingId, retried);
+
     let session;
     try {
       session = await this.provider.createCheckout(this.inputFor(begun.payment));
     } catch (error) {
       throw await this.createFailure(begun, error);
     }
-    if (!begun.reused) {
-      await this.prisma.payment.update({
-        where: { id: begun.payment.id },
-        data: {
-          providerCheckoutSessionId: session.sessionId,
-          checkoutExpiresAt: begun.payment.checkoutExpiresAt,
-        },
-      });
-      this.logger.log(`checkout.created paymentId=${begun.payment.id} outingId=${outingId}`);
-    }
+    await this.prisma.payment.update({
+      where: { id: begun.payment.id },
+      data: {
+        providerCheckoutSessionId: session.sessionId,
+        checkoutExpiresAt: begun.payment.checkoutExpiresAt,
+      },
+    });
+    this.logger.log(`checkout.created paymentId=${begun.payment.id} outingId=${outingId}`);
     return { url: session.url };
+  }
+
+  /**
+   * The url of an open session. A session Stripe already closed is settled here, as the sweep would,
+   * and checkout starts once more: an expired one gives way to a fresh session, a completed one ends
+   * in "already paid" (or the review hold). Waiting for the sweep could take up to 24 hours.
+   */
+  private async reuse(
+    payment: Payment,
+    organizerId: string,
+    outingId: string,
+    retried: boolean,
+  ): Promise<CheckoutResponse> {
+    let details;
+    try {
+      // reusable() guarantees the session id is set.
+      details = await this.provider.retrieveCheckout(payment.providerCheckoutSessionId as string);
+    } catch (error) {
+      if (error instanceof PaymentProviderError) {
+        this.logger.warn(
+          `checkout.retrieve_failed paymentId=${payment.id} status=${error.statusCode}`,
+        );
+        throw paymentsUnavailable();
+      }
+      throw error;
+    }
+    if (details.status === 'open' && details.url) return { url: details.url };
+    if (retried || details.status === 'open') throw checkoutInProgress();
+    try {
+      if (details.status === 'expired') await this.close(payment, 'expired', this.now());
+      else await this.webhook.settleSession(details);
+    } catch (error) {
+      if (error instanceof PaymentProviderError) {
+        this.logger.warn(
+          `checkout.settle_failed paymentId=${payment.id} status=${error.statusCode}`,
+        );
+        throw paymentsUnavailable();
+      }
+      throw error;
+    }
+    return this.start(organizerId, outingId, true);
   }
 
   async cancel(organizerId: string, outingId: string): Promise<void> {
     await this.outings.getOwned(organizerId, outingId);
-    const open = await this.prisma.payment.findFirst({
-      where: { outingId, status: 'pending', providerCheckoutSessionId: { not: null } },
-    });
-    if (!open?.providerCheckoutSessionId) return;
+    const open = await this.prisma.payment.findFirst({ where: { outingId, status: 'pending' } });
+    if (!open) return;
+    if (!open.providerCheckoutSessionId) {
+      // A create may still be in flight for a fresh attempt: leave it, as the sweep does.
+      const now = this.now();
+      if (open.createdAt.getTime() > now.getTime() - SESSIONLESS_GRACE_MS) return;
+      // An ambiguous first create left no session id, so the organizer never received a URL and
+      // there is nothing to expire at Stripe. Close it like an expired attempt so the outing is
+      // free again. If a session was in fact created and is later paid, its completed event still
+      // settles by reference (an expired attempt accepts a late paid event; see WebhookService).
+      await this.close(open, 'expired', now);
+      this.logger.log(`checkout.canceled_sessionless paymentId=${open.id} outingId=${outingId}`);
+      return;
+    }
 
     let result;
     try {
@@ -107,8 +156,9 @@ export class CheckoutService {
       if (error instanceof PaymentProviderError) throw paymentsUnavailable();
       throw error;
     }
-    // The payer may have just paid: nothing changes and the webhook decides.
-    if (result !== 'expired') return;
+    // The payer may have just paid. Settle it now, as reuse does, so a missed webhook can't leave the
+    // outing held for the link's whole life; an unpaid (delayed) completion stays for the webhook.
+    if (result !== 'expired') return this.settleIfComplete(open);
     await this.close(open, 'expired', this.now());
     this.logger.log(`checkout.canceled paymentId=${open.id} outingId=${outingId}`);
   }
@@ -223,8 +273,14 @@ export class CheckoutService {
     now: Date,
   ): Promise<void> {
     if (isDefiniteFailure(error)) return this.close(payment, 'failed', now);
-    // Ambiguous (including an idempotency_error): stay pending. Once checkoutExpiresAt passes the
-    // sweep closes it as expired; a late payment on an earlier session still settles by reference.
+    // Ambiguous (including an idempotency_error): stay pending for a while, then give up. Stripe
+    // replays a stored error for the same key, so retrying for the link's full life (up to 24 hours)
+    // would only hold the outing. The organizer never got a URL for this attempt, and a late payment
+    // on a session made under it still settles by reference (expired -> paid).
+    if (now.getTime() - payment.createdAt.getTime() >= CHECKOUT_MIN_TTL_MS) {
+      this.logger.warn(`reconcile.sessionless_closed paymentId=${payment.id}`);
+      return this.close(payment, 'expired', now);
+    }
     this.logger.warn(
       `reconcile.create_ambiguous paymentId=${payment.id} type=${error.stripeType ?? 'none'}`,
     );
@@ -287,13 +343,11 @@ export class CheckoutService {
       if (outing.entitlement) throw alreadyPaid();
       if (underReview(outing.payments)) throw underReviewConflict();
       if (isPaid(outing.payments)) throw alreadyPaid();
-      // An open attempt is answered first: its session was created when the start was far enough
-      // away and ends before it, so repeating the click must return it, not "start_too_soon".
+      // An outing can be paid until it ends, even after its start. Checked before an open session
+      // is reused, so an ended outing never hands out its old link.
+      if (outing.endsAt.getTime() <= now.getTime()) throw outingEnded();
       const pending = outing.payments.find((p) => p.status === 'pending');
       if (pending) return this.reusable(pending, now);
-      if (outing.startsAt.getTime() - now.getTime() < MIN_LEAD_CHECKOUT_MIN * MINUTE_MS) {
-        throw startTooSoon();
-      }
       if (outing.status !== 'draft') throw checkoutInProgress();
 
       const payment = await tx.payment.create({
@@ -305,7 +359,7 @@ export class CheckoutService {
           sandbox: !this.livemode(),
           amountMinor: GROUP_PASS.amountMinor,
           currency: GROUP_PASS.currency,
-          checkoutExpiresAt: new Date(now.getTime() + CHECKOUT_TTL_MS),
+          checkoutExpiresAt: checkoutExpiry(now, outing.endsAt),
           scheduleStartsAt: outing.startsAt,
           scheduleEndsAt: outing.endsAt,
           createdAt: now,
@@ -318,6 +372,19 @@ export class CheckoutService {
       if (count === 0) throw checkoutInProgress();
       return { payment, reused: false };
     });
+  }
+
+  private async settleIfComplete(payment: Payment): Promise<void> {
+    try {
+      const details = await this.provider.retrieveCheckout(
+        payment.providerCheckoutSessionId as string,
+      );
+      if (details.status === 'complete') await this.webhook.settleSession(details);
+    } catch (error) {
+      // Cancel still answers 204; the webhook or the sweep settles it later.
+      if (!(error instanceof PaymentProviderError)) throw error;
+      this.logger.warn(`checkout.settle_failed paymentId=${payment.id} status=${error.statusCode}`);
+    }
   }
 
   /** An open attempt: reuse it while it is live, otherwise tell the caller to wait. */
@@ -356,7 +423,7 @@ export class CheckoutService {
       expiresAt:
         payment.checkoutExpiresAt ?? new Date(payment.createdAt.getTime() + CHECKOUT_TTL_MS),
       idempotencyKey: `checkout:${payment.id}`,
-      // Read here for both the first call and a replay, so the stored params never differ.
+      // Read here for both the first call and the sweep's replay of a sessionless attempt.
       automaticTax: this.config.get<boolean>('stripe.automaticTax') === true,
     };
   }

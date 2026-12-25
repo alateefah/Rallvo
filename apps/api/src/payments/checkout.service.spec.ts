@@ -24,7 +24,7 @@ function build(
   } = {},
 ) {
   const provider = {
-    retrieveCheckout: jest.fn().mockResolvedValue({ status: 'open' }),
+    retrieveCheckout: jest.fn().mockResolvedValue({ status: 'open', url: 'https://x.test/c' }),
     getPrice: jest.fn().mockResolvedValue({
       unitAmount: 1499,
       currency: 'cad',
@@ -65,7 +65,8 @@ describe('CheckoutService.start', () => {
     begin.mockRejectedValueOnce(p2002()).mockResolvedValueOnce({ payment, reused: true });
     await expect(service.start('org1', 'o1')).resolves.toEqual({ url: 'https://x.test/c' });
     expect(begin).toHaveBeenCalledTimes(2);
-    expect(provider.createCheckout).toHaveBeenCalledTimes(1);
+    expect(provider.createCheckout).not.toHaveBeenCalled();
+    expect(provider.retrieveCheckout).toHaveBeenCalledWith('cs_1');
   });
 
   it('does not swallow other errors from the transaction', async () => {
@@ -107,11 +108,94 @@ describe('CheckoutService.start', () => {
     [undefined, false],
   ])('automatic tax config %s is passed to the provider as %s', async (config, sent) => {
     const { service, begin, provider } = build({ automaticTax: config });
-    begin.mockResolvedValue({ payment, reused: true });
+    begin.mockResolvedValue({ payment, reused: false });
     await service.start('org1', 'o1');
     expect(provider.createCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ automaticTax: sent }),
     );
+  });
+});
+
+describe('CheckoutService.start reuse', () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warn.mockRestore());
+
+  it('retrieves the open session and never replays createCheckout', async () => {
+    const { service, begin, provider } = build();
+    begin.mockResolvedValue({ payment, reused: true });
+    provider.retrieveCheckout.mockResolvedValue({ status: 'open', url: 'https://x.test/old' });
+    await expect(service.start('org1', 'o1')).resolves.toEqual({ url: 'https://x.test/old' });
+    expect(provider.retrieveCheckout).toHaveBeenCalledWith('cs_1');
+    expect(provider.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('an open session without a url → checkout_in_progress', async () => {
+    const { service, begin, provider } = build();
+    begin.mockResolvedValue({ payment, reused: true });
+    provider.retrieveCheckout.mockResolvedValue({ status: 'open', url: null });
+    await expect(service.start('org1', 'o1')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ code: 'checkout_in_progress' }),
+    });
+  });
+
+  it('an expired session is closed and checkout starts once more, never twice', async () => {
+    const { service, begin, provider } = build();
+    begin.mockResolvedValue({ payment, reused: true });
+    provider.retrieveCheckout.mockResolvedValue({ status: 'expired', url: null });
+    const close = jest.fn();
+    (service as unknown as { close: jest.Mock }).close = close;
+    await expect(service.start('org1', 'o1')).rejects.toMatchObject({ status: 409 });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith(payment, 'expired', NOW);
+    expect(begin).toHaveBeenCalledTimes(2);
+  });
+
+  it('a provider error while settling a completed session → payments_unavailable', async () => {
+    const { service, begin, provider } = build();
+    begin.mockResolvedValue({ payment, reused: true });
+    provider.retrieveCheckout.mockResolvedValue({ status: 'complete', url: null });
+    (service as unknown as { webhook: { settleSession: jest.Mock } }).webhook = {
+      settleSession: jest
+        .fn()
+        .mockRejectedValue(new PaymentProviderError('getChargeCapturedAt', null, null, 500)),
+    };
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await expect(service.start('org1', 'o1')).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('a provider error while retrieving → payments_unavailable', async () => {
+    const { service, begin, provider } = build();
+    begin.mockResolvedValue({ payment, reused: true });
+    provider.retrieveCheckout.mockRejectedValue(
+      new PaymentProviderError('retrieveCheckout', null, null, 500),
+    );
+    await expect(service.start('org1', 'o1')).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe('CheckoutService.cancel', () => {
+  it('closes a pending attempt that never got a session, without asking Stripe', async () => {
+    const { service, provider } = build();
+    // Older than the 5-minute grace, so no create can still be in flight.
+    const sessionless = {
+      ...payment,
+      providerCheckoutSessionId: null,
+      createdAt: new Date(NOW.getTime() - 6 * 60_000),
+    };
+    const prisma = (service as unknown as { prisma: Record<string, unknown> }).prisma;
+    prisma.payment = { findFirst: jest.fn().mockResolvedValue(sessionless) };
+    const close = jest.fn();
+    (service as unknown as { close: jest.Mock }).close = close;
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    await service.cancel('org1', 'o1');
+    expect(close).toHaveBeenCalledWith(sessionless, 'expired', NOW);
+    expect(log).toHaveBeenCalledWith('checkout.canceled_sessionless paymentId=pay1 outingId=o1');
+    expect((provider as unknown as { expireCheckout?: jest.Mock }).expireCheckout).toBeUndefined();
+    log.mockRestore();
   });
 });
 

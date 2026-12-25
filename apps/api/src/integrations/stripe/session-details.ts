@@ -38,5 +38,6 @@ export function toSessionDetails(
     amountTotal: s.amount_total ?? null,
     currency: s.currency ?? null,
     livemode: s.livemode,
+    url: s.url ?? null,
   };
 }
