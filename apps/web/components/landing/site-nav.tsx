@@ -30,7 +30,7 @@ export function SiteNav({
     const onDemo = current === 'demo';
     const sectionHref = (id: string) => (onDemo || homeLinks ? `/#${id}` : `#${id}`);
     return (
-      <div className="border-b border-rule bg-cream text-ink">
+      <div className="sticky top-0 z-40 border-b border-rule bg-cream text-ink">
         <nav
           aria-label="Site"
           className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-8"

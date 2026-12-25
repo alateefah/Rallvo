@@ -129,3 +129,18 @@ describe('home tone', () => {
     expect(container.querySelector('.font-bold')).not.toBeNull();
   });
 });
+
+describe('SiteNav sticky', () => {
+  it.each([
+    ['home', <SiteNav key="a" tone="home" />],
+    ['home on the demo', <SiteNav key="b" tone="home" current="demo" />],
+    ['home with homeLinks', <SiteNav key="c" tone="home" homeLinks />],
+  ])('%s bar is pinned to the top', (_n, el) => {
+    const { container } = render(el);
+    expect(container.firstElementChild).toHaveClass('sticky', 'top-0', 'z-40', 'bg-cream');
+  });
+  it('default tone is not sticky', () => {
+    const { container } = render(<SiteNav />);
+    expect(container.firstElementChild).not.toHaveClass('sticky');
+  });
+});

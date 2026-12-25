@@ -415,3 +415,13 @@ describe('tailwind theme', () => {
     expect(shared).toEqual([]);
   });
 });
+
+describe('homepage section anchors', () => {
+  it.each(['how', 'families', 'partners', 'pricing', 'contact'])(
+    '#%s clears the sticky header',
+    (id) => {
+      const { container } = render(<HomePage />);
+      expect(container.querySelector(`#${id}`)).toHaveClass('scroll-mt-28');
+    },
+  );
+});

@@ -18,7 +18,7 @@ const MOMENTS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="scroll-mt-6 border-t border-rule bg-cream font-home-sans">
+    <section id="how" className="scroll-mt-28 border-t border-rule bg-cream font-home-sans">
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
         <h2 className="max-w-[16ch] font-home-display font-light text-ink text-[clamp(2rem,2.5vw+1rem,3.5rem)] leading-[1.1]">
           “Wait, who has Mia?” Now you can just check

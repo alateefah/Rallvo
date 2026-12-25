@@ -3,7 +3,7 @@ import { GALLERY_LINK, GALLERY_LINK_ON_INK } from '@/components/landing/home-sty
 
 export function ContactSection({ apiUrl }: { apiUrl: string | null }) {
   return (
-    <section id="contact" className="scroll-mt-6 bg-ink text-cream">
+    <section id="contact" className="scroll-mt-28 bg-ink text-cream">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2">
         <div>
           <h2 className="max-w-lg font-home-display text-4xl font-light text-cream md:text-5xl">

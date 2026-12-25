@@ -35,7 +35,7 @@ export function AudienceSplit() {
   return (
     <section className="border-t border-rule bg-cream font-home-sans">
       <div className="mx-auto grid max-w-7xl gap-16 px-5 py-20 md:grid-cols-2 md:gap-12 md:px-8 md:py-28">
-        <div id="families" className="flex scroll-mt-6 flex-col">
+        <div id="families" className="flex scroll-mt-28 flex-col">
           <h2 className={H2}>For families</h2>
           <p className="mt-4 text-lg text-ink">Everyone on the trip knows who has the kids</p>
           <Points items={familyPoints} />
@@ -47,7 +47,7 @@ export function AudienceSplit() {
           </Link>
         </div>
 
-        <div id="partners" className="flex scroll-mt-6 flex-col rounded bg-sand p-6 md:p-10">
+        <div id="partners" className="flex scroll-mt-28 flex-col rounded bg-sand p-6 md:p-10">
           <h2 className={H2}>For resorts &amp; attractions</h2>
           <p className="mt-4 text-lg text-ink">A calmer day for families, and for your staff</p>
           <Points items={resortPoints} />

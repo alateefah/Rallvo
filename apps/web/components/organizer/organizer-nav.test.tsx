@@ -26,6 +26,11 @@ beforeEach(() => {
 });
 
 describe('OrganizerNav', () => {
+  it('is pinned to the top while scrolling', () => {
+    const { container } = render(<OrganizerNav />);
+    expect(container.firstElementChild).toHaveClass('sticky', 'top-0', 'z-40');
+  });
+
   it('shows My outings, the name and Sign out on a cream bar with a hairline', () => {
     const { container } = render(<OrganizerNav />);
     expect(screen.getByRole('link', { name: 'My outings' })).toHaveAttribute('href', '/outings');
