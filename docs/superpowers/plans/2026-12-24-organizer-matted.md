@@ -464,7 +464,57 @@ The look is fixed by the spec's Screens table:
 - [ ] **Step 4: Run** → PASS; full web test → pass.
 - [ ] **Step 5: Stage** and propose `feat(web): checkout result pages in the Matted card design`.
 
-### Task 9: DESIGN.md, browser checks, after-screenshots
+### Task 9: The homepage footer on signed-out pages and /demo
+
+**Files:**
+
+- Modify: `apps/web/components/landing/site-footer.tsx`, `site-chrome.test.tsx`
+  - Add `photoCredit?: boolean` (default `true`) to `SiteFooter`. With `tone="home"` and
+    `photoCredit={false}`, the "Pool photograph: …" paragraph is left out; everything else is unchanged.
+  - The homepage (`app/page.tsx`) is not changed and keeps the credit.
+- Modify: `apps/web/app/(organizer)/sign-in/layout.tsx`, the previews screen in
+  `apps/web/app/(organizer)/layout.tsx`, `apps/web/app/demo/page.tsx`, and their tests.
+  - Each renders `<SiteFooter tone="home" photoCredit={false} />` after its content.
+  - The page wrapper becomes `flex min-h-screen flex-col` with the content in `flex-1`, so the
+    footer sits at the bottom on short pages.
+
+- [ ] **Step 1: Write failing tests:**
+  - `SiteFooter tone="home" photoCredit={false}`: no text matching `/Pool photograph/`; Privacy,
+    Terms, hello@rallvo.com and the © line present.
+  - The existing "home footer shows the photo credit" test still passes unchanged.
+  - Sign-in layout, the previews screen and `/demo` each render a `contentinfo` landmark with the
+    Privacy link and no photo credit.
+  - `outings/layout.tsx` renders no `contentinfo`.
+- [ ] **Step 2: Run** `pnpm --filter @rallvo/web exec jest components/landing "app/\(organizer\)" app/demo` → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** → PASS; full web test → pass.
+- [ ] **Step 5: Stage** and propose `feat(web): homepage footer on sign-in and demo pages`.
+
+### Task 10: Sticky header
+
+**Files:**
+
+- Modify: `apps/web/components/landing/site-nav.tsx` (the `tone="home"` bar only; the default tone is
+  unchanged), `apps/web/components/organizer/organizer-nav.tsx`, and their tests
+  (`site-chrome.test.tsx`, `organizer-nav.test.tsx`).
+  - The outer bar element of each gets `sticky top-0 z-40`; it keeps `bg-cream` and
+    `border-b border-rule` so content scrolls under an opaque bar. No transition or animation.
+- Modify the section targets on the homepage: `components/landing/how-it-works.tsx` (`#how`),
+  `components/landing/audience-split.tsx` (`#families`, `#partners`),
+  `components/pricing-section.tsx` (`#pricing`), `components/landing/contact-section.tsx`
+  (`#contact`): `scroll-mt-6` becomes `scroll-mt-28` (the bar is about 88 px tall).
+
+- [ ] **Step 1: Write failing tests:**
+  - `SiteNav tone="home"` (with and without `current="demo"` / `homeLinks`): the bar element has
+    `sticky`, `top-0` and `z-40`. `SiteNav` default tone: no `sticky`.
+  - `OrganizerNav`: the bar has `sticky`, `top-0`, `z-40`.
+  - Each of the five section targets has `scroll-mt-28` (render the homepage, query by id).
+- [ ] **Step 2: Run** `pnpm --filter @rallvo/web exec jest components/landing components/organizer/organizer-nav app/page` → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** → PASS; full web test → pass.
+- [ ] **Step 5: Stage** and propose `feat(web): sticky header on the homepage, demo and organizer screens`.
+
+### Task 11: DESIGN.md, browser checks, after-screenshots
 
 **Files:**
 
@@ -477,6 +527,10 @@ The look is fixed by the spec's Screens table:
   - **axe 0 violations** at 390 and 1280, on: sign-in; the list with one outing; new-outing with the
     When panel open and a range picked; the unpaid outing; the paid outing (pay through the fake
     checkout).
+  - **Sticky header:** on `/` at 1280, scroll to the bottom; the header's bounding box top is 0 and
+    it is visible. Click "Pricing"; the `#pricing` heading's top is below the header's bottom.
+  - **Footer:** `/sign-in` and `/demo` show the footer with no "Pool photograph" text; `/outings`
+    has no `contentinfo`.
   - **No horizontal scroll** at 320 (`scrollWidth <= 320`) on sign-in, the list and the open When
     panel.
   - **Box-shadows:** move the mouse to (0,0) and blur, then count elements whose computed `box-shadow`
@@ -495,7 +549,7 @@ The look is fixed by the spec's Screens table:
   - `git -C ../Rallvo-landing switch --detach <HEAD>`.
   - Copy the changed and new files under `apps/web` and `docs` into the worktree.
   - Run `pnpm install` if `package.json` changed.
-  - Run `PLAYWRIGHT_PORT=3300 PLAYWRIGHT_API_PORT=3301 pnpm --filter @rallvo/web exec playwright test e2e/organizer`.
+  - Run `PLAYWRIGHT_PORT=3300 PLAYWRIGHT_API_PORT=3301 pnpm --filter @rallvo/web exec playwright test e2e/organizer e2e/demo-checks`.
     Expect all to pass, `organizer-payment.spec.ts` included.
   - Clean up (safe only because status was empty before the copy): `git -C ../Rallvo-landing checkout -- . && git -C ../Rallvo-landing clean -fd apps docs`.
 - [ ] **Step 3: After-screenshots** of every screen at 390 and 1280 on port 3100 (the controller does

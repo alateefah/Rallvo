@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { preload } from 'react-dom';
+import { SiteFooter } from '@/components/landing/site-footer';
 import { SiteNav } from '@/components/landing/site-nav';
 import { GALLERY_LINK } from '@/components/landing/home-styles';
 import { homeFontVariables } from '@/lib/home-fonts';
@@ -23,9 +24,9 @@ export default async function OrganizerLayout({ children }: { children: React.Re
   // app origin). Staging is a preview build on some Vercel plans, so it is allowed on its address.
   if (!organizerHostAllowed((await headers()).get('host'))) {
     return (
-      <div className={wrapper}>
+      <div className={`${wrapper} flex flex-col`}>
         <SiteNav tone="home" homeLinks />
-        <main className="mx-auto flex max-w-[640px] flex-col gap-4 px-6 py-16">
+        <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-6 py-16">
           <h1 className="font-home-display text-3xl font-light text-ink">
             Sign-in isn&apos;t available on previews
           </h1>
@@ -36,6 +37,7 @@ export default async function OrganizerLayout({ children }: { children: React.Re
             </a>
           </p>
         </main>
+        <SiteFooter tone="home" photoCredit={false} />
       </div>
     );
   }

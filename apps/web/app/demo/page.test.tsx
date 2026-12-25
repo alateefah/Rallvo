@@ -15,7 +15,11 @@ describe('DemoPage', () => {
     render(<DemoPage />);
     const wrapper = screen.getByTestId('demo');
     expect(wrapper).toHaveClass('font-home-sans', 'bg-cream');
-    expect(screen.getByRole('link', { name: 'Rallvo home' })).toHaveAttribute('href', '/');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', {
+        name: 'Rallvo home',
+      }),
+    ).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: 'Back to Rallvo' })).toBeNull();
     expect(screen.getByTestId('player-stub')).toBeInTheDocument();
     expect(viewport.themeColor).toBe('#FBFAF6');
@@ -36,6 +40,13 @@ describe('DemoPage', () => {
     const demo = within(nav).getByRole('link', { name: 'Try the demo' });
     expect(demo).toHaveAttribute('aria-current', 'page');
     expect(demo).toHaveClass('bg-ink', 'text-cream');
+  });
+
+  it('ends with the homepage footer, without the photo credit', () => {
+    render(<DemoPage />);
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    expect(screen.queryByText(/Pool photograph/)).toBeNull();
   });
 
   it('defines the on-ink-soft token', () => {

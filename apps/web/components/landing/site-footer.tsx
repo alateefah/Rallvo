@@ -11,7 +11,13 @@ const FOOTER_LINK = `inline-flex min-h-11 items-center text-sm ${GALLERY_LINK}`;
 
 const CREDIT_LINK = `text-muted underline decoration-coral-ink underline-offset-4 ${GALLERY_FOCUS}`;
 
-export function SiteFooter({ tone = 'default' }: { tone?: SiteTone }) {
+export function SiteFooter({
+  tone = 'default',
+  photoCredit = true,
+}: {
+  tone?: SiteTone;
+  photoCredit?: boolean;
+}) {
   if (tone === 'home') {
     return (
       <footer className="border-t border-rule bg-cream text-ink">
@@ -34,17 +40,19 @@ export function SiteFooter({ tone = 'default' }: { tone?: SiteTone }) {
           </div>
           <div className="mt-10 flex flex-wrap justify-between gap-x-8 gap-y-3 border-t border-rule pt-6 text-xs text-muted">
             <p>© {new Date().getFullYear()} Rallvo. All rights reserved.</p>
-            <p>
-              Pool photograph:{' '}
-              <a href={PHOTO_CREDIT.fileUrl} className={CREDIT_LINK}>
-                {`\u201C${PHOTO_CREDIT.title}\u201D`}
-              </a>{' '}
-              by {PHOTO_CREDIT.author},{' '}
-              <a href={PHOTO_CREDIT.licenceUrl} className={CREDIT_LINK}>
-                {PHOTO_CREDIT.licence}
-              </a>
-              , resized and colour-treated, via Wikimedia Commons
-            </p>
+            {photoCredit && (
+              <p>
+                Pool photograph:{' '}
+                <a href={PHOTO_CREDIT.fileUrl} className={CREDIT_LINK}>
+                  {`\u201C${PHOTO_CREDIT.title}\u201D`}
+                </a>{' '}
+                by {PHOTO_CREDIT.author},{' '}
+                <a href={PHOTO_CREDIT.licenceUrl} className={CREDIT_LINK}>
+                  {PHOTO_CREDIT.licence}
+                </a>
+                , resized and colour-treated, via Wikimedia Commons
+              </p>
+            )}
           </div>
         </div>
       </footer>

@@ -36,6 +36,13 @@ describe('SiteFooter', () => {
       PHOTO_CREDIT.licenceUrl,
     );
   });
+  it('home footer without the photo credit keeps the links and the copyright line', () => {
+    render(<SiteFooter tone="home" photoCredit={false} />);
+    expect(screen.queryByText(/Pool photograph/)).toBeNull();
+    for (const name of ['Privacy', 'Terms', 'hello@rallvo.com'])
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+    expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
+  });
   it('default footer has no photo credit', () => {
     render(<SiteFooter />);
     expect(screen.queryByText(/Pool photograph/)).toBeNull();

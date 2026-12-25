@@ -82,6 +82,16 @@ passed" badge, the delete-draft confirm (a `rule`-bordered box, no shadow), and 
   A long name is cut with an ellipsis (`truncate`, at most 40% of the bar), so nothing overflows at
   320 px.
 - The "Sign-in isn't available on previews" screen gets the same fonts and ground; copy unchanged.
+- **Footer** (founder decision, 2026-12-24): every page that shows the homepage header (`/sign-in/*`,
+  the previews screen and `/demo`) also ends with the homepage footer, `SiteFooter tone="home"`, but
+  without the pool photograph credit, since those pages do not show the photograph. The credit stays
+  on `/` only. Signed-in pages (`/outings/*`) have no footer.
+- **Sticky header** (founder decision, 2026-12-24): the homepage header (`SiteNav tone="home"`, on `/`,
+  `/demo`, `/sign-in/*` and the previews screen) and `OrganizerNav` stay pinned to the top of the
+  screen while the page scrolls (`sticky top-0 z-40`, same cream bar and `rule` border, no
+  animation), so the section links and the account links are always reachable. Section targets on
+  `/` (`#how`, `#families`, `#partners`, `#pricing`, `#contact`) get a scroll margin at least the
+  bar's height so a jumped-to heading is never hidden under it.
 - `PageBar` ("My outings" back link and the optional "Edit") keeps its place under the header. The
   "←" becomes a drawn chevron, and the links use `GALLERY_LINK`.
 
