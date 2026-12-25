@@ -61,7 +61,7 @@ describe('checkout success page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to my outing' })).toHaveAttribute(
       'href',
-      '/outings/out-1',
+      '/outings/out-1#group',
     );
     await tick(10_000);
     expect(fetchMock).toHaveBeenCalledTimes(1);

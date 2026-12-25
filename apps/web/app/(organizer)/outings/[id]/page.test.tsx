@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { makeOuting } from '@/testing/outing';
+import { makeGroup } from '@/testing/group';
 
 const replace = jest.fn();
 jest.mock('next/navigation', () => ({
@@ -18,10 +19,35 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
-const ok = (body: unknown) =>
-  fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => body });
+const ok = (
+  body: unknown,
+  group = makeGroup({ closedReason: 'unpaid', open: false, canManage: false }),
+) =>
+  fetchMock.mockImplementation(async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () => (url.endsWith('/group') ? group : body),
+  }));
 
 describe('outing page', () => {
+  it('mounts the Group section below the pay card and above payment history', async () => {
+    ok(
+      makeOuting({
+        payments: [
+          { id: 'p1', status: 'paid', createdAt: '2026-12-22T19:14:00.000Z', reviewReason: null },
+        ],
+      }),
+    );
+    render(<OutingPage />);
+    const group = await screen.findByRole('region', { name: 'Group' });
+    expect(group).toHaveAttribute('id', 'group');
+    const pay = screen.getByRole('button', { name: /^Pay C\$14.99/ });
+    const history = screen.getByRole('heading', { name: 'Payment history' });
+    expect(pay.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(group.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByText('Pay to invite adults and add children.')).toBeInTheDocument();
+  });
+
   it('shows the schedule, the Pay card and an Edit link for a draft', async () => {
     ok(makeOuting());
     render(<OutingPage />);

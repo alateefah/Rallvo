@@ -12,4 +12,81 @@ describe('database partial indexes', () => {
     expect(rows[0]?.indexdef).toMatch(/UNIQUE/);
     expect(rows[0]?.indexdef).toMatch(/pending/);
   });
+
+  describe('group tables', () => {
+    const stamp = Date.now();
+    let outingId: string;
+    let invitationId: string;
+
+    beforeAll(async () => {
+      const organizer = await prisma.organizer.create({
+        data: { email: `partial-index-${stamp}@example.test`, name: 'Organizer' },
+      });
+      const outing = await prisma.outing.create({
+        data: {
+          organizerId: organizer.id,
+          name: 'Partial index outing',
+          startsAt: new Date('2027-01-10T10:00:00Z'),
+          endsAt: new Date('2027-01-10T18:00:00Z'),
+          timeZone: 'America/Toronto',
+        },
+      });
+      outingId = outing.id;
+      const invitation = await prisma.invitation.create({
+        data: {
+          outingId,
+          token: `member-token-${stamp}`,
+          expiresAt: new Date('2027-01-10T18:00:00Z'),
+          revokedAt: new Date(), // revoked, so it does not count as the active invitation
+        },
+      });
+      invitationId = invitation.id;
+    });
+
+    it('allows only one active invitation per outing', async () => {
+      const first = await prisma.invitation.create({
+        data: {
+          outingId,
+          token: `active-a-${stamp}`,
+          expiresAt: new Date('2027-01-10T18:00:00Z'),
+          revokedAt: new Date(),
+        },
+      });
+      const active = await prisma.invitation.create({
+        data: { outingId, token: `active-b-${stamp}`, expiresAt: new Date('2027-01-10T18:00:00Z') },
+      });
+      await expect(
+        prisma.invitation.create({
+          data: {
+            outingId,
+            token: `active-c-${stamp}`,
+            expiresAt: new Date('2027-01-10T18:00:00Z'),
+            revokedAt: null,
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'P2002' });
+      await prisma.invitation.update({ where: { id: active.id }, data: { revokedAt: new Date() } });
+      await expect(
+        prisma.invitation.create({
+          data: {
+            outingId,
+            token: `active-d-${stamp}`,
+            expiresAt: new Date('2027-01-10T18:00:00Z'),
+          },
+        }),
+      ).resolves.toBeDefined();
+      expect(first.id).toBeDefined();
+    });
+
+    it('allows only one approved co-organizer per outing', async () => {
+      const make = (status: 'pending' | 'approved', role: 'guest' | 'co_organizer') =>
+        prisma.member.create({
+          data: { outingId, invitationId, displayName: 'Guest', status, role },
+        });
+      await make('approved', 'co_organizer');
+      await expect(make('approved', 'co_organizer')).rejects.toMatchObject({ code: 'P2002' });
+      await expect(make('pending', 'co_organizer')).resolves.toBeDefined();
+      await expect(make('approved', 'guest')).resolves.toBeDefined();
+    });
+  });
 });

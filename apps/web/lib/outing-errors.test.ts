@@ -1,5 +1,10 @@
 import { ApiError } from './api';
-import { cancelCheckoutErrorMessage, checkoutErrorMessage, outingFormError } from './outing-errors';
+import {
+  cancelCheckoutErrorMessage,
+  checkoutErrorMessage,
+  groupErrorMessage,
+  outingFormError,
+} from './outing-errors';
 
 const err = (status: number, code?: string, field?: string) =>
   new ApiError(status, 'raw api text', code, field);
@@ -66,5 +71,43 @@ describe('checkoutErrorMessage', () => {
       'This outing has ended. Edit the dates to pay.',
     );
     expect(checkoutErrorMessage(new TypeError('x'))).toMatch(/reach Rallvo/);
+  });
+});
+
+describe('groupErrorMessage', () => {
+  const CODES: Array<[number, string]> = [
+    [404, 'invite_unavailable'],
+    [409, 'group_closed'],
+    [409, 'group_full'],
+    [429, 'too_many_requests'],
+    [404, 'not_a_member'],
+    [409, 'member_not_pending'],
+    [409, 'member_not_approved'],
+    [400, 'invalid_guardian'],
+    [409, 'child_limit'],
+    [400, 'invalid_name'],
+    [400, 'guardian_confirmation_required'],
+    [403, 'request_declined'],
+  ];
+
+  it('gives every group code a plain message that says what to do next', () => {
+    const seen = new Set<string>();
+    for (const [status, code] of CODES) {
+      const message = groupErrorMessage(err(status, code));
+      expect(message).not.toMatch(/raw api text|_/);
+      expect(message.length).toBeGreaterThan(20);
+      seen.add(message);
+    }
+    expect(seen.size).toBe(CODES.length);
+  });
+
+  it('uses the exact name-length message', () => {
+    expect(groupErrorMessage(err(400, 'invalid_name'))).toBe('Use 1 to 40 characters.');
+  });
+
+  it('handles signed-out, network and unknown failures', () => {
+    expect(groupErrorMessage(err(401))).toMatch(/signed out/);
+    expect(groupErrorMessage(new TypeError('x'))).toMatch(/reach Rallvo/);
+    expect(groupErrorMessage(err(500))).toBe('Something went wrong. Try again.');
   });
 });

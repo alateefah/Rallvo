@@ -92,6 +92,8 @@ export function checkoutErrorMessage(error: unknown): string {
       return "Payments aren't available right now. Try again in a few minutes.";
     case 'checkout_in_progress':
       return 'Your checkout is still being set up. Wait a moment, then try again.';
+    case 'request_declined':
+      return "Your request wasn't approved. Ask the organizer for a new link if you think this is a mistake.";
     default:
       return error.status === 404
         ? "We couldn't find this outing. Go back to My outings."
@@ -105,4 +107,38 @@ export function cancelCheckoutErrorMessage(error: unknown): string {
   return error instanceof ApiError
     ? "We couldn't cancel the checkout. Refresh the page and check the outing's status."
     : NETWORK;
+}
+
+/** Maps a group (invite, request, adult, child) failure to plain words with a next step. */
+export function groupErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return NETWORK;
+  if (error.status === 401) return SIGNED_OUT;
+  switch (error.code) {
+    case 'invite_unavailable':
+      return "This invite link isn't working. Make a new link and share that one.";
+    case 'group_closed':
+      return 'Group setup is closed for this outing.';
+    case 'group_full':
+      return 'This group is full. Remove an adult you no longer need, then try again.';
+    case 'too_many_requests':
+      return 'Too many tries in a short time. Wait a few minutes, then try again.';
+    case 'not_a_member':
+      return "That person isn't in this group any more. Refresh the page to see who is.";
+    case 'member_not_pending':
+      return 'This request was already handled, maybe by the co-organizer. Refresh the page to see its latest status.';
+    case 'member_not_approved':
+      return "That adult isn't in the group any more. Refresh the page to see who is.";
+    case 'invalid_guardian':
+      return 'Choose yourself or an approved adult as the guardian, then save again.';
+    case 'child_limit':
+      return "You've reached the limit of children for this outing. Remove one you no longer need, then try again.";
+    case 'invalid_name':
+      return 'Use 1 to 40 characters.';
+    case 'guardian_confirmation_required':
+      return 'Tick the box to confirm the guardian agreed, then save again.';
+    default:
+      return error.status === 404
+        ? "We couldn't find this outing. Go back to My outings."
+        : GENERIC;
+  }
 }
