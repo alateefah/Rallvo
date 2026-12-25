@@ -45,7 +45,7 @@ describe('My outings', () => {
     expect(screen.getByText('Not paid')).toBeInTheDocument();
     expect(screen.getByText('Start time passed')).toBeInTheDocument();
     expect(
-      screen.getByText(/Sat 9 Jan, 10:00 AM – Sun 10 Jan, 6:00 PM · Toronto time/),
+      screen.getByText(/Sat 9 Jan, 10:00 AM to Sun 10 Jan, 6:00 PM · Toronto time/),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'New outing' })).toHaveAttribute(
       'href',
