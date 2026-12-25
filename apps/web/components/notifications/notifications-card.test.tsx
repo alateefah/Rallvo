@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { NotificationsSelf } from '@rallvo/shared';
 
@@ -79,9 +79,17 @@ describe('NotificationsCard states', () => {
     show(self());
     expect(
       await screen.findByText(
-        'To get Rallvo notifications on iPhone, add Rallvo to your Home Screen: tap Share, then Add to Home Screen, then open Rallvo from your Home Screen.',
+        'On iPhone, Rallvo notifications only work when you open Rallvo from your Home Screen.',
       ),
     ).toBeVisible();
+    const steps = within(screen.getByRole('list', { name: 'Add Rallvo to your Home Screen' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(steps).toEqual([
+      'In Safari, tap the ⋯ or ≡ button beside the address bar. If you see the Share button, tap that instead.',
+      'Tap Share, then Add to Home Screen, then Add.',
+      'Open Rallvo from your Home Screen and turn on notifications there.',
+    ]);
     expect(screen.queryByText(/Sign in here in Safari first/)).toBeNull();
     expect(screen.getByRole('button', { name: "I can't get Rallvo notifications" })).toBeVisible();
   });
@@ -89,7 +97,11 @@ describe('NotificationsCard states', () => {
   it('organizer iPhone copy adds the Safari line', async () => {
     mocks.detectPushSupport.mockReturnValue('ios_needs_home_screen');
     show(self(), 'organizer');
-    expect(await screen.findByText(/Sign in here in Safari first\./)).toBeVisible();
+    const steps = within(
+      await screen.findByRole('list', { name: 'Add Rallvo to your Home Screen' }),
+    ).getAllByRole('listitem');
+    expect(steps[0]).toHaveTextContent('Sign in here in Safari first.');
+    expect(steps).toHaveLength(4);
   });
 
   it('browser that cannot do it', async () => {
