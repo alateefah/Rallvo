@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { OutingResponse } from '@rallvo/shared';
-import { Alert } from '@/components/ui/alert';
+import { GalleryButtonLink } from '@/components/organizer/gallery/gallery-button';
+import { CARD_CLASS } from '@/components/organizer/gallery/gallery-classes';
+import { Notice } from '@/components/organizer/gallery/notice';
 import { PageBar } from '@/components/organizer/page-bar';
 import { ApiError } from '@/lib/api';
 import { isEntitled, isHeldForReview } from '@/lib/outing-state';
@@ -15,9 +16,9 @@ const SLOW_POLL_MS = 10_000;
 const SLOW_POLL_AFTER_MS = 5 * 60_000;
 const SLOW_NOTE_AFTER_MS = 60_000;
 
-const card = 'flex flex-col gap-2.5 rounded-2xl border border-line-soft bg-white p-[18px]';
-const outlineLink =
-  'inline-flex min-h-11 items-center self-start rounded-full border border-line px-[18px] text-[15px] font-bold text-ink';
+const card = `flex flex-col gap-3 p-6 ${CARD_CLASS}`;
+const title = 'font-home-display font-light text-[26px] leading-tight text-ink';
+const body = 'text-[15px] leading-[22px] text-slate';
 
 export default function CheckoutSuccessPage() {
   const { id } = useParams<{ id: string }>();
@@ -63,9 +64,9 @@ export default function CheckoutSuccessPage() {
   }, [id, call]);
 
   const back = (
-    <Link href={`/outings/${id}`} className={outlineLink}>
+    <GalleryButtonLink href={`/outings/${id}`} variant="quiet" className="self-start">
       Back to my outing
-    </Link>
+    </GalleryButtonLink>
   );
 
   if (notFound) {
@@ -73,9 +74,7 @@ export default function CheckoutSuccessPage() {
       <>
         <PageBar />
         <div className="flex flex-col gap-3.5 px-5 py-7">
-          <Alert role="alert" className="font-bold">
-            We couldn&apos;t find this outing. Go back to My outings.
-          </Alert>
+          <Notice role="alert">We couldn&apos;t find this outing. Go back to My outings.</Notice>
         </div>
       </>
     );
@@ -84,22 +83,19 @@ export default function CheckoutSuccessPage() {
   return (
     <div className="flex flex-col gap-3.5 px-5 py-7">
       {outing && isEntitled(outing) ? (
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-teal-tint p-[18px]" role="status">
-          <h1 className="text-xl font-bold text-teal-deep">Payment confirmed</h1>
+        <div className="flex flex-col gap-3 rounded-sm bg-teal-tint p-6" role="status">
+          <h1 className={title}>Payment confirmed</h1>
           <p className="text-[15px] leading-[22px] text-teal-deep">
             {outing.name} is paid. Next: invite the adults in your group.
           </p>
-          <Link
-            href={`/outings/${id}`}
-            className="inline-flex min-h-11 items-center self-start rounded-full bg-ink px-[18px] text-[15px] font-bold text-white"
-          >
+          <GalleryButtonLink href={`/outings/${id}`} className="self-start">
             Go to my outing
-          </Link>
+          </GalleryButtonLink>
         </div>
       ) : outing && isHeldForReview(outing) ? (
-        <div className={card} role="status">
-          <h1 className="text-xl font-bold">We&apos;re checking a payment for this outing.</h1>
-          <p className="text-[15px] leading-[22px] text-slate">
+        <div className="flex flex-col gap-3 p-6" role="status">
+          <h1 className={title}>We&apos;re checking a payment for this outing.</h1>
+          <p className={body}>
             You don&apos;t need to do anything right now. Your outing unlocks once we&apos;ve
             confirmed it.
           </p>
@@ -107,12 +103,8 @@ export default function CheckoutSuccessPage() {
         </div>
       ) : outing && outing.status === 'draft' && !outing.hasOpenCheckout ? (
         <div className={card} role="status">
-          <h1 className="text-xl font-bold">
-            Payment wasn&apos;t completed. You weren&apos;t charged.
-          </h1>
-          <p className="text-[15px] leading-[22px] text-slate">
-            You can pay whenever you&apos;re ready.
-          </p>
+          <h1 className={title}>Payment wasn&apos;t completed. You weren&apos;t charged.</h1>
+          <p className={body}>You can pay whenever you&apos;re ready.</p>
           {back}
         </div>
       ) : (
@@ -132,9 +124,9 @@ export default function CheckoutSuccessPage() {
               >
                 <path d="M21 12a9 9 0 1 1-3-6.7" />
               </svg>
-              <h1 className="text-[22px] font-bold">Confirming your payment…</h1>
+              <h1 className={title}>Confirming your payment…</h1>
             </div>
-            <p className="text-[15px] leading-[22px] text-slate">
+            <p className={body}>
               Stripe is telling us it went through. This usually takes a few seconds. Your outing
               unlocks only once we&apos;ve confirmed it.
             </p>

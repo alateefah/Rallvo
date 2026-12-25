@@ -163,4 +163,61 @@ describe('checkout success page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn't find this outing/);
     expect(screen.getByRole('link', { name: 'My outings' })).toHaveAttribute('href', '/outings');
   });
+
+  describe('Matted card design', () => {
+    const shadows = () => document.querySelectorAll('.shadow-lift').length;
+    const titleIsGallery = (name: string) =>
+      expect(screen.getByRole('heading', { name })).toHaveClass('font-home-display', 'font-light');
+
+    it('confirmed: teal tint, no shadow, gallery title', async () => {
+      respond(true);
+      render(<SuccessPage />);
+      await tick(0);
+      titleIsGallery('Payment confirmed');
+      expect(screen.getByRole('status')).toHaveClass('bg-teal-tint');
+      expect(shadows()).toBe(0);
+      expect(screen.getByRole('link', { name: 'Go to my outing' })).toHaveClass('bg-ink');
+    });
+
+    it('held for review: plain, no shadow, gallery title', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () =>
+          makeOuting({
+            isPaid: true,
+            hasEntitlement: true,
+            underReview: true,
+            status: 'payment_pending',
+          }),
+      });
+      render(<SuccessPage />);
+      await tick(0);
+      titleIsGallery("We're checking a payment for this outing.");
+      expect(screen.getByRole('status')).not.toHaveClass('shadow-lift');
+      expect(shadows()).toBe(0);
+      expect(screen.getByRole('link', { name: 'Back to my outing' })).toHaveClass('border-ink');
+    });
+
+    it('not completed: card with one shadow', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => makeOuting({ status: 'draft', hasOpenCheckout: false }),
+      });
+      render(<SuccessPage />);
+      await tick(0);
+      titleIsGallery("Payment wasn't completed. You weren't charged.");
+      expect(shadows()).toBe(1);
+    });
+
+    it('confirming: card, gallery title, spinner keeps motion-safe spin', async () => {
+      respond(false);
+      const { container } = render(<SuccessPage />);
+      await tick(0);
+      titleIsGallery('Confirming your payment…');
+      expect(shadows()).toBe(1);
+      expect(container.querySelector('svg')).toHaveClass('motion-safe:animate-spin');
+    });
+  });
 });
