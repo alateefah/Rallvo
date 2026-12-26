@@ -1,4 +1,5 @@
 import {
+  NOTE_MAX,
   OBSERVED_MINUTES,
   PLACE_MAX,
   REPLY_KINDS,
@@ -13,6 +14,12 @@ import { CleanedText } from './clean-text.transform';
 export class CreateReplyDto implements ReplyBody {
   @IsIn(REPLY_KINDS)
   kind!: ReplyKindValue;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @CleanedText()
+  @IsString()
+  @MaxLength(NOTE_MAX)
+  note?: string;
 
   @ValidateIf((_, v) => v !== undefined)
   @CleanedText()

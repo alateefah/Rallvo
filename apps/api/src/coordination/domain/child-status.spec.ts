@@ -249,4 +249,21 @@ describe('childStatus', () => {
     expect(s.recent.every((r) => r.source === 'report')).toBe(true);
     expect((s.recent[0]?.receivedAt ?? '') >= (s.recent[1]?.receivedAt ?? '')).toBe(true);
   });
+
+  it('note never in child views', () => {
+    const rows = [
+      { ...st({ participantId: 'sam', kind: 'with_me' }), note: 'secret' },
+      { ...st({ participantId: 'alex', kind: 'can_see', source: 'reply' }), note: 'also secret' },
+    ] as unknown as StatementRow[];
+    const s = childStatus({
+      child,
+      statements: rows,
+      participants: people(),
+      viewerId: 'organizer',
+      openQuestionId: null,
+      openAlertId: null,
+      now,
+    });
+    expect(JSON.stringify(s)).not.toContain('secret');
+  });
 });

@@ -47,6 +47,7 @@ function statement(over: Partial<StatementView> = {}): StatementView {
     receivedAt: minsAgo(4),
     late: false,
     questionId: null,
+    note: null,
     ...over,
   };
 }

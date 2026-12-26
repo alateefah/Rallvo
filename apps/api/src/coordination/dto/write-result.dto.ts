@@ -22,7 +22,10 @@ export interface WriteLog {
     | 'coordination.closed'
     | 'alert.raised'
     | 'alert.response'
-    | 'alert.closed';
+    | 'alert.closed'
+    | 'coordination.update'
+    | 'coordination.update_reply'
+    | 'coordination.update_closed';
   kind?: string;
 }
 

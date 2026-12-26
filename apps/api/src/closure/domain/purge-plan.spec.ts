@@ -20,6 +20,10 @@ describe('PURGE_TABLES order', () => {
     before('pushSubscription', 'member');
     before('child', 'member');
     before('member', 'invitation');
+    before('updateReply', 'groupUpdate');
+    before('childReport', 'updateReply');
+    before('groupUpdate', 'clientTap');
+    before('groupUpdate', 'member');
   });
 });
 

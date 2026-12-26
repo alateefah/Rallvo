@@ -25,6 +25,8 @@ export function makeReport(over: Partial<OutingReport> = {}): OutingReport {
       questions: { sorted: 1, unresolved: 1, canceled: 0 },
       alerts: { reunited: 1, mistaken: 0, unresolved: 1 },
       alertResponses: 3,
+      updates: 2,
+      updateReplies: 5,
     },
     timeline: [
       {

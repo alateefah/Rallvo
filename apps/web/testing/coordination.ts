@@ -4,7 +4,10 @@ import type {
   AlertView,
   ChildStatus,
   CoordinationResponse,
+  ActivityEntry,
   ParticipantRef,
+  PersonStatus,
+  UpdateView,
   QuestionView,
   StatementView,
 } from '@rallvo/shared';
@@ -33,6 +36,7 @@ export function makeStatement(over: Partial<StatementView> = {}): StatementView 
     receivedAt: minsAgo(4),
     late: false,
     questionId: null,
+    note: null,
     ...over,
   };
 }
@@ -139,6 +143,10 @@ export function makeCoordination(over: Partial<CoordinationResponse> = {}): Coor
     questions: [],
     alertsEnabled: false,
     alerts: [],
+    update: null,
+    people: [],
+    activity: [],
+    activityCursor: null,
     ...over,
   };
 }
@@ -159,6 +167,42 @@ export function makeCtx(over: Partial<CoordinationCtx> = {}): CoordinationCtx {
     hasOpenAlertNow: () => false,
     goToAlert: jest.fn(),
     enqueue: jest.fn(),
+    ...over,
+  };
+}
+
+/** Fictional group update posted by Sam; the viewer (Priya) can reply but not close. */
+export function makeUpdate(over: Partial<UpdateView> = {}): UpdateView {
+  return {
+    id: 'u1',
+    text: 'Fireworks at 9:15 by the lake',
+    postedBy: SAM,
+    at: minsAgo(5),
+    late: false,
+    asked: [{ by: ME, latest: null }],
+    repliedCount: 0,
+    askedCount: 1,
+    viewerCanReply: true,
+    viewerCanClose: false,
+    ...over,
+  };
+}
+
+export function makePerson(over: Partial<PersonStatus> = {}): PersonStatus {
+  return { participant: SAM, role: 'organizer', state: 'idle', reply: null, ...over };
+}
+
+export function makeActivity(
+  over: Partial<Extract<ActivityEntry, { kind: 'update_posted' }>> = {},
+): ActivityEntry {
+  return {
+    id: 'update:u1',
+    at: minsAgo(5),
+    tappedAt: minsAgo(5),
+    late: false,
+    by: SAM,
+    kind: 'update_posted',
+    text: 'Fireworks at 9:15 by the lake',
     ...over,
   };
 }

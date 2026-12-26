@@ -43,8 +43,8 @@ export function questionView(input: {
   const { question, participants, now } = input;
   const ref = (id: string): ParticipantRef => participantRef(participants, id);
 
-  const replyView = (r: ReplyInput): StatementView =>
-    toStatementView(
+  const replyView = (r: ReplyInput): StatementView => ({
+    ...toStatementView(
       {
         id: r.id,
         seq: r.seq,
@@ -60,7 +60,9 @@ export function questionView(input: {
         questionId: question.id,
       } satisfies StatementRow,
       participants,
-    );
+    ),
+    note: r.note ?? null,
+  });
 
   const newestReply = new Map<string, ReplyInput>();
   for (const r of input.replies) {

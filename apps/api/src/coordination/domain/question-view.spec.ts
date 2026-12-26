@@ -164,4 +164,17 @@ describe('questionView', () => {
     expect(closed.sortedWith).toBe('Sam');
     expect(closed.outcome).toBe('resolved');
   });
+
+  it('note on asked and timeline', () => {
+    const v = view({
+      replies: [
+        reply('r1', 'alex', 3, 'checking', { note: 'Looking now' }),
+        reply('r2', 'organizer', 2, 'checking'),
+      ],
+    });
+    expect(v.asked.find((a) => a.by.participantId === 'alex')?.latest?.note).toBe('Looking now');
+    expect(v.asked.find((a) => a.by.participantId === 'organizer')?.latest?.note).toBeNull();
+    const notes = v.timeline.flatMap((e) => (e.kind === 'reply' ? [e.reply.note] : []));
+    expect(notes).toEqual(['Looking now', null]);
+  });
 });

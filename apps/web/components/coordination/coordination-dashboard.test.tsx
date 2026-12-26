@@ -1,11 +1,17 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { CoordinationResponse } from '@rallvo/shared';
 import { ApiError } from '@/lib/api';
 import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import {
   makeAlert,
+  ME,
+  SAM,
+  makeActivity,
   makeChild,
   makeCoordination,
+  makePerson,
+  makeUpdate,
   makeQuestion,
   makeStatement,
   minsAgo,
@@ -650,5 +656,227 @@ describe('CoordinationDashboard alerts and connectivity', () => {
       await screen.findByRole('heading', { name: 'Right now' });
       expect(screen.queryByText(/This outing closes at/)).toBeNull();
     });
+  });
+});
+
+describe('CoordinationDashboard tabs, update and people', () => {
+  const follows = (a: Element, b: Element) =>
+    !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('Now is selected on load; order: questions, update, children, Post a new update, closed questions', async () => {
+    setup(
+      makeCoordination({
+        children: [makeChild()],
+        questions: [makeQuestion({ id: 'open' })],
+        update: makeUpdate(),
+      }),
+    );
+    expect(await screen.findByRole('tab', { name: 'Now', selected: true })).toBeInTheDocument();
+    const q = screen.getByTestId('question-open');
+    const u = screen.getByTestId('update-u1');
+    const child = screen.getByTestId('child-c1');
+    const post = screen.getByRole('button', { name: 'Post a new update' });
+    expect(follows(q, u)).toBe(true);
+    expect(follows(u, child)).toBe(true);
+    expect(follows(child, post)).toBe(true);
+  });
+
+  it('open alerts, the connection banner and the waiting list sit above the tabs and show on both tabs', async () => {
+    setup(
+      makeCoordination({
+        children: [makeChild()],
+        alertsEnabled: true,
+        alerts: [makeAlert()],
+      }),
+    );
+    const tabs = await screen.findByRole('tablist');
+    const alerts = screen.getByRole('list', { name: 'Urgent alerts' });
+    expect(follows(alerts, tabs)).toBe(true);
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.getByRole('list', { name: 'Urgent alerts' })).toBeVisible();
+    expect(screen.getByText('Nothing shared yet.')).toBeInTheDocument();
+  });
+
+  it('the tab choice survives a refresh', async () => {
+    jest.useFakeTimers();
+    try {
+      const call = jest.fn().mockResolvedValue(makeCoordination({ children: [makeChild()] }));
+      render(<CoordinationDashboard call={call} outingId="o" />);
+      await act(async () => undefined);
+      await userEvent
+        .setup({ advanceTimers: jest.advanceTimersByTime })
+        .click(screen.getByRole('tab', { name: 'Activity' }));
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('Activity lists entries and loads earlier pages with Show earlier', async () => {
+    const older = makeActivity({ id: 'update:old', text: 'Old news', at: minsAgo(90) });
+    const call = jest.fn(async (path: string) =>
+      path.includes('/activity?cursor=')
+        ? { entries: [older], cursor: null }
+        : makeCoordination({
+            children: [makeChild()],
+            activity: [makeActivity({ by: ME })],
+            activityCursor: 'c1',
+          }),
+    ) as unknown as jest.Mock;
+    render(<CoordinationDashboard call={call} outingId="out-1" />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+    expect(screen.getByText('You posted an update')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show earlier' }));
+    expect(await screen.findByText('Old news')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show earlier' })).toBeNull();
+    expect(call.mock.calls.some(([p]) => String(p).endsWith('/activity?cursor=c1'))).toBe(true);
+  });
+
+  it('people cards show only when there are no children; with children the pills show instead', async () => {
+    const people = [makePerson({ participant: SAM, state: 'posted' })];
+    const { unmount } = render(
+      <CoordinationDashboard
+        call={jest.fn().mockResolvedValue(makeCoordination({ people, update: makeUpdate() }))}
+        outingId="o"
+      />,
+    );
+    expect(await screen.findByText('Posted the update')).toBeInTheDocument();
+    expect(screen.getByText('No children added yet.')).toBeInTheDocument();
+    unmount();
+    render(
+      <CoordinationDashboard
+        call={jest
+          .fn()
+          .mockResolvedValue(
+            makeCoordination({ people, children: [makeChild()], update: makeUpdate() }),
+          )}
+        outingId="o"
+      />,
+    );
+    await screen.findByTestId('child-c1');
+    expect(screen.queryByText('Posted the update')).toBeNull();
+  });
+
+  it('read-only: no Post a new update row and the update has no actions', async () => {
+    setup(
+      makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        children: [makeChild()],
+        update: makeUpdate({ viewerCanReply: false, viewerCanClose: false }),
+      }),
+    );
+    await screen.findByTestId('update-u1');
+    expect(screen.queryByRole('button', { name: 'Post a new update' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
+  });
+
+  it('posting an update from the board sends it', async () => {
+    const call = setup(makeCoordination({ children: [makeChild()] }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post a new update' }));
+    await userEvent.type(screen.getByLabelText('Your update'), 'Meet at the gate');
+    await userEvent.click(screen.getByRole('button', { name: 'Post update' }));
+    await waitFor(() =>
+      expect(call.mock.calls.some(([p]) => String(p).endsWith('/coordination/updates'))).toBe(true),
+    );
+  });
+
+  it('rendered text on both tabs passes BANNED_COPY', async () => {
+    const { container } = render(
+      <CoordinationDashboard
+        call={jest.fn().mockResolvedValue(
+          makeCoordination({
+            people: [makePerson({ state: 'idle' })],
+            update: makeUpdate({ viewerCanClose: true }),
+            activity: [makeActivity()],
+          }),
+        )}
+        outingId="o"
+      />,
+    );
+    await screen.findByTestId('update-u1');
+    expect(container.textContent).not.toMatch(BANNED_COPY);
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(container.textContent).not.toMatch(BANNED_COPY);
+  });
+
+  it('a reply row in progress resets when a newer update arrives', async () => {
+    jest.useFakeTimers();
+    try {
+      let current = makeCoordination({ children: [makeChild()], update: makeUpdate({ id: 'uA' }) });
+      const call = jest.fn(async () => current) as unknown as jest.Mock;
+      render(<CoordinationDashboard call={call} outingId="o" />);
+      await act(async () => undefined);
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      await user.click(screen.getByRole('button', { name: 'Reply' }));
+      await user.click(screen.getByRole('button', { name: "I'm in" }));
+      expect(screen.getByLabelText('Add a note (optional)')).toBeInTheDocument();
+      current = makeCoordination({
+        children: [makeChild()],
+        update: makeUpdate({ id: 'uB', text: 'Bus leaves at 10' }),
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByTestId('update-uB')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Add a note (optional)')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('Show earlier pages are released when the person leaves the Activity tab', async () => {
+    const older = makeActivity({ id: 'update:old', text: 'Old news', at: minsAgo(90) });
+    const call = jest.fn(async (path: string) =>
+      path.includes('/activity?cursor=')
+        ? { entries: [older], cursor: null }
+        : makeCoordination({
+            children: [makeChild()],
+            activity: [makeActivity({ by: ME })],
+            activityCursor: 'c1',
+          }),
+    ) as unknown as jest.Mock;
+    render(<CoordinationDashboard call={call} outingId="o" />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show earlier' }));
+    expect(await screen.findByText('Old news')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Now' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.queryByText('Old news')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show earlier' })).toBeInTheDocument();
+  });
+
+  it('does not crash on a read from an older API that lacks people, update and activity', async () => {
+    const old = makeCoordination({ children: [] }) as Partial<CoordinationResponse>;
+    delete old.people;
+    delete old.update;
+    delete old.activity;
+    delete old.activityCursor;
+    render(<CoordinationDashboard call={jest.fn().mockResolvedValue(old)} outingId="o" />);
+    expect(await screen.findByRole('heading', { name: 'Right now' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.getByText('Nothing shared yet.')).toBeInTheDocument();
+  });
+
+  it("the poster's people card shows when the update was posted", async () => {
+    render(
+      <CoordinationDashboard
+        call={jest.fn().mockResolvedValue(
+          makeCoordination({
+            people: [makePerson({ participant: SAM, state: 'posted' })],
+            update: makeUpdate({ at: '2026-12-25T21:02:00.000Z' }),
+          }),
+        )}
+        outingId="o"
+      />,
+    );
+    const card = (await screen.findByText('Posted the update')).closest('li') as HTMLElement;
+    expect(card).toHaveTextContent(/\d{1,2}:02/);
   });
 });

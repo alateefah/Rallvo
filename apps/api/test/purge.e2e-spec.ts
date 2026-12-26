@@ -86,6 +86,27 @@ describe('Purge (integration)', () => {
         receiptHash: randomUUID(),
       },
     });
+    const update = await prisma.groupUpdate.create({
+      data: {
+        outingId,
+        postedByMemberId: a.member.id,
+        text: 'Meet at the gate',
+        tappedAt: T0,
+        receivedAt: T0,
+        late: false,
+      },
+    });
+    await prisma.updateReply.create({
+      data: {
+        updateId: update.id,
+        memberId: b.member.id,
+        kind: 'on_my_way',
+        note: 'Five minutes',
+        tappedAt: T0,
+        receivedAt: T0,
+        late: false,
+      },
+    });
     await prisma.clientTap.create({ data: { outingId, clientRef: randomUUID() } });
     const payment = await prisma.payment.create({
       data: {
@@ -129,6 +150,8 @@ describe('Purge (integration)', () => {
     questionReply: await prisma.questionReply.count({ where: { question: { outingId } } }),
     whereaboutsQuestion: await prisma.whereaboutsQuestion.count({ where: { outingId } }),
     childReport: await prisma.childReport.count({ where: { outingId } }),
+    updateReply: await prisma.updateReply.count({ where: { update: { outingId } } }),
+    groupUpdate: await prisma.groupUpdate.count({ where: { outingId } }),
     clientTap: await prisma.clientTap.count({ where: { outingId } }),
     pushSubscription: await prisma.pushSubscription.count({ where: { outingId } }),
     guestSession: await prisma.guestSession.count({ where: { member: { outingId } } }),

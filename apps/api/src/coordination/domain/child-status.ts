@@ -34,6 +34,7 @@ export function toStatementView(
     receivedAt: row.receivedAt.toISOString(),
     late: row.late,
     questionId: row.questionId,
+    note: null, // permanent: notes never appear in child views
   };
 }
 

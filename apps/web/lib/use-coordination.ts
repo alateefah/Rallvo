@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CoordinationResponse } from '@rallvo/shared';
+import type { ActivityEntry, ActivityPage, CoordinationResponse } from '@rallvo/shared';
 import { ApiError } from './api';
 import { getCoordination, type ApiCall } from './coordination-api';
 import { usePolling } from './use-polling';
@@ -158,4 +158,85 @@ export function useCoordination(call: ApiCall, outingId: string): UseCoordinatio
   }, []);
 
   return { data, connected, closed, offline, lastUpdated, now, onRead, apply, refresh: read };
+}
+
+/** `newest` first, then every entry of `previous` it doesn't repeat. A repeated id shows once. */
+function mergeActivity(newest: ActivityEntry[], previous: ActivityEntry[]): ActivityEntry[] {
+  const seen = new Set<string>();
+  const out: ActivityEntry[] = [];
+  for (const e of [...newest, ...previous]) {
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
+    out.push(e);
+  }
+  return out;
+}
+
+export interface UseActivity {
+  entries: ActivityEntry[];
+  /** Where "Show earlier" continues from; null when there is nothing older. */
+  cursor: string | null;
+  loading: boolean;
+  /** True after "Show earlier" failed; the list is kept. */
+  error: boolean;
+  loadMore(): Promise<void>;
+  /** Releases the older pages (called when the person leaves the Activity tab). */
+  reset(): void;
+}
+
+/**
+ * The Activity list. Each poll's first page (`initial`) replaces the newest entries; entries
+ * already held (older pages loaded by "Show earlier") are kept, and an id appears once. Until an
+ * older page is loaded the cursor follows the poll's; after that the list keeps its own.
+ */
+export function useActivity(
+  initial: ActivityEntry[],
+  pollCursor: string | null,
+  fetchPage: (cursor: string) => Promise<ActivityPage>,
+): UseActivity {
+  const [held, setHeld] = useState<ActivityEntry[]>([]);
+  const [tail, setTail] = useState<{ cursor: string | null } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const fetchRef = useRef(fetchPage);
+  fetchRef.current = fetchPage;
+  const busy = useRef(false);
+
+  // Older pages are kept only while the newest page still reaches them. If more than a page of
+  // entries arrived between polls the two don't meet, and keeping them would hide what is between.
+  const last = initial[initial.length - 1];
+  const gap = held.length > 0 && !!last && !held.some((h) => h.id === last.id);
+  useEffect(() => {
+    if (!gap) return;
+    setHeld([]);
+    setTail(null);
+  }, [gap]);
+  const keptHeld = gap ? [] : held;
+  const entries = mergeActivity(initial, keptHeld);
+  const cursor = tail && !gap ? tail.cursor : pollCursor;
+
+  const reset = useCallback(() => {
+    setHeld((h) => (h.length === 0 ? h : []));
+    setTail(null);
+    setError(false);
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (busy.current || cursor === null) return;
+    busy.current = true;
+    setLoading(true);
+    setError(false);
+    try {
+      const page = await fetchRef.current(cursor);
+      setHeld((h) => mergeActivity(initial, mergeActivity(h, page.entries)));
+      setTail({ cursor: page.cursor });
+    } catch {
+      setError(true);
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  }, [cursor, initial]);
+
+  return { entries, cursor, loading, error, loadMore, reset };
 }

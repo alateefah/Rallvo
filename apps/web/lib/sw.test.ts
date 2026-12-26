@@ -81,6 +81,21 @@ describe('sw.js', () => {
     });
   });
 
+  it('shows the update notification without any update text', async () => {
+    const { handlers, self } = load();
+    handlers.push!(push({ kind: 'update', url: '/g/abc', text: 'Secret words' }));
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Rallvo', {
+      body: 'Someone in your group posted an update. Open Rallvo to see it.',
+      tag: 'rallvo-update',
+      renotify: true,
+      data: { url: '/g/abc' },
+    });
+    const c = click('/g/abc');
+    handlers.notificationclick!(c.e);
+    await c.done();
+    expect(self.clients.openWindow).toHaveBeenCalledWith('/g/abc');
+  });
+
   it('shows the closing warning and opens its url on tap', async () => {
     const { handlers, self } = load();
     handlers.push!(push({ kind: 'closing', url: '/outings/abc' }));

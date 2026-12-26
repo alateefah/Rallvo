@@ -1,4 +1,10 @@
-import { participantMap, statementRows, type ReplyRow, type ReportRow } from './statement-rows';
+import {
+  participantMap,
+  sortedMembers,
+  statementRows,
+  type ReplyRow,
+  type ReportRow,
+} from './statement-rows';
 
 const T = new Date('2030-01-01T00:00:00Z');
 const report = (over: Partial<ReportRow> = {}): ReportRow => ({
@@ -54,5 +60,19 @@ describe('statementRows', () => {
     const rows = statementRows([], [reply(), reply({ id: 'p2', reportId: 'r1', kind: 'with_me' })]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 'p1', source: 'reply', childId: 'c1', place: null });
+  });
+});
+
+describe('sortedMembers', () => {
+  it('orders by approval time, undecided first, then by id, without changing the input', () => {
+    const rows = [
+      { id: 'c', decidedAt: new Date('2030-01-02T00:00:00Z') },
+      { id: 'b', decidedAt: new Date('2030-01-01T00:00:00Z') },
+      { id: 'a', decidedAt: new Date('2030-01-01T00:00:00Z') },
+      { id: 'z', decidedAt: null },
+    ];
+    const before = rows.map((r) => r.id);
+    expect(sortedMembers(rows).map((r) => r.id)).toEqual(['z', 'a', 'b', 'c']);
+    expect(rows.map((r) => r.id)).toEqual(before);
   });
 });

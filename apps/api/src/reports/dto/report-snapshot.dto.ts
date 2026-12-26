@@ -37,6 +37,7 @@ export interface SnapshotReply {
   kind: 'with_me' | 'can_see' | 'saw_earlier' | 'not_with_me' | 'checking' | 'unable';
   /** Set when the reply also wrote a report (which then carries the place). */
   reportId: string | null;
+  note: string | null;
   tappedAt: Date | null;
   receivedAt: Date;
   late: boolean;
@@ -91,6 +92,31 @@ export interface SnapshotAlert {
   responses: SnapshotAlertResponse[];
 }
 
+export interface SnapshotUpdateReply {
+  id: string;
+  memberId: string | null;
+  kind: 'in' | 'not_me' | 'on_my_way' | 'at_meeting_point';
+  note: string | null;
+  tappedAt: Date;
+  receivedAt: Date;
+  late: boolean;
+}
+
+export interface SnapshotUpdate {
+  id: string;
+  /** Null = the organizer. */
+  postedByMemberId: string | null;
+  text: string;
+  status: 'open' | 'replaced' | 'closed';
+  tappedAt: Date;
+  receivedAt: Date;
+  late: boolean;
+  closedAt: Date | null;
+  closedByMemberId: string | null;
+  closedByOrganizer: boolean;
+  replies: SnapshotUpdateReply[];
+}
+
 export interface ReportSnapshot {
   outing: {
     name: string;
@@ -106,4 +132,5 @@ export interface ReportSnapshot {
   reports: SnapshotReport[];
   questions: SnapshotQuestion[];
   alerts: SnapshotAlert[];
+  updates: SnapshotUpdate[];
 }

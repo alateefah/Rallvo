@@ -28,6 +28,16 @@ export const REPLY_ACTIONS = {
   unable: 'Replied: unable to check',
 } as const;
 
+export const UPDATE_REPLY_ACTIONS = {
+  in: "I'm in",
+  not_me: 'Not me',
+  on_my_way: 'On my way',
+  at_meeting_point: 'At the meeting point',
+} as const;
+
+export const POSTED_UPDATE_ACTION = 'Posted an update';
+export const CLOSED_UPDATE_ACTION = 'Closed the update';
+
 export const ALERT_RESPONSE_ACTIONS = {
   acknowledge: 'Acknowledged the alert',
   checking: 'Said they are checking',

@@ -93,6 +93,8 @@ export function ReportView({ report }: { report: OutingReport }) {
             {totals.alerts.unresolved} unresolved
           </li>
           <li>Alert responses: {totals.alertResponses}</li>
+          <li>Updates: {totals.updates}</li>
+          <li>Update replies: {totals.updateReplies}</li>
         </ul>
       </Section>
 

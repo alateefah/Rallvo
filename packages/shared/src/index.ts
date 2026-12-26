@@ -119,6 +119,8 @@ export interface ReportTotals {
   questions: { sorted: number; unresolved: number; canceled: number };
   alerts: { reunited: number; mistaken: number; unresolved: number };
   alertResponses: number;
+  updates: number;
+  updateReplies: number;
 }
 export interface ReportTimelineEntry {
   /** ISO time the action was tapped (the time it was received when no tapped time exists). */
@@ -440,6 +442,7 @@ export interface StatementView {
   receivedAt: string;
   late: boolean;
   questionId: string | null;
+  note: string | null;
 }
 export type ChildState = 'with' | 'seen' | 'earlier' | 'stale' | 'unclaimed' | 'none';
 export interface ChildStatus {
@@ -500,6 +503,10 @@ export interface CoordinationResponse {
   questions: QuestionView[];
   alertsEnabled: boolean;
   alerts: AlertView[];
+  update: UpdateView | null;
+  people: PersonStatus[];
+  activity: ActivityEntry[];
+  activityCursor: string | null;
 }
 
 export interface ReportBody {
@@ -518,6 +525,7 @@ export interface QuestionBody {
 }
 export interface ReplyBody {
   kind: ReplyKindValue;
+  note?: string;
   place?: string;
   observedMinutesAgo?: (typeof OBSERVED_MINUTES)[number];
   elapsedMs: number;
@@ -628,4 +636,91 @@ export interface AlertCloseBody {
 }
 export interface PushReceiptBody {
   token: string;
+}
+
+// ---- Group updates and activity ----
+export const UPDATE_TEXT_MAX = 200;
+export const NOTE_MAX = 140;
+export const UPDATE_REPLY_KINDS = ['in', 'not_me', 'on_my_way', 'at_meeting_point'] as const;
+export type UpdateReplyKindValue = (typeof UPDATE_REPLY_KINDS)[number];
+export type UpdateStatusValue = 'open' | 'replaced' | 'closed';
+
+export interface UpdateReplyView {
+  kind: UpdateReplyKindValue;
+  note: string | null;
+  at: string;
+  late: boolean;
+}
+export interface UpdateView {
+  id: string;
+  text: string;
+  postedBy: ParticipantRef;
+  at: string;
+  late: boolean;
+  asked: { by: ParticipantRef; latest: UpdateReplyView | null }[];
+  repliedCount: number;
+  askedCount: number;
+  viewerCanReply: boolean;
+  viewerCanClose: boolean;
+}
+export interface PersonStatus {
+  participant: ParticipantRef;
+  role: 'organizer' | MemberRoleValue;
+  state: 'posted' | 'replied' | 'waiting' | 'idle';
+  reply: UpdateReplyView | null;
+}
+export type ActivityEntry = {
+  id: string;
+  at: string;
+  tappedAt: string | null;
+  late: boolean;
+  by: ParticipantRef | null;
+} & (
+  | {
+      kind: 'report';
+      childName: string;
+      report: ReportKindValue;
+      place: string | null;
+      observedAt: string | null;
+      note: string | null;
+    }
+  | { kind: 'question_asked'; childName: string; text: string | null }
+  | { kind: 'question_reply'; childName: string; reply: ReplyKindValue; note: string | null }
+  | { kind: 'reminder'; childName: string; recipientCount: number }
+  | {
+      kind: 'question_closed';
+      childName: string;
+      outcome: QuestionOutcomeValue;
+      sortedWith: string | null;
+    }
+  | { kind: 'alert_raised'; childName: string; note: string | null }
+  | {
+      kind: 'alert_response';
+      childName: string;
+      response: AlertResponseKindValue;
+      note: string | null;
+    }
+  | { kind: 'alert_closed'; childName: string; outcome: AlertOutcomeValue }
+  | { kind: 'update_posted'; text: string }
+  | { kind: 'update_reply'; reply: UpdateReplyKindValue; note: string | null }
+  | { kind: 'update_closed' }
+);
+export interface ActivityPage {
+  entries: ActivityEntry[];
+  cursor: string | null;
+}
+
+export interface UpdateBody {
+  text: string;
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface UpdateReplyBody {
+  kind: UpdateReplyKindValue;
+  note?: string;
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface UpdateCloseBody {
+  clientRef: string;
 }

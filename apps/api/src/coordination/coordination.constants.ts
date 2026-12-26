@@ -30,3 +30,14 @@ export const ALERT_REPORT_KINDS = ['can_see', 'saw_earlier', 'with_child'] as co
 /** Device receipts: at most this many per window, per API instance (not per IP). */
 export const RECEIPT_LIMIT = 600;
 export const RECEIPT_WINDOW_MS = 60_000;
+
+/** At most this many new updates per person per window (counted in the database). */
+export const UPDATE_LIMIT = 5;
+export const UPDATE_WINDOW_MS = 15 * 60_000;
+
+/** At most one update push per outing in this window; the update itself always posts. */
+export const UPDATE_PUSH_GAP_MS = 2 * 60_000;
+
+/** The first read carries this many activity entries; each page after it carries ACTIVITY_PAGE_SIZE. */
+export const ACTIVITY_FIRST_SIZE = 20;
+export const ACTIVITY_PAGE_SIZE = 50;

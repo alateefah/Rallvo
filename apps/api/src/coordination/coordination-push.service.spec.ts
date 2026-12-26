@@ -87,6 +87,29 @@ describe('CoordinationPushService', () => {
     ]);
   });
 
+  it('sends the exact update payload: kind and url only', async () => {
+    const { provider, service } = build([sub('s1', null), sub('s2', 'm1')]);
+    await service.notify('o1', 'update', [ORGANIZER_PARTICIPANT_ID, 'm1']);
+    expect(provider.sent.map((s) => s.payload)).toEqual([
+      '{"kind":"update","url":"/outings/o1"}',
+      '{"kind":"update","url":"/g/o1"}',
+    ]);
+    expect(logged).toEqual([
+      expect.objectContaining({ event: 'coordination.push', kind: 'update', sent: 2 }),
+    ]);
+  });
+
+  it('sends no update push to a member who left, and only queries the named recipients', async () => {
+    const { provider, prisma, service } = build([sub('s1', 'm1')], { current: false });
+    await service.notify('o1', 'update', ['m1']);
+    expect(provider.sent).toEqual([]);
+    expect(logged).toEqual([expect.objectContaining({ kind: 'update', sent: 0, skipped: 1 })]);
+    expect(prisma.pushSubscription.findMany.mock.calls[0]?.[0].where).toEqual({
+      outingId: 'o1',
+      OR: [{ memberId: { in: ['m1'] } }],
+    });
+  });
+
   it.each([
     ['completed', { status: 'completed' }],
     ['closed', { closedAt: NOW }],

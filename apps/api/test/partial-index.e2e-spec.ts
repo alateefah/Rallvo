@@ -147,5 +147,33 @@ describe('database partial indexes', () => {
       });
       await expect(raise('open')).resolves.toBeDefined();
     });
+
+    it('allows only one open group update per outing', async () => {
+      const otherOuting = await prisma.outing.create({
+        data: {
+          organizerId: (await prisma.outing.findUniqueOrThrow({ where: { id: outingId } }))
+            .organizerId,
+          name: 'Other outing',
+          startsAt: new Date('2027-01-10T10:00:00Z'),
+          endsAt: new Date('2027-01-10T18:00:00Z'),
+          timeZone: 'America/Toronto',
+        },
+      });
+      const post = (oid: string, status: 'open' | 'replaced') =>
+        prisma.groupUpdate.create({
+          data: {
+            outingId: oid,
+            text: 'Update',
+            status,
+            tappedAt: new Date(),
+            receivedAt: new Date(),
+            late: false,
+          },
+        });
+      await post(outingId, 'open');
+      await expect(post(outingId, 'open')).rejects.toMatchObject({ code: 'P2002' });
+      await expect(post(outingId, 'replaced')).resolves.toBeDefined();
+      await expect(post(otherOuting.id, 'open')).resolves.toBeDefined();
+    });
   });
 });

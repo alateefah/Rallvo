@@ -61,6 +61,8 @@ describe('ReportView', () => {
       within(section).getByText('Alerts: 1 reunited, 0 raised by mistake, 1 unresolved'),
     ).toBeInTheDocument();
     expect(within(section).getByText('Alert responses: 3')).toBeInTheDocument();
+    expect(within(section).getByText('Updates: 2')).toBeInTheDocument();
+    expect(within(section).getByText('Update replies: 5')).toBeInTheDocument();
   });
 
   it('shows the timeline oldest first with late, detail and outcome', () => {

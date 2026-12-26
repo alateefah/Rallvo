@@ -1,6 +1,7 @@
 import { ApiError } from './api';
 import {
   REQUEST_TIMEOUT_MS,
+  getActivityPage,
   getCoordination,
   newTap,
   postAlert,
@@ -10,6 +11,9 @@ import {
   postQuestion,
   postReminder,
   postReply,
+  postUpdate,
+  postUpdateClose,
+  postUpdateReply,
   postReport,
   tapAgeMs,
 } from './coordination-api';
@@ -232,5 +236,63 @@ describe('coordination-api', () => {
         body: { outcome: 'reunited', clientRef: tap.clientRef },
       });
     });
+  });
+});
+
+describe('group updates client', () => {
+  const tap = () => ({ clientRef: 'ref-1', at: 400, wall: Date.now() });
+  const sent = (call: jest.Mock) => ({
+    path: call.mock.calls[0]![0] as string,
+    init: call.mock.calls[0]![1] as { method: string; body: string },
+  });
+
+  it('posts an update', async () => {
+    const call = jest.fn().mockResolvedValue(response);
+    await postUpdate(call, 'o1', { text: 'Meet at the gate' }, tap());
+    const { path, init } = sent(call);
+    expect(path).toBe('/outings/o1/coordination/updates');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({
+      text: 'Meet at the gate',
+      elapsedMs: 600,
+      clientRef: 'ref-1',
+    });
+  });
+
+  it('posts an update reply with a note', async () => {
+    const call = jest.fn().mockResolvedValue(response);
+    await postUpdateReply(call, 'o1', 'u/1', { kind: 'in', note: 'Yes' }, tap());
+    const { path, init } = sent(call);
+    expect(path).toBe('/outings/o1/coordination/updates/u%2F1/replies');
+    expect(JSON.parse(init.body)).toEqual({
+      kind: 'in',
+      note: 'Yes',
+      elapsedMs: 600,
+      clientRef: 'ref-1',
+    });
+  });
+
+  it('closes an update with only the clientRef', async () => {
+    const call = jest.fn().mockResolvedValue(response);
+    await postUpdateClose(call, 'o1', 'u1', tap());
+    const { path, init } = sent(call);
+    expect(path).toBe('/outings/o1/coordination/updates/u1/close');
+    expect(JSON.parse(init.body)).toEqual({ clientRef: 'ref-1' });
+  });
+
+  it('sends a note with a question reply', async () => {
+    const call = jest.fn().mockResolvedValue(response);
+    await postReply(call, 'o1', 'q1', { kind: 'checking', note: 'Looking' }, tap());
+    expect(JSON.parse(sent(call).init.body)).toMatchObject({ kind: 'checking', note: 'Looking' });
+  });
+
+  it('reads an activity page with an encoded cursor', async () => {
+    const page = { entries: [], cursor: null };
+    const call = jest.fn().mockResolvedValue(page);
+    await expect(getActivityPage(call, 'o1', 'a+b/c=')).resolves.toBe(page);
+    expect(call.mock.calls[0]![0]).toBe('/outings/o1/coordination/activity?cursor=a%2Bb%2Fc%3D');
+    expect(call.mock.calls[0]![1]).toEqual(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });
