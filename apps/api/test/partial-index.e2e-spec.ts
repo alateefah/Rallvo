@@ -124,5 +124,28 @@ describe('database partial indexes', () => {
       await expect(ask(c1.id, 'resolved')).resolves.toBeDefined();
       await expect(ask(c2.id, 'open')).resolves.toBeDefined();
     });
+
+    it('allows only one open urgent alert per child', async () => {
+      const child = await prisma.child.create({ data: { outingId, name: 'Alert child' } });
+      const raise = (status: 'open' | 'reunited') =>
+        prisma.urgentAlert.create({
+          data: {
+            outingId,
+            childId: child.id,
+            status,
+            tappedAt: new Date(),
+            receivedAt: new Date(),
+            late: false,
+          },
+        });
+      await raise('open');
+      await expect(raise('open')).rejects.toMatchObject({ code: 'P2002' });
+      await expect(raise('reunited')).resolves.toBeDefined();
+      await prisma.urgentAlert.updateMany({
+        where: { childId: child.id, status: 'open' },
+        data: { status: 'reunited' },
+      });
+      await expect(raise('open')).resolves.toBeDefined();
+    });
   });
 });

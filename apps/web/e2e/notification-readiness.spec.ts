@@ -106,8 +106,14 @@ test('guests set up notifications and the organizer sees Ready and Unavailable',
     await expectNoAxeViolations(sam, 'guest card: awaiting answer');
 
     await sam.getByRole('button', { name: 'It arrived' }).click();
+    // Once ready, the card folds to one row; opening it shows the full card.
+    const notificationsFold = sam.getByRole('button', { name: /^Notifications/ });
+    await expect(notificationsFold).toContainText('Notifications on');
+    await expect(sam.getByText(/Test notification confirmed/)).toBeHidden();
+    await expectNoAxeViolations(sam, 'guest card: ready, folded');
+    await notificationsFold.click();
     await expect(sam.getByText(/Test notification confirmed/)).toBeVisible();
-    await expectNoAxeViolations(sam, 'guest card: ready');
+    await expectNoAxeViolations(sam, 'guest card: ready, open');
 
     // Organizer: the count and Sam's badge update within the poll interval.
     await expect(

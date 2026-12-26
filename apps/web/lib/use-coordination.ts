@@ -6,7 +6,9 @@ import { ApiError } from './api';
 import { getCoordination, type ApiCall } from './coordination-api';
 import { usePolling } from './use-polling';
 
-const POLL_MS = 5000;
+export const POLL_MS = 5000;
+/** The faster cadence while any alert is open. */
+export const ALERT_POLL_MS = 2000;
 const TICK_MS = 1000;
 
 /** A read answered like this means the board is closed to this person, not that we are offline. */
@@ -28,13 +30,20 @@ export interface UseCoordination {
   lastUpdated: number | null;
   /** Server time in ms, ticking every second: `Date.now() + offset`. */
   now: number;
+  /** True from the browser's `offline` event until its `online` event (starts as `!navigator.onLine`). */
+  offline: boolean;
+  /**
+   * Subscribe to accepted reads: `fn` runs after each read that was applied to state (not one
+   * dropped for being older than a write). Returns the unsubscribe function.
+   */
+  onRead(fn: (r: CoordinationResponse) => void): () => void;
   /** Apply a write's response at once. */
   apply(r: CoordinationResponse): void;
   refresh(): void;
 }
 
 /**
- * The coordination state, refreshed every 5 s. Order is decided without trusting clocks:
+ * The coordination state, refreshed every 5 s (2 s while an alert is open). Order is decided without trusting clocks:
  * a read is dropped if a write response was applied after it was sent, and a write response
  * is always applied. `now` is server time (offset taken from each response), so a wrong
  * phone clock changes no age.
@@ -44,12 +53,16 @@ export function useCoordination(call: ApiCall, outingId: string): UseCoordinatio
   const [connected, setConnected] = useState(true);
   const [closed, setClosed] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false,
+  );
   const [now, setNow] = useState(() => Date.now());
 
   const offset = useRef(0);
   const writes = useRef(0);
   const inFlight = useRef(false);
   const alive = useRef(true);
+  const listeners = useRef(new Set<(r: CoordinationResponse) => void>());
   const callRef = useRef(call);
   callRef.current = call;
 
@@ -70,7 +83,16 @@ export function useCoordination(call: ApiCall, outingId: string): UseCoordinatio
         if (!alive.current) return;
         setConnected(true);
         setClosed(false);
-        if (writes.current === sentAfterWrites) accept(r);
+        // A read older than an applied write is dropped, and so is its listener call.
+        if (writes.current !== sentAfterWrites) return;
+        accept(r);
+        listeners.current.forEach((fn) => {
+          try {
+            fn(r);
+          } catch {
+            // A throwing listener must not mark the board disconnected or skip later listeners.
+          }
+        });
       })
       .catch((e: unknown) => {
         if (!alive.current) return;
@@ -103,12 +125,37 @@ export function useCoordination(call: ApiCall, outingId: string): UseCoordinatio
     };
   }, [read]);
 
-  usePolling(read, POLL_MS);
+  const alertOpen = data?.alerts?.some((a) => a.status === 'open') ?? false;
+  usePolling(read, alertOpen ? ALERT_POLL_MS : POLL_MS);
+
+  useEffect(() => {
+    const goOffline = () => {
+      setOffline(true);
+      setConnected(false);
+    };
+    const goOnline = () => {
+      setOffline(false);
+      read();
+    };
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, [read]);
+
+  const onRead = useCallback((fn: (r: CoordinationResponse) => void) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now() + offset.current), TICK_MS);
     return () => clearInterval(timer);
   }, []);
 
-  return { data, connected, closed, lastUpdated, now, apply, refresh: read };
+  return { data, connected, closed, offline, lastUpdated, now, onRead, apply, refresh: read };
 }

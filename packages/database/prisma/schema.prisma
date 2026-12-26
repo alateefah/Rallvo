@@ -97,6 +97,7 @@ model Outing {
   clientTaps ClientTap[]
   reports    ChildReport[]
   questions  WhereaboutsQuestion[]
+  alerts     UrgentAlert[]
 
   @@index([organizerId, status])
 }
@@ -238,6 +239,11 @@ model Member {
   questionsClosed WhereaboutsQuestion[] @relation("QuestionClosedBy")
   replies         QuestionReply[]
   remindersSent   QuestionReminder[]
+  alertsRaised    UrgentAlert[]         @relation("AlertRaisedBy")
+  alertsClosed    UrgentAlert[]         @relation("AlertClosedBy")
+  alertResponses  AlertResponse[]
+  alertRecipients AlertRecipient[]
+  alertDeliveries AlertDelivery[]
 
   notifyStatus      NotifyStatus       @default(not_confirmed)
   notifyConfirmedAt DateTime?
@@ -272,6 +278,7 @@ model Child {
   guardian            Member?               @relation(fields: [guardianMemberId], references: [id])
   reports             ChildReport[]
   questions           WhereaboutsQuestion[]
+  alerts              UrgentAlert[]
 
   @@index([outingId])
 }
@@ -286,16 +293,17 @@ enum NotifyStatus {
 // indexes "push_subscription_one_per_member" and "push_subscription_one_organizer" are
 // hand-written in the phase_2b_notify migration.
 model PushSubscription {
-  id         String    @id @default(uuid())
+  id         String          @id @default(uuid())
   outingId   String
   memberId   String?
   endpoint   String
   p256dh     String
   auth       String
-  createdAt  DateTime  @default(now())
+  createdAt  DateTime        @default(now())
   testSentAt DateTime?
-  outing     Outing    @relation(fields: [outingId], references: [id])
-  member     Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  outing     Outing          @relation(fields: [outingId], references: [id])
+  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  deliveries AlertDelivery[]
 
   @@index([outingId])
 }
@@ -335,26 +343,30 @@ model ClientTap {
 
 // memberId null = the organizer.
 model ChildReport {
-  id         String          @id @default(uuid())
-  outingId   String
-  childId    String
-  memberId   String?
-  kind       ReportKind
-  place      String?
-  observedAt DateTime?
-  tappedAt   DateTime
-  receivedAt DateTime
-  late       Boolean
-  questionId String?
+  id             String          @id @default(uuid())
+  outingId       String
+  childId        String
+  memberId       String?
+  kind           ReportKind
+  place          String?
+  observedAt     DateTime?
+  tappedAt       DateTime
+  receivedAt     DateTime
+  late           Boolean
+  questionId     String?
+  alertId        String?
   /// Shared sequence with QuestionReply: breaks receivedAt ties by insert order.
-  seq        BigInt          @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
-  outing     Outing          @relation(fields: [outingId], references: [id])
-  child      Child           @relation(fields: [childId], references: [id], onDelete: Cascade)
-  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  replies    QuestionReply[]
+  seq            BigInt          @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  outing         Outing          @relation(fields: [outingId], references: [id])
+  child          Child           @relation(fields: [childId], references: [id], onDelete: Cascade)
+  member         Member?         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  replies        QuestionReply[]
+  alert          UrgentAlert?    @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  alertResponses AlertResponse[]
 
   @@index([childId, receivedAt])
   @@index([outingId])
+  @@index([alertId])
 }
 
 // Hand-written partial unique index "whereabouts_question_one_open_per_child": one question per
@@ -378,6 +390,7 @@ model WhereaboutsQuestion {
   closedBy          Member?            @relation("QuestionClosedBy", fields: [closedByMemberId], references: [id], onDelete: Cascade)
   replies           QuestionReply[]
   reminders         QuestionReminder[]
+  alerts            UrgentAlert[]
 
   @@index([outingId, status])
   @@index([childId])
@@ -411,4 +424,108 @@ model QuestionReminder {
   sentBy         Member?             @relation(fields: [sentByMemberId], references: [id], onDelete: Cascade)
 
   @@index([questionId, sentAt])
+}
+
+enum AlertStatus {
+  open
+  reunited
+  mistaken
+  unresolved
+}
+
+enum AlertResponseKind {
+  acknowledge
+  checking
+  can_see
+  saw_earlier
+  with_child
+  staff_contacted
+}
+
+enum AlertDeliveryState {
+  pending
+  sent
+  failed
+}
+
+// Hand-written partial unique index "urgent_alert_one_open_per_child": one alert per child
+// WHERE status = 'open'. Prisma cannot model it; see the phase_4_alerts migration.
+// raisedByMemberId null = the organizer.
+model UrgentAlert {
+  id                String               @id @default(uuid())
+  outingId          String
+  childId           String
+  raisedByMemberId  String?
+  note              String?
+  questionId        String?
+  status            AlertStatus          @default(open)
+  tappedAt          DateTime
+  receivedAt        DateTime
+  late              Boolean
+  closedAt          DateTime?
+  closedByMemberId  String?
+  closedByOrganizer Boolean              @default(false)
+  reunitedWith      String?
+  outing            Outing               @relation(fields: [outingId], references: [id])
+  child             Child                @relation(fields: [childId], references: [id], onDelete: Cascade)
+  raisedBy          Member?              @relation("AlertRaisedBy", fields: [raisedByMemberId], references: [id], onDelete: Cascade)
+  closedBy          Member?              @relation("AlertClosedBy", fields: [closedByMemberId], references: [id], onDelete: Cascade)
+  question          WhereaboutsQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  responses         AlertResponse[]
+  recipients        AlertRecipient[]
+  deliveries        AlertDelivery[]
+  reports           ChildReport[]
+
+  @@index([outingId])
+}
+
+// memberId null = the organizer.
+model AlertResponse {
+  id         String            @id @default(uuid())
+  alertId    String
+  memberId   String?
+  kind       AlertResponseKind
+  place      String?
+  observedAt DateTime?
+  note       String?
+  reportId   String?
+  /// Shared sequence with ChildReport and QuestionReply: breaks receivedAt ties by insert order.
+  seq        BigInt            @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  tappedAt   DateTime
+  receivedAt DateTime
+  late       Boolean
+  alert      UrgentAlert       @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  member     Member?           @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  report     ChildReport?      @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([alertId, receivedAt])
+}
+
+// One row per person asked at raise time (memberId null = the organizer).
+model AlertRecipient {
+  id       String      @id @default(uuid())
+  alertId  String
+  memberId String?
+  alert    UrgentAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  member   Member?     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([alertId])
+}
+
+// One row per saved push subscription at raise time. receiptHash is the hash of the one-time
+// device-receipt token.
+model AlertDelivery {
+  id             String             @id @default(uuid())
+  alertId        String
+  memberId       String?
+  subscriptionId String?
+  state          AlertDeliveryState @default(pending)
+  sentAt         DateTime?
+  deviceAt       DateTime?
+  receiptHash    String             @unique
+  alert          UrgentAlert        @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  member         Member?            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  subscription   PushSubscription?  @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([alertId])
 }

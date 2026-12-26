@@ -1,7 +1,11 @@
-// Rallvo service worker: shows the push test, question and reminder notifications and handles taps.
+// Rallvo service worker: shows the push test, question, reminder and urgent alert notifications and handles taps.
 // No fetch handler and no caching on purpose.
 const TEST_BODY = 'Test notification. Open Rallvo to confirm it arrived.';
 const QUESTION_BODY = 'Someone in your group has a question. Open Rallvo to reply.';
+const ALERT_BODY = 'Urgent alert in your group. Open Rallvo now.';
+const ALERT_CLOSED_BODY = 'An urgent alert in your group was closed. Open Rallvo for details.';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RECEIPT = /^[A-Za-z0-9_-]{43}$/;
 const REMINDER_BODY = 'A question in your group is waiting for your reply.';
 
 self.addEventListener('push', (event) => {
@@ -29,6 +33,36 @@ self.addEventListener('push', (event) => {
       renotify: true,
       data: { url: payload.url },
     };
+  } else if (payload.kind === 'alert' || payload.kind === 'alert_closed') {
+    // The tag is only ever built from a UUID; without one there is no notification.
+    if (typeof payload.alertId !== 'string' || !UUID.test(payload.alertId)) return;
+    const tag = 'rallvo-alert-' + payload.alertId;
+    if (payload.kind === 'alert_closed') {
+      options = { body: ALERT_CLOSED_BODY, tag, data: { url: payload.url } };
+    } else {
+      options = {
+        body: ALERT_BODY,
+        tag,
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [300, 100, 300, 100, 300],
+        data: { url: payload.url },
+      };
+      if (typeof payload.receipt === 'string' && RECEIPT.test(payload.receipt)) {
+        const receipt = payload.receipt;
+        event.waitUntil(
+          self.registration.showNotification('Rallvo', options).then(() =>
+            fetch('/push-receipt', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: receipt }),
+              keepalive: true,
+            }).catch(() => {}),
+          ),
+        );
+        return;
+      }
+    }
   }
   if (!options) return;
   event.waitUntil(self.registration.showNotification('Rallvo', options));

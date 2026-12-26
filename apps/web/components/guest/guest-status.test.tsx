@@ -39,6 +39,9 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
+const openGroup = async () =>
+  userEvent.click(await screen.findByRole('button', { name: /^Group/ }));
+
 describe('GuestStatus', () => {
   it('reads with plain fetch and credentials', async () => {
     fetchMock.mockResolvedValue(ok(make()));
@@ -119,7 +122,8 @@ describe('GuestStatus', () => {
     fetchMock.mockResolvedValue(ok(make()));
     render(<GuestStatus outingId={OUTING} />);
     expect(await screen.findByText('Pool day')).toBeInTheDocument();
-    expect(screen.getByText(/9 Jan 2099/)).toBeInTheDocument();
+    expect(screen.getByText(/9 Jan/)).toBeInTheDocument();
+    await openGroup();
     expect(screen.getByRole('heading', { name: 'Adults' })).toBeInTheDocument();
     expect(screen.getByText('You')).toBeInTheDocument();
     expect(screen.getByText('Co-organizer')).toBeInTheDocument();
@@ -136,13 +140,29 @@ describe('GuestStatus', () => {
     render(<GuestStatus outingId={OUTING} />);
     const heading = await screen.findByRole('heading', { name: 'Right now' });
     const title = screen.getByRole('heading', { name: 'Pool day' });
-    const adults = screen.getByRole('heading', { name: 'Adults' });
+    const group = screen.getByRole('button', { name: /^Group/ });
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     // The h1 comes first, then Right now, then the rest of the group.
     expect(screen.getAllByRole('heading')[0]).toBe(title);
     expect(follows(title, heading)).toBe(true);
-    expect(follows(heading, adults)).toBe(true);
+    expect(follows(heading, group)).toBe(true);
+  });
+
+  it('approved: the Group fold is closed with a summary when set up, open when no children', async () => {
+    fetchMock.mockResolvedValue(ok(make()));
+    const { unmount } = render(<GuestStatus outingId={OUTING} />);
+    const fold = await screen.findByRole('button', { name: /^Group/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveTextContent('3 adults · 1 child');
+    expect(screen.queryByRole('heading', { name: 'Adults' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Leave group' })).toBeNull();
+    unmount();
+    fetchMock.mockResolvedValue(ok(make({ children: [] })));
+    render(<GuestStatus outingId={OUTING} />);
+    const open = await screen.findByRole('button', { name: /^Group/ });
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('No children added yet.')).toBeInTheDocument();
   });
 
   it('approved: no Right now when coordination is closed', async () => {
@@ -176,6 +196,7 @@ describe('GuestStatus', () => {
     );
     const user = userEvent.setup();
     render(<GuestStatus outingId={OUTING} />);
+    await openGroup();
     await user.click(await screen.findByRole('button', { name: 'Leave group' }));
     await user.click(screen.getByRole('button', { name: 'Leave' }));
     expect(await screen.findByText(/not in this group on this device/)).toBeInTheDocument();
@@ -220,9 +241,12 @@ describe('GuestStatus', () => {
       ),
     );
     render(<GuestStatus outingId={OUTING} />);
+    // Join requests stay outside the Group fold.
+    expect(await screen.findByRole('button', { name: 'Approve Zed' })).toBeInTheDocument();
+    expect(screen.queryByText('Invite adults')).toBeNull();
+    await openGroup();
     expect(await screen.findByText('Invite adults')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Waiting for approval' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve Zed' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove Bo' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Dana' })).toBeNull();
     expect(screen.getByText('You')).toBeInTheDocument();
@@ -256,6 +280,7 @@ describe('GuestStatus', () => {
     );
     const user = userEvent.setup();
     render(<GuestStatus outingId={OUTING} />);
+    await openGroup();
     await user.click(await screen.findByRole('button', { name: 'Create invite link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
   });

@@ -1,4 +1,7 @@
 import type {
+  AlertPerson,
+  AlertResponseView,
+  AlertView,
   ChildStatus,
   CoordinationResponse,
   ParticipantRef,
@@ -46,6 +49,7 @@ export function makeChild(over: Partial<ChildStatus> = {}): ChildStatus {
     othersMore: 0,
     recent: [],
     openQuestionId: null,
+    openAlertId: null,
     viewerCanEndClaim: false,
     ...over,
   };
@@ -77,6 +81,53 @@ export function makeQuestion(over: Partial<QuestionView> = {}): QuestionView {
   };
 }
 
+export function makeAlertResponse(over: Partial<AlertResponseView> = {}): AlertResponseView {
+  return {
+    id: 'ar1',
+    by: SAM,
+    kind: 'checking',
+    place: null,
+    observedAt: null,
+    note: null,
+    at: minsAgo(1),
+    receivedAt: minsAgo(1),
+    late: false,
+    ...over,
+  };
+}
+
+export function makeAlertPerson(over: Partial<AlertPerson> = {}): AlertPerson {
+  return { by: SAM, latest: null, notification: null, ...over };
+}
+
+/** Fictional open alert raised by ME about Mia; Sam and Jo are asked. */
+export function makeAlert(over: Partial<AlertView> = {}): AlertView {
+  const jo: ParticipantRef = { participantId: 'p-jo', displayName: 'Jo', left: false };
+  return {
+    id: 'al1',
+    childId: 'c1',
+    childName: 'Mia',
+    raisedBy: ME,
+    note: null,
+    questionId: null,
+    status: 'open',
+    at: minsAgo(2),
+    receivedAt: minsAgo(2),
+    late: false,
+    closedAt: null,
+    closedBy: null,
+    reunitedWith: null,
+    lastSeen: null,
+    people: [makeAlertPerson(), makeAlertPerson({ by: jo })],
+    respondedCount: 0,
+    askedCount: 2,
+    viewerCanClose: true,
+    canConfirmReunion: false,
+    timeline: [{ kind: 'raised', at: minsAgo(2), by: ME, note: null }],
+    ...over,
+  };
+}
+
 export function makeCoordination(over: Partial<CoordinationResponse> = {}): CoordinationResponse {
   return {
     serverNow: new Date(NOW).toISOString(),
@@ -86,6 +137,8 @@ export function makeCoordination(over: Partial<CoordinationResponse> = {}): Coor
     participants: [],
     children: [],
     questions: [],
+    alertsEnabled: false,
+    alerts: [],
     ...over,
   };
 }
@@ -97,8 +150,16 @@ export function makeCtx(over: Partial<CoordinationCtx> = {}): CoordinationCtx {
     viewerId: 'p-me',
     now: NOW,
     canAct: true,
+    canCloseAlerts: true,
+    reads: 0,
     apply: jest.fn(),
     openQuestion: jest.fn(),
+    alertsEnabled: false,
+    offline: false,
+    openAlertId: () => null,
+    hasOpenAlertNow: () => false,
+    goToAlert: jest.fn(),
+    enqueue: jest.fn(),
     ...over,
   };
 }

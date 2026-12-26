@@ -218,3 +218,68 @@ describe('GroupSection', () => {
     expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
   });
 });
+
+describe('GroupSection folded (coordination open)', () => {
+  const kid = { id: 'c1', name: 'Ola', ageRange: null, guardian: { kind: 'organizer' as const } };
+  const adult = {
+    id: 'm1',
+    displayName: 'Bo',
+    role: 'guest' as const,
+    approvedAt: '2026-12-25T10:00:00Z',
+    notifyStatus: 'ready' as const,
+  };
+
+  it('renders the slot between join requests and the folds', async () => {
+    respond(
+      makeGroup({
+        requests: [
+          {
+            id: 'r1',
+            displayName: 'Zed',
+            requestedAt: new Date().toISOString(),
+            sameNameAsOther: false,
+          },
+        ],
+        adults: [adult],
+        children: [kid],
+      }),
+    );
+    render(
+      <GroupSection outingId="out-1" folded>
+        <p>Dashboard slot</p>
+      </GroupSection>,
+    );
+    const approve = await screen.findByRole('button', { name: 'Approve Zed' });
+    const slot = screen.getByText('Dashboard slot');
+    const fold = screen.getByRole('button', { name: /^Group/ });
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(approve, slot)).toBe(true);
+    expect(follows(slot, fold)).toBe(true);
+  });
+
+  it('is closed with a summary once set up, and opens with one tap', async () => {
+    respond(makeGroup({ adults: [adult], children: [kid] }));
+    render(<GroupSection outingId="out-1" folded />);
+    const fold = await screen.findByRole('button', { name: /^Group/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveTextContent('2 adults · 1 child · invite link');
+    expect(screen.queryByRole('heading', { name: 'Adults' })).toBeNull();
+    await userEvent.click(fold);
+    expect(screen.getByRole('heading', { name: 'Adults' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create invite link' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no children', { adults: [adult], children: [] }],
+    ['no other adults', { adults: [], children: [kid] }],
+  ])('is open by default with %s (set-up not finished)', async (_name, over) => {
+    respond(makeGroup(over));
+    render(<GroupSection outingId="out-1" folded />);
+    expect(await screen.findByRole('button', { name: /^Group/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Create invite link' })).toBeInTheDocument();
+  });
+});

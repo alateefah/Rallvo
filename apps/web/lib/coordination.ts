@@ -5,6 +5,11 @@
  */
 import {
   FRESH_MINUTES,
+  type AlertLastSeen,
+  type AlertPerson,
+  type AlertResponseKindValue,
+  type AlertView,
+  type NotificationState,
   type ChildState,
   type ChildStatus,
   type QuestionView,
@@ -268,5 +273,121 @@ export function outcomeText(entry: Extract<TimelineEntry, { kind: 'closed' }>): 
       return 'Closed without an answer';
     case 'canceled':
       return 'Cancelled';
+  }
+}
+
+export const ALERT_RESPONSE_LABELS: Record<AlertResponseKindValue, string> = {
+  acknowledge: 'Acknowledge',
+  checking: "I'm checking",
+  can_see: 'I can see them now',
+  saw_earlier: 'I saw them earlier',
+  with_child: "I'm with them",
+  staff_contacted: 'I told venue staff',
+};
+
+/** The guidance shown in the raise sheet, on every open alert and with any failed urgent action. */
+export const URGENT_HELP =
+  "If a child is missing or in danger, tell a lifeguard, venue or security staff, or call 911 now. Don't wait for replies here. Rallvo doesn't contact anyone for you.";
+
+/** "2 of 5 responded". */
+export const alertCountsLine = (view: Pick<AlertView, 'respondedCount' | 'askedCount'>): string =>
+  `${view.respondedCount} of ${view.askedCount} responded`;
+
+/** How the alert ended: "Reunited: with Sam", "Closed: raised by mistake", "Closed without resolving". */
+export function alertOutcomeLine(view: Pick<AlertView, 'status' | 'reunitedWith'>): string {
+  switch (view.status) {
+    case 'reunited':
+      return view.reunitedWith ? `Reunited: with ${view.reunitedWith}` : 'Reunited';
+    case 'mistaken':
+      return 'Closed: raised by mistake';
+    case 'unresolved':
+      return 'Closed without resolving';
+    case 'open':
+      return '';
+  }
+}
+
+/** Per asked person: their latest response, or "No response yet". */
+export function alertPersonLine(person: AlertPerson, viewerId: string, now: number): string {
+  const you = person.by.participantId === viewerId;
+  const name = you ? 'You' : person.by.displayName;
+  const left = person.by.left && !you ? ' (left the group)' : '';
+  const r = person.latest;
+  if (!r) return `${name}${left}: No response yet`;
+  let line: string;
+  if (r.kind === 'staff_contacted') {
+    line = you ? 'You say you told venue staff' : `${name}${left} says they told venue staff`;
+    if (r.note) line += ` (${r.note})`;
+  } else {
+    line = `${name}${left}: ${ALERT_RESPONSE_LABELS[r.kind]}`;
+    if (r.place) line += `, ${r.place}`;
+    if (r.kind === 'saw_earlier' && r.observedAt) {
+      const before = Math.max(
+        0,
+        Math.round((Date.parse(r.at) - Date.parse(r.observedAt)) / MINUTE_MS),
+      );
+      line += ` (about ${formatAge(0, before * MINUTE_MS)} before)`;
+    }
+  }
+  return `${line} · ${formatAgo(Date.parse(r.at), now)}`;
+}
+
+/** The organizer's per-person notification status. Never "seen" or "read". */
+export function notificationLabel(state: NotificationState, at: string | null): string {
+  const time = at ? ` ${formatClock(Date.parse(at))}` : '';
+  switch (state) {
+    case 'device':
+      return `Reached their device${time}`;
+    case 'sent':
+      return `Notification sent${time}`;
+    case 'pending':
+      return 'Sending…';
+    case 'failed':
+      return "Notification didn't go through";
+    case 'not_set_up':
+      return 'Notifications not set up';
+  }
+}
+
+const LAST_SEEN_LABELS: Record<AlertLastSeen['kind'], string> = {
+  with_me: 'with them',
+  can_see: 'could see them',
+  saw_earlier: 'saw them earlier',
+};
+
+/** e.g. "Last reported: Sam could see them, by the steps · 4 min ago", "… · Out of date", or "No reports yet". */
+export function lastSeenLine(lastSeen: AlertLastSeen | null, now: number): string {
+  if (!lastSeen) return 'No reports yet';
+  let line = `Last reported: ${lastSeen.by.displayName} ${LAST_SEEN_LABELS[lastSeen.kind]}`;
+  if (lastSeen.place) line += `, ${lastSeen.place}`;
+  line += ` · ${formatAgo(Date.parse(lastSeen.at), now)}`;
+  if (!isFreshAt(lastSeen.at, now)) line += ' · Out of date';
+  return line;
+}
+
+const PILL_DOT: Record<ReturnType<typeof tone>, string> = {
+  with: 'bg-teal',
+  seen: 'bg-coral',
+  none: 'bg-muted',
+  stale: 'bg-stale-border',
+};
+
+/** The colour class of the small dot on a child's pill, from the §5 state colour. */
+export const pillDot = (child: ChildStatus, now: number): string =>
+  PILL_DOT[tone(displayState(child, now))];
+
+/** A short status for a child's pill: "With you", "Sam can see them", "Saw earlier", ... */
+export function pillStatus(child: ChildStatus, viewerId: string, now: number): string {
+  switch (displayState(child, now)) {
+    case 'earlier':
+      return 'Saw earlier';
+    case 'stale':
+      return 'Out of date';
+    case 'unclaimed':
+      return 'No one with them';
+    case 'none':
+      return 'No update yet';
+    default:
+      return badgeText(child, viewerId, now);
   }
 }

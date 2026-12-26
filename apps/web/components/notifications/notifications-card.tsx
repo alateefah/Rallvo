@@ -9,6 +9,7 @@ import {
   SUBSECTION_TITLE,
   focusHeading,
 } from '@/components/organizer/group/group-styles';
+import { Fold } from '@/components/ui/fold';
 import { ApiError } from '@/lib/api';
 import type { ApiCall } from '@/lib/group-api';
 import { notifyCardState } from '@/lib/notify-card-state';
@@ -50,7 +51,17 @@ interface CardProps {
   self: NotificationsSelf;
   /** Refetches the screen's data after a change. */
   onChanged: () => void;
+  /**
+   * While coordination is open: once this device is ready the card folds to one row
+   * ("Notifications on · test arrived 2 h ago"). Other states show open, as always.
+   */
+  fold?: boolean;
+  /** Added to the folded summary, e.g. the organizer's group counts. */
+  foldSummaryExtra?: string;
 }
+
+export const DELAYED_LINE =
+  'Notifications can still be delayed or missed, so keep checking the group.';
 
 /** The "Notifications" card: set up this device, send a test, say whether it arrived. */
 export function NotificationsCard(props: CardProps) {
@@ -66,7 +77,15 @@ function OrganizerCard(props: CardProps) {
   return <CardBody {...props} call={call} />;
 }
 
-function CardBody({ who, outingId, self, onChanged, call }: CardProps & { call: ApiCall }) {
+function CardBody({
+  who,
+  outingId,
+  self,
+  onChanged,
+  call,
+  fold = false,
+  foldSummaryExtra,
+}: CardProps & { call: ApiCall }) {
   const [support, setSupport] = useState<PushSupport | null>(null);
   const [perm, setPerm] = useState<PushPermission>('default');
   // undefined until this browser has been asked; null means it has no subscription.
@@ -325,8 +344,8 @@ function CardBody({ who, outingId, self, onChanged, call }: CardProps & { call: 
         <>
           <Copy>
             Test notification confirmed{self.confirmedAt ? ` ${formatAgo(self.confirmedAt)}` : ''}.
-            Notifications can still be delayed or missed, so keep checking the group during the
-            outing.
+            {!fold &&
+              ' Notifications can still be delayed or missed, so keep checking the group during the outing.'}
           </Copy>
           {anotherTest}
         </>
@@ -361,6 +380,27 @@ function CardBody({ who, outingId, self, onChanged, call }: CardProps & { call: 
   }
 
   const Heading = who === 'organizer' ? 'h3' : 'h2';
+  if (fold && state === 'ready') {
+    const summary = [
+      `Notifications on${self.confirmedAt ? ` · test arrived ${formatAgo(self.confirmedAt)}` : ''}`,
+      foldSummaryExtra,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <section aria-label="Notifications" className="flex flex-col gap-2">
+        <Fold title="Notifications" summary={summary} headingLevel="h2" headingId={HEADING_ID}>
+          <div className="flex flex-col gap-3">{body}</div>
+          {error && (
+            <Notice role="alert" className="font-medium">
+              {error}
+            </Notice>
+          )}
+        </Fold>
+        <p className="text-sm text-muted">{DELAYED_LINE}</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="notifications-title" className="flex flex-col gap-3">
       <Heading id={HEADING_ID} tabIndex={-1} className={SUBSECTION_TITLE}>

@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OrganizerAppEnabledGuard } from './feature-flag.guard';
+import { OrganizerAppEnabledGuard, UrgentAlertsEnabledGuard } from './feature-flag.guard';
 
 const guardWith = (enabled: boolean | undefined) =>
   new OrganizerAppEnabledGuard({
@@ -18,5 +18,20 @@ describe('OrganizerAppEnabledGuard', () => {
 
   it('passes when the flag is on', () => {
     expect(guardWith(true).canActivate()).toBe(true);
+  });
+});
+
+describe('UrgentAlertsEnabledGuard', () => {
+  const make = (enabled: boolean | undefined) =>
+    new UrgentAlertsEnabledGuard({
+      get: (key: string) => (key === 'urgentAlertsEnabled' ? enabled : undefined),
+    } as unknown as ConfigService);
+
+  it('throws NotFoundException when the switch is off', () => {
+    expect(() => make(false).canActivate()).toThrow(NotFoundException);
+  });
+
+  it('passes when the switch is on', () => {
+    expect(make(true).canActivate()).toBe(true);
   });
 });

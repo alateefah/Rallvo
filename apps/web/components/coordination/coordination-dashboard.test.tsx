@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api';
 import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import {
+  makeAlert,
   makeChild,
   makeCoordination,
   makeQuestion,
@@ -159,7 +160,7 @@ describe('CoordinationDashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This group has closed.');
   });
 
-  it('a failed write shows Not sent. Try again. and the retry reuses the clientRef', async () => {
+  it('a report that fails without an answer waits, then resends with the same clientRef after the next read', async () => {
     const data = makeCoordination({ children: [makeChild()] });
     const bodies: string[] = [];
     let fail = true;
@@ -176,13 +177,61 @@ describe('CoordinationDashboard', () => {
     await screen.findByTestId('child-c1');
     await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not sent. Try again.');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const list = await screen.findByText('Waiting to send (1)');
+    expect(list.closest('[role="status"]')).toHaveTextContent(/I can see them · Mia · tapped \d/);
+    expect(screen.queryByText('Not sent. Try again.')).toBeNull();
+    // Nothing is sent on a write; only an accepted read flushes.
+    expect(bodies).toHaveLength(1);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(JSON.parse(bodies[1]!).clientRef).toBe(JSON.parse(bodies[0]!).clientRef);
+    await waitFor(() => expect(screen.queryByText(/Waiting to send/)).toBeNull());
   });
 
-  it('every press of Where is Mia? expands and scrolls to the open question, not just the first', async () => {
+  it('Cancel removes a waiting item without sending it', async () => {
+    const data = makeCoordination({ children: [makeChild()] });
+    const call = jest.fn(async (_p: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return data;
+      throw new TypeError('offline');
+    });
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('child-c1');
+    await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Waiting to send (1)');
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel:/ }));
+    expect(screen.queryByText(/Waiting to send/)).toBeNull();
+  });
+
+  it('a waiting item whose child now has an open alert is dropped with a notice, not sent', async () => {
+    let data = makeCoordination({ children: [makeChild()], alertsEnabled: true });
+    let posts = 0;
+    const call = jest.fn(async (_p: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return data;
+      posts += 1;
+      throw new TypeError('offline');
+    });
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('child-c1');
+    await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Waiting to send (1)');
+    data = makeCoordination({
+      children: [makeChild({ openAlertId: 'al1' })],
+      alerts: [makeAlert()],
+      alertsEnabled: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByText(/There's an urgent alert for this child/)).toBeInTheDocument();
+    expect(posts).toBe(1);
+    expect(screen.queryByText(/Waiting to send/)).toBeNull();
+  });
+
+  it('every press of Ask: where is Mia? expands and scrolls to the open question, not just the first', async () => {
     const scroll = jest.fn();
     Element.prototype.scrollIntoView = scroll;
     setup(
@@ -193,18 +242,347 @@ describe('CoordinationDashboard', () => {
     );
     await screen.findByTestId('child-c1');
     const timeline = () => screen.getByRole('button', { name: 'Timeline' });
-    await userEvent.click(screen.getByRole('button', { name: 'Where is Mia?' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask: where is Mia?' }));
     expect(timeline()).toHaveAttribute('aria-expanded', 'true');
     expect(scroll).toHaveBeenCalledTimes(1);
     await userEvent.click(timeline());
     expect(timeline()).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(screen.getByRole('button', { name: 'Where is Mia?' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask: where is Mia?' }));
     expect(timeline()).toHaveAttribute('aria-expanded', 'true');
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
+  it('read-only boards stack every child with no pills', async () => {
+    setup(
+      makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        children: [makeChild(), makeChild({ id: 'c2', name: 'Leo' })],
+      }),
+    );
+    expect(await screen.findByTestId('child-c1')).toBeInTheDocument();
+    expect(screen.getByTestId('child-c2')).toBeInTheDocument();
+    expect(screen.queryByTestId('pill-c1')).toBeNull();
+    expect(screen.queryByRole('button', { pressed: false })).toBeNull();
+  });
+
+  describe('child pills', () => {
+    const two = (over: Parameters<typeof makeChild>[0] = {}) => [
+      makeChild(over),
+      makeChild({ id: 'c2', name: 'Leo' }),
+    ];
+
+    it("shows one pill per child, the first selected, and only the selected child's panel", async () => {
+      setup(makeCoordination({ children: two() }));
+      expect(await screen.findByTestId('pill-c1')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('pill-c2')).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByTestId('child-c1')).toBeInTheDocument();
+      expect(screen.queryByTestId('child-c2')).toBeNull();
+      await userEvent.click(screen.getByTestId('pill-c2'));
+      expect(screen.getByTestId('child-c2')).toBeInTheDocument();
+      expect(screen.queryByTestId('child-c1')).toBeNull();
+    });
+
+    it('keeps the selected child across a refresh, and falls back to the first when it disappears', async () => {
+      jest.useFakeTimers();
+      try {
+        const call = jest
+          .fn()
+          .mockResolvedValueOnce(makeCoordination({ children: two() }))
+          .mockResolvedValueOnce(
+            makeCoordination({ children: two({ state: 'seen', latest: makeStatement() }) }),
+          )
+          .mockResolvedValue(makeCoordination({ children: [makeChild()] }));
+        render(<CoordinationDashboard call={call} outingId="o" />);
+        await screen.findByTestId('child-c1');
+        await userEvent.click(screen.getByTestId('pill-c2'), {
+          advanceTimers: jest.advanceTimersByTime,
+        });
+        expect(screen.getByTestId('child-c2')).toBeInTheDocument();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(5500);
+        });
+        expect(screen.getByTestId('child-c2')).toBeInTheDocument();
+        expect(screen.getByTestId('pill-c1')).toHaveTextContent('Sam can see them');
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(5500);
+        });
+        expect(screen.getByTestId('child-c1')).toBeInTheDocument();
+        expect(screen.queryByTestId('pill-c2')).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('closed questions stay collapsed below the panel', async () => {
+      setup(
+        makeCoordination({
+          children: [makeChild()],
+          questions: [
+            makeQuestion({
+              id: 'closed',
+              status: 'resolved',
+              timeline: [
+                {
+                  kind: 'closed',
+                  at: minsAgo(1),
+                  by: { participantId: 'p-me', displayName: 'Priya', left: false },
+                  outcome: 'resolved',
+                  sortedWith: 'Sam',
+                },
+              ],
+            }),
+          ],
+        }),
+      );
+      const closed = await screen.findByTestId('question-closed');
+      expect(closed).toHaveTextContent('Sorted: with Sam');
+      expect(within(closed).getByRole('button', { name: 'Timeline' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+  });
+
   it('rendered text passes BANNED_COPY', async () => {
     setup(makeCoordination({ children: [makeChild()], questions: [makeQuestion()] }));
+    const heading = await screen.findByRole('heading', { name: 'Right now' });
+    expect(heading.closest('section')?.textContent).not.toMatch(BANNED_COPY);
+  });
+});
+
+describe('CoordinationDashboard alerts and connectivity', () => {
+  const follows = (a: Element, b: Element) =>
+    !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const closedAlert = () =>
+    makeAlert({
+      id: 'old',
+      status: 'mistaken',
+      closedAt: minsAgo(1),
+      timeline: [],
+    });
+
+  it('orders: banner, waiting list, open alerts, open questions, children, closed alerts, closed questions', async () => {
+    let data = makeCoordination({
+      alertsEnabled: true,
+      children: [makeChild()],
+      alerts: [makeAlert({ id: 'open', childId: 'c2', childName: 'Leo' }), closedAlert()],
+      questions: [
+        makeQuestion({ id: 'oq' }),
+        makeQuestion({
+          id: 'cq',
+          status: 'unresolved',
+          timeline: [
+            {
+              kind: 'closed',
+              at: minsAgo(1),
+              by: { participantId: 'p-me', displayName: 'Priya', left: false },
+              outcome: 'unresolved',
+              sortedWith: null,
+            },
+          ],
+        }),
+      ],
+    });
+    const call = jest.fn(async (_p: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('offline');
+      return data;
+    });
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('child-c1');
+    // Put something on the waiting list and go offline so the banner and list both show.
+    await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Waiting to send (1)');
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    const banner = await screen.findByText(/You're offline\./);
+    const list = screen.getByText('Waiting to send (1)');
+    const parts = [
+      banner,
+      list,
+      screen.getByTestId('alert-open'),
+      screen.getByTestId('question-oq'),
+      screen.getByTestId('child-c1'),
+      screen.getByTestId('alert-old'),
+      screen.getByTestId('question-cq'),
+    ];
+    for (let i = 0; i < parts.length - 1; i++) {
+      expect(follows(parts[i]!, parts[i + 1]!)).toBe(true);
+    }
+    data = makeCoordination();
+  });
+
+  it('prefixes the page title while an alert is open and restores it', async () => {
+    document.title = 'Pool day';
+    const data = makeCoordination({ alerts: [makeAlert()], children: [makeChild()] });
+    const call = jest.fn().mockResolvedValue(data);
+    const { unmount } = render(<CoordinationDashboard call={call} outingId="o" />);
+    await screen.findByTestId('alert-al1');
+    expect(document.title).toBe('Urgent alert · Pool day');
+    unmount();
+    expect(document.title).toBe('Pool day');
+  });
+
+  it('restores the title once the alert closes', async () => {
+    document.title = 'Pool day';
+    let data = makeCoordination({ alerts: [makeAlert()], children: [makeChild()] });
+    const call = jest.fn(async () => data);
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('alert-al1');
+    expect(document.title).toBe('Urgent alert · Pool day');
+    data = makeCoordination({
+      alerts: [makeAlert({ status: 'unresolved', closedAt: minsAgo(0) })],
+      children: [makeChild()],
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(document.title).toBe('Pool day'));
+  });
+
+  it('announces a newly seen open alert once, in a role="alert" region', async () => {
+    let data = makeCoordination({ children: [makeChild()] });
+    const call = jest.fn(async () => data);
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('child-c1');
+    expect(document.querySelector('p[role="alert"]')).toBeNull();
+    data = makeCoordination({ children: [makeChild()], alerts: [makeAlert()] });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await screen.findByTestId('alert-al1');
+    await waitFor(() =>
+      expect(document.querySelector('p[role="alert"]')).toHaveTextContent('Urgent alert: Mia.'),
+    );
+    // A second alert is announced alone: the first is not announced again.
+    data = makeCoordination({
+      children: [makeChild()],
+      alerts: [makeAlert(), makeAlert({ id: 'al2', childId: 'c2', childName: 'Leo' })],
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() =>
+      expect(document.querySelector('p[role="alert"]')?.textContent).toBe('Urgent alert: Leo.'),
+    );
+  });
+
+  it('announces a new alert again even when its text matches the last announcement', async () => {
+    let data = makeCoordination({ children: [makeChild()], alerts: [makeAlert()] });
+    const call = jest.fn(async () => data);
+    render(<CoordinationDashboard call={call as never} outingId="o" />);
+    await screen.findByTestId('alert-al1');
+    await waitFor(() => expect(document.querySelector('p[role="alert"]')).not.toBeNull());
+    const first = document.querySelector('p[role="alert"]');
+    data = makeCoordination({
+      children: [makeChild()],
+      alerts: [makeAlert({ status: 'mistaken', closedAt: minsAgo(0) })],
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await screen.findByTestId('alert-al1');
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: /Earlier alerts/ })).not.toBeNull(),
+    );
+    data = makeCoordination({
+      children: [makeChild()],
+      alerts: [makeAlert({ id: 'al2' }), makeAlert({ status: 'mistaken', closedAt: minsAgo(0) })],
+    });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await screen.findByTestId('alert-al2');
+    await waitFor(() => expect(document.querySelector('p[role="alert"]')).not.toBe(first));
+    expect(document.querySelector('p[role="alert"]')).toHaveTextContent('Urgent alert: Mia.');
+  });
+
+  it('the offline banner shows at once, and going online reads again', async () => {
+    const data = makeCoordination({ children: [makeChild()] });
+    const call = jest.fn().mockResolvedValue(data);
+    render(<CoordinationDashboard call={call} outingId="o" />);
+    await screen.findByTestId('child-c1');
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    expect(screen.getByText(/You're offline\. Last updated \d/)).toBeInTheDocument();
+    const before = call.mock.calls.length;
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(call.mock.calls.length).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByText(/You're offline/)).toBeNull());
+  });
+
+  it('"Go to the urgent alert" scrolls to the alert card', async () => {
+    const scroll = jest.fn();
+    Element.prototype.scrollIntoView = scroll;
+    setup(
+      makeCoordination({
+        alertsEnabled: true,
+        children: [makeChild({ openAlertId: 'al1' })],
+        alerts: [makeAlert()],
+      }),
+    );
+    await screen.findByTestId('child-c1');
+    scroll.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Go to the urgent alert' }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(document.getElementById('alert-al1'));
+    const heading = screen.getByRole('heading', { name: 'Urgent alert: Mia' });
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(heading).toHaveFocus();
+  });
+
+  it('shows the Urgent alert row only when alerts are on and the child has no open alert', async () => {
+    setup(makeCoordination({ alertsEnabled: true, children: [makeChild()] }));
+    expect(await screen.findByRole('button', { name: 'Urgent alert' })).toBeInTheDocument();
+  });
+
+  it('ended boards stack the panels with no pills, closed alerts collapsed and no raise row', async () => {
+    setup(
+      makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        alertsEnabled: true,
+        children: [makeChild(), makeChild({ id: 'c2', name: 'Leo' })],
+        alerts: [closedAlert()],
+      }),
+    );
+    await screen.findByTestId('child-c1');
+    expect(screen.queryByTestId('pill-c1')).toBeNull();
+    expect(screen.getByTestId('child-c2')).toBeInTheDocument();
+    expect(screen.getByText('Closed: raised by mistake')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByRole('button', { name: 'Urgent alert' })).toBeNull();
+  });
+
+  it('with no alert open the layout has no alert parts', async () => {
+    const { container } = render(
+      <CoordinationDashboard
+        call={jest.fn().mockResolvedValue(makeCoordination({ children: [makeChild()] }))}
+        outingId="o"
+      />,
+    );
+    await screen.findByTestId('child-c1');
+    expect(container.querySelector('[aria-label="Urgent alerts"]')).toBeNull();
+    expect(screen.queryByText(/Waiting to send/)).toBeNull();
+    expect(document.title).not.toMatch(/Urgent alert/);
+  });
+
+  it('alert copy passes BANNED_COPY', async () => {
+    setup(
+      makeCoordination({
+        alertsEnabled: true,
+        children: [makeChild({ openAlertId: 'al1' })],
+        alerts: [makeAlert({ note: 'Red hat' }), closedAlert()],
+      }),
+    );
     const heading = await screen.findByRole('heading', { name: 'Right now' });
     expect(heading.closest('section')?.textContent).not.toMatch(BANNED_COPY);
   });

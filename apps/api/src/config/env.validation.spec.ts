@@ -1,3 +1,4 @@
+import configuration from './configuration';
 import { validateEnv } from './env.validation';
 
 const DSN = 'https://publickey@o0.ingest.us.sentry.io/0';
@@ -227,6 +228,58 @@ describe('validateEnv', () => {
       expect(() =>
         validateEnv({ APP_ENV: 'production', ORGANIZER_APP_ENABLED: 'true', ...stripeOk }),
       ).toThrow(/not allowed in production/);
+    });
+
+    describe('URGENT_ALERTS_ENABLED', () => {
+      it('refuses true in production', () => {
+        expect(() =>
+          validateEnv({ APP_ENV: 'production', URGENT_ALERTS_ENABLED: 'true', ...stripeOk }),
+        ).toThrow('URGENT_ALERTS_ENABLED=true is not allowed in production');
+      });
+
+      it('accepts false in production and any value on staging and local', () => {
+        expect(() =>
+          validateEnv({
+            APP_ENV: 'production',
+            URGENT_ALERTS_ENABLED: 'false',
+            ...DEPLOY_EXTRAS,
+            ...stripeOk,
+          }),
+        ).not.toThrow();
+        expect(() =>
+          validateEnv({
+            APP_ENV: 'staging',
+            URGENT_ALERTS_ENABLED: 'false',
+            ...DEPLOY_EXTRAS,
+          }),
+        ).not.toThrow();
+        expect(() =>
+          validateEnv({ APP_ENV: 'local', URGENT_ALERTS_ENABLED: 'true' }),
+        ).not.toThrow();
+      });
+
+      const configFor = (env: Record<string, string>) => {
+        const saved = { ...process.env };
+        try {
+          delete process.env.URGENT_ALERTS_ENABLED;
+          delete process.env.APP_ENV;
+          Object.assign(process.env, env);
+          return (configuration() as { urgentAlertsEnabled: boolean }).urgentAlertsEnabled;
+        } finally {
+          process.env = saved;
+        }
+      };
+
+      it('defaults on for local and staging, off for production', () => {
+        expect(configFor({})).toBe(true);
+        expect(configFor({ APP_ENV: 'local' })).toBe(true);
+        expect(configFor({ APP_ENV: 'staging' })).toBe(true);
+        expect(configFor({ APP_ENV: 'production' })).toBe(false);
+      });
+
+      it('honours an explicit false on staging', () => {
+        expect(configFor({ APP_ENV: 'staging', URGENT_ALERTS_ENABLED: 'false' })).toBe(false);
+      });
     });
 
     it('allows fake payments only locally', () => {

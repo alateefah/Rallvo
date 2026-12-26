@@ -1,6 +1,21 @@
-import type { ChildStatus, StatementView, TimelineEntry, QuestionView } from '@rallvo/shared';
+import type {
+  AlertPerson,
+  AlertResponseView,
+  ChildStatus,
+  StatementView,
+  TimelineEntry,
+  QuestionView,
+} from '@rallvo/shared';
 import { BANNED_COPY } from './demo/copy-rules';
+import { formatClock } from './whereabouts';
 import {
+  ALERT_RESPONSE_LABELS,
+  URGENT_HELP,
+  alertCountsLine,
+  alertOutcomeLine,
+  alertPersonLine,
+  lastSeenLine,
+  notificationLabel,
   REPLY_LABELS,
   REPORT_LABELS,
   badgeStatement,
@@ -45,6 +60,7 @@ function child(over: Partial<ChildStatus> = {}): ChildStatus {
     othersMore: 0,
     recent: [],
     openQuestionId: null,
+    openAlertId: null,
     viewerCanEndClaim: false,
     ...over,
   };
@@ -419,5 +435,127 @@ describe('banned copy', () => {
       }
     }
     for (const text of outputs) expect(text).not.toMatch(BANNED_COPY);
+  });
+});
+
+describe('alert copy', () => {
+  const person = (over: Partial<AlertPerson> = {}): AlertPerson => ({
+    by: SAM,
+    latest: null,
+    notification: null,
+    ...over,
+  });
+  const response = (over: Partial<AlertResponseView> = {}): AlertResponseView => ({
+    id: 'r1',
+    by: SAM,
+    kind: 'checking',
+    place: null,
+    observedAt: null,
+    note: null,
+    at: minsAgo(2),
+    receivedAt: minsAgo(2),
+    late: false,
+    ...over,
+  });
+
+  it('response labels', () => {
+    expect(ALERT_RESPONSE_LABELS).toEqual({
+      acknowledge: 'Acknowledge',
+      checking: "I'm checking",
+      can_see: 'I can see them now',
+      saw_earlier: 'I saw them earlier',
+      with_child: "I'm with them",
+      staff_contacted: 'I told venue staff',
+    });
+  });
+
+  it('counts and outcomes', () => {
+    expect(alertCountsLine({ respondedCount: 2, askedCount: 5 })).toBe('2 of 5 responded');
+    expect(alertOutcomeLine({ status: 'reunited', reunitedWith: 'Sam' })).toBe(
+      'Reunited: with Sam',
+    );
+    expect(alertOutcomeLine({ status: 'mistaken', reunitedWith: null })).toBe(
+      'Closed: raised by mistake',
+    );
+    expect(alertOutcomeLine({ status: 'unresolved', reunitedWith: null })).toBe(
+      'Closed without resolving',
+    );
+  });
+
+  it('person lines', () => {
+    expect(alertPersonLine(person(), 'p-me', NOW)).toBe('Sam: No response yet');
+    expect(alertPersonLine(person({ latest: response() }), 'p-me', NOW)).toBe(
+      "Sam: I'm checking · 2 min ago",
+    );
+    expect(alertPersonLine(person({ latest: response() }), 'p-sam', NOW)).toBe(
+      "You: I'm checking · 2 min ago",
+    );
+    expect(
+      alertPersonLine(
+        person({ latest: response({ kind: 'can_see', place: 'by the steps' }) }),
+        'p-me',
+        NOW,
+      ),
+    ).toBe('Sam: I can see them now, by the steps · 2 min ago');
+    expect(
+      alertPersonLine(
+        person({
+          by: { ...SAM, left: true },
+          latest: response({ kind: 'staff_contacted', note: 'lifeguard at the wave pool' }),
+        }),
+        'p-me',
+        NOW,
+      ),
+    ).toBe(
+      'Sam (left the group) says they told venue staff (lifeguard at the wave pool) · 2 min ago',
+    );
+  });
+
+  it('notification labels, never seen or read', () => {
+    const at = minsAgo(5);
+    const clock = formatClock(Date.parse(at));
+    expect(notificationLabel('device', at)).toBe(`Reached their device ${clock}`);
+    expect(notificationLabel('sent', at)).toBe(`Notification sent ${clock}`);
+    expect(notificationLabel('pending', null)).toBe('Sending…');
+    expect(notificationLabel('failed', null)).toBe("Notification didn't go through");
+    expect(notificationLabel('not_set_up', null)).toBe('Notifications not set up');
+  });
+
+  it('last seen', () => {
+    expect(lastSeenLine(null, NOW)).toBe('No reports yet');
+    const seen = { kind: 'can_see' as const, place: 'by the steps', at: minsAgo(4), by: SAM };
+    expect(lastSeenLine(seen, NOW)).toBe(
+      'Last reported: Sam could see them, by the steps · 4 min ago',
+    );
+    expect(lastSeenLine({ ...seen, at: minsAgo(20) }, NOW)).toBe(
+      'Last reported: Sam could see them, by the steps · 20 min ago · Out of date',
+    );
+  });
+
+  it('guidance text is exact', () => {
+    expect(URGENT_HELP).toBe(
+      "If a child is missing or in danger, tell a lifeguard, venue or security staff, or call 911 now. Don't wait for replies here. Rallvo doesn't contact anyone for you.",
+    );
+  });
+
+  it('no alert copy matches BANNED_COPY', () => {
+    const outputs = [
+      ...Object.values(ALERT_RESPONSE_LABELS),
+      URGENT_HELP,
+      alertCountsLine({ respondedCount: 0, askedCount: 3 }),
+      alertOutcomeLine({ status: 'reunited', reunitedWith: 'Sam' }),
+      alertOutcomeLine({ status: 'mistaken', reunitedWith: null }),
+      alertOutcomeLine({ status: 'unresolved', reunitedWith: null }),
+      lastSeenLine(null, NOW),
+      lastSeenLine({ kind: 'saw_earlier', place: null, at: minsAgo(30), by: SAM }, NOW),
+      alertPersonLine(person(), 'p-me', NOW),
+      ...(['device', 'sent', 'pending', 'failed', 'not_set_up'] as const).map((s) =>
+        notificationLabel(s, minsAgo(1)),
+      ),
+    ];
+    for (const text of outputs) {
+      expect(text).not.toMatch(BANNED_COPY);
+      expect(text).not.toMatch(/\b(seen by|read)\b/i);
+    }
   });
 });

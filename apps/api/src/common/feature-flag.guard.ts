@@ -13,3 +13,16 @@ export class OrganizerAppEnabledGuard implements CanActivate {
     return true;
   }
 }
+
+/** Hides the urgent-alert routes (404) while URGENT_ALERTS_ENABLED is off. */
+@Injectable()
+export class UrgentAlertsEnabledGuard implements CanActivate {
+  constructor(private readonly config: ConfigService) {}
+
+  canActivate(): boolean {
+    if (this.config.get<boolean>('urgentAlertsEnabled') !== true) {
+      throw new NotFoundException();
+    }
+    return true;
+  }
+}

@@ -14,9 +14,10 @@ import { InlineConfirm } from '@/components/organizer/group/inline-confirm';
 import { InviteLinkCard } from '@/components/organizer/group/invite-link-card';
 import { RequestsList } from '@/components/organizer/group/requests-list';
 import { Badge } from '@/components/ui/badge';
+import { Fold } from '@/components/ui/fold';
 import { ApiError, apiFetch } from '@/lib/api';
 import type { ApiCall } from '@/lib/group-api';
-import { formatDateTime, timeZoneLabel } from '@/lib/outing-format';
+import { formatRange, timeZoneLabel } from '@/lib/outing-format';
 
 /**
  * A co-organizer's calls. A guest has no organizer session, so a 401 must not read as
@@ -60,6 +61,7 @@ export function GuestGroup({
   if (!outing) return null;
   const adults = data.adults ?? [];
   const children = data.children ?? [];
+  const adultCount = adults.length + 1; // the organizer is in the group too
   const props = manage
     ? { outingId, group: manage, call: guestCall, onChanged: onManageChanged }
     : null;
@@ -74,12 +76,14 @@ export function GuestGroup({
           {outing.name}
         </h1>
         <p className="font-home-mono text-[13px] text-slate">
-          {formatDateTime(outing.startsAt, outing.timeZone)} to{' '}
-          {formatDateTime(outing.endsAt, outing.timeZone)} ({timeZoneLabel(outing.timeZone)})
+          {formatRange(outing.startsAt, outing.endsAt, outing.timeZone)} ·{' '}
+          {timeZoneLabel(outing.timeZone)}
         </p>
       </section>
 
-      {/* Right after the outing title (h1 first), above the rest of the group. */}
+      {props && <RequestsList {...props} />}
+
+      {/* Right after the outing title (h1 first). */}
       <CoordinationDashboard call={apiFetch} outingId={outingId} hideWhenClosed />
 
       {data.notifications && (
@@ -88,90 +92,99 @@ export function GuestGroup({
           outingId={outingId}
           self={data.notifications}
           onChanged={onRefresh}
+          fold
         />
       )}
 
-      {props ? (
-        <>
-          <InviteLinkCard {...props} />
-          <RequestsList {...props} />
-          <AdultsList
-            {...props}
-            selfId={data.me.memberId}
-            youLabel={`${data.organizerName} (organizer)`}
-          />
-        </>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <h2 className={SUBSECTION_TITLE}>Adults</h2>
-          <ul className="flex flex-col border-t border-rule">
-            <li className="border-b border-rule py-3 text-[15px] text-ink">
-              {data.organizerName} (organizer)
-            </li>
-            {adults.map((adult) => (
-              <li
-                key={adult.id}
-                className="flex flex-wrap items-center gap-2 border-b border-rule py-3 text-[15px] text-ink"
-              >
-                <span className="break-words">{adult.displayName}</span>
-                {adult.id === data.me.memberId && <Badge variant="neutral">You</Badge>}
-                {adult.role === 'co_organizer' && <Badge variant="neutral">Co-organizer</Badge>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        <h2 className={SUBSECTION_TITLE}>Children</h2>
-        {children.length === 0 ? (
-          <p className="text-sm text-slate">No children added yet.</p>
-        ) : (
-          <ul className="flex flex-col border-t border-rule">
-            {children.map((child) => (
-              <li
-                key={child.id}
-                className="flex flex-wrap items-center gap-2 border-b border-rule py-3"
-              >
-                <span className="break-words font-home-display text-lg font-light text-ink">
-                  {child.name}
-                </span>
-                {child.ageRange && (
-                  <span className="rounded bg-teal-tint px-2 py-0.5 font-home-mono text-[13px] text-teal-deep">
-                    {AGE_RANGES.find((r) => r.value === child.ageRange)?.label}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {leaveError && (
-        <Notice role="alert" className="font-medium">
-          {leaveError}
-        </Notice>
-      )}
-      {confirming ? (
-        <InlineConfirm
-          question="Leave this group?"
-          confirmLabel="Leave"
-          cancelLabel="Stay"
-          pending={leaving}
-          onConfirm={onLeave}
-          returnFocusId="leave-group"
-          onCancel={() => setConfirming(false)}
-        />
-      ) : (
-        <GalleryButton
-          id="leave-group"
-          variant="quiet"
-          className="self-start"
-          onClick={() => setConfirming(true)}
+      <section aria-label="Group">
+        <Fold
+          title="Group"
+          headingId="group-title"
+          summary={`${adultCount} ${adultCount === 1 ? 'adult' : 'adults'} · ${children.length} ${children.length === 1 ? 'child' : 'children'}${props ? ' · invite link' : ''}`}
+          defaultOpen={children.length === 0}
         >
-          Leave group
-        </GalleryButton>
-      )}
+          {props ? (
+            <>
+              <InviteLinkCard {...props} />
+              <AdultsList
+                {...props}
+                selfId={data.me.memberId}
+                youLabel={`${data.organizerName} (organizer)`}
+              />
+            </>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <h3 className={SUBSECTION_TITLE}>Adults</h3>
+              <ul className="flex flex-col border-t border-rule">
+                <li className="border-b border-rule py-3 text-[15px] text-ink">
+                  {data.organizerName} (organizer)
+                </li>
+                {adults.map((adult) => (
+                  <li
+                    key={adult.id}
+                    className="flex flex-wrap items-center gap-2 border-b border-rule py-3 text-[15px] text-ink"
+                  >
+                    <span className="break-words">{adult.displayName}</span>
+                    {adult.id === data.me.memberId && <Badge variant="neutral">You</Badge>}
+                    {adult.role === 'co_organizer' && <Badge variant="neutral">Co-organizer</Badge>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3">
+            <h3 className={SUBSECTION_TITLE}>Children</h3>
+            {children.length === 0 ? (
+              <p className="text-sm text-slate">No children added yet.</p>
+            ) : (
+              <ul className="flex flex-col border-t border-rule">
+                {children.map((child) => (
+                  <li
+                    key={child.id}
+                    className="flex flex-wrap items-center gap-2 border-b border-rule py-3"
+                  >
+                    <span className="break-words font-home-display text-lg font-light text-ink">
+                      {child.name}
+                    </span>
+                    {child.ageRange && (
+                      <span className="rounded bg-teal-tint px-2 py-0.5 font-home-mono text-[13px] text-teal-deep">
+                        {AGE_RANGES.find((r) => r.value === child.ageRange)?.label}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {leaveError && (
+            <Notice role="alert" className="font-medium">
+              {leaveError}
+            </Notice>
+          )}
+          {confirming ? (
+            <InlineConfirm
+              question="Leave this group?"
+              confirmLabel="Leave"
+              cancelLabel="Stay"
+              pending={leaving}
+              onConfirm={onLeave}
+              returnFocusId="leave-group"
+              onCancel={() => setConfirming(false)}
+            />
+          ) : (
+            <GalleryButton
+              id="leave-group"
+              variant="quiet"
+              className="self-start"
+              onClick={() => setConfirming(true)}
+            >
+              Leave group
+            </GalleryButton>
+          )}
+        </Fold>
+      </section>
     </div>
   );
 }

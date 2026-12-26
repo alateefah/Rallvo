@@ -10,6 +10,7 @@ import type { GroupActor } from './dto/group-actor.dto';
 import type { CreateChildDto } from './dto/create-child.dto';
 import type { UpdateChildDto } from './dto/update-child.dto';
 import {
+  childHasOpenAlert,
   childLimit,
   groupClosed,
   guardianConfirmationRequired,
@@ -74,6 +75,15 @@ export class ChildrenService {
 
   remove(organizerId: string, outingId: string, childId: string): Promise<GroupResponse> {
     return this.write(organizerId, outingId, async (tx) => {
+      // The open-alert check applies only while urgent alerts are on; with the flag off nothing
+      // can close an alert, so it must not block removal.
+      if (this.config.get<boolean>('urgentAlertsEnabled') === true) {
+        const open = await tx.urgentAlert.findFirst({
+          where: { childId, outingId, closedAt: null },
+          select: { id: true },
+        });
+        if (open) throw childHasOpenAlert();
+      }
       const { count } = await tx.child.deleteMany({ where: { id: childId, outingId } });
       if (count === 0) throw new NotFoundException();
       this.logger.log({ event: 'child.removed', outingId, childId });

@@ -14,7 +14,7 @@ describe('ReportSheet', () => {
     );
     const input = screen.getByLabelText('Where? (optional)');
     expect(input).toHaveAttribute('maxlength', '60');
-    expect(screen.queryByRole('group', { name: 'About when?' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Roughly when?' })).toBeNull();
     await userEvent.type(input, '  by the steps ');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onSend.mock.calls[0][0]).toEqual({ place: 'by the steps' });
@@ -22,7 +22,7 @@ describe('ReportSheet', () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it('saw-earlier variant: About when? radios, Not sure by default, sends the chosen minutes', async () => {
+  it('saw-earlier variant: Roughly when? radios, Not sure by default, sends the chosen minutes', async () => {
     const onSend = jest.fn().mockResolvedValue(undefined);
     render(
       <ReportSheet variant="saw_earlier" heading="Saw" onSend={onSend} onCancel={jest.fn()} />,
@@ -42,6 +42,26 @@ describe('ReportSheet', () => {
     await userEvent.click(screen.getByRole('radio', { name: '1 hour ago' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onSend.mock.calls[1][0]).toEqual({ observedMinutesAgo: 60 });
+  });
+
+  it('staff variant: optional who-or-where note limited to 60, sent as the note', async () => {
+    const onSend = jest.fn().mockResolvedValue(undefined);
+    render(<ReportSheet variant="staff" heading="Staff" onSend={onSend} onCancel={jest.fn()} />);
+    const input = screen.getByLabelText('Who or where? (optional)');
+    expect(input).toHaveAttribute('maxlength', '60');
+    await userEvent.type(input, ' lifeguard ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend.mock.calls[0][0]).toEqual({ note: 'lifeguard' });
+  });
+
+  it('urgent: a kept failure shows the guidance and Try again', async () => {
+    const onSend = jest.fn().mockRejectedValue(new TypeError('network'));
+    render(
+      <ReportSheet variant="place" heading="Where" urgent onSend={onSend} onCancel={jest.fn()} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not sent.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('question variant: optional question text limited to 140', async () => {

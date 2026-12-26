@@ -12,6 +12,11 @@ export const groupClosed = () =>
     message: 'Group setup is closed for this outing.',
     code: 'group_closed',
   });
+export const childHasOpenAlert = () =>
+  new ConflictException({
+    message: 'This child has an urgent alert open. Close the alert first.',
+    code: 'child_has_open_alert',
+  });
 export const groupFull = () =>
   new ConflictException({ message: 'This group is full.', code: 'group_full' });
 export const tooManyRequests = () =>

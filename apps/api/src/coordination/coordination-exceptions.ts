@@ -25,6 +25,11 @@ export const cannotClose = () =>
     message: "You can't close this question.",
     code: 'cannot_close',
   });
+export const cannotCloseAlert = () =>
+  new ForbiddenException({
+    message: "You can't close this alert.",
+    code: 'cannot_close',
+  });
 export const tooManyQuestions = () =>
   new HttpException(
     { message: 'Too many questions. Try again soon.', code: 'too_many_questions' },
@@ -44,3 +49,15 @@ export const tooManyActions = () =>
     { message: 'Too many actions. Try again in a moment.', code: 'too_many_actions' },
     HttpStatus.TOO_MANY_REQUESTS,
   );
+export const tooManyAlerts = () =>
+  new HttpException(
+    { message: 'Too many urgent alerts. Try again soon.', code: 'too_many_alerts' },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+export const alertClosed = () =>
+  new ConflictException({ message: 'This alert is already closed.', code: 'alert_closed' });
+export const notReunitedYet = () =>
+  new ConflictException({
+    message: "Tap I'm with them when the child is with you.",
+    code: 'not_reunited_yet',
+  });

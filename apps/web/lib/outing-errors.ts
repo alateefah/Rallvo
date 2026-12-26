@@ -132,6 +132,8 @@ export function groupErrorMessage(error: unknown): string {
       return 'Choose yourself or an approved adult as the guardian, then save again.';
     case 'child_limit':
       return "You've reached the limit of children for this outing. Remove one you no longer need, then try again.";
+    case 'child_has_open_alert':
+      return 'This child has an urgent alert open. Close the alert first.';
     case 'invalid_name':
       return 'Use 1 to 40 characters.';
     case 'guardian_confirmation_required':

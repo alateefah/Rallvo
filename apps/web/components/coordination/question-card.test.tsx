@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ApiError } from '@/lib/api';
+import { URGENT_HELP } from '@/lib/coordination';
 import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import {
   ME,
@@ -18,11 +20,18 @@ const renderCard = (q = makeQuestion(), ctx = makeCtx(), focused = false) =>
       <QuestionCard question={q} ctx={ctx} focused={focused} />
     </ul>,
   );
+/** Taps Reply (or Open for the asker) so the question's rows show. */
+const expand = async (name = 'Open') =>
+  userEvent.click(screen.getByRole('button', { name, expanded: false }));
 
 describe('QuestionCard', () => {
-  it('shows the summary, the quoted question and the six reply buttons', () => {
-    renderCard(makeQuestion({ text: 'At the pool?' }));
-    expect(screen.getByText('Where is Mia? · asked by Priya · 0 of 2 replied')).toBeInTheDocument();
+  it('is compact: summary, quote and Reply; the rows show after tapping Reply', async () => {
+    renderCard(makeQuestion({ text: 'At the pool?', askedBy: SAM }));
+    expect(screen.queryByRole('button', { name: 'Checking' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reply' })).toHaveAttribute('aria-expanded', 'false');
+    await expand('Reply');
+    expect(screen.getByRole('button', { name: 'Reply' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Where is Mia? · asked by Sam · 0 of 2 replied')).toBeInTheDocument();
     expect(screen.getByText('At the pool?').tagName).toBe('BLOCKQUOTE');
     for (const name of [
       'With me now',
@@ -36,7 +45,14 @@ describe('QuestionCard', () => {
     }
   });
 
-  it('asked list: "No reply yet" in italics (never "No"), or the latest reply', () => {
+  it('the asker sees Open instead of Reply', async () => {
+    renderCard(makeQuestion({ askedBy: ME }));
+    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
+    await expand('Open');
+    expect(screen.getByRole('button', { name: 'Mark as sorted' })).toBeInTheDocument();
+  });
+
+  it('asked list: "No reply yet" in italics (never "No"), or the latest reply', async () => {
     renderCard(
       makeQuestion({
         asked: [
@@ -48,6 +64,7 @@ describe('QuestionCard', () => {
         ],
       }),
     );
+    await expand();
     const none = screen.getByText('No reply yet');
     expect(none.tagName).toBe('EM');
     expect(none).toHaveClass('text-slate');
@@ -55,8 +72,9 @@ describe('QuestionCard', () => {
     expect(screen.getByText(/Sam isn't with Mia/)).toBeInTheDocument();
   });
 
-  it('Mark as sorted is disabled with the hint when nobody has said they are with the child', () => {
+  it('Mark as sorted is disabled with the hint when nobody has said they are with the child', async () => {
     renderCard(makeQuestion({ canMarkSorted: false }));
+    await expand();
     const button = screen.getByRole('button', { name: 'Mark as sorted' });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('Someone needs to tap With me now first.');
@@ -67,22 +85,26 @@ describe('QuestionCard', () => {
     const call = jest.fn().mockResolvedValue(response);
     const ctx = makeCtx({ call });
     renderCard(makeQuestion(), ctx);
+    await expand();
     await userEvent.click(screen.getByRole('button', { name: 'Mark as sorted' }));
     expect(call.mock.calls[0][0]).toBe('/outings/out-1/coordination/questions/q1/close');
     expect(JSON.parse(call.mock.calls[0][1].body).outcome).toBe('resolved');
     expect(ctx.apply).toHaveBeenCalledWith(response, expect.any(String));
   });
 
-  it('Remind: hidden when nobody is remindable or no reminders are left', () => {
+  it('Remind: hidden when nobody is remindable or no reminders are left', async () => {
     const { unmount } = renderCard(makeQuestion({ remindableCount: 0 }));
+    await expand();
     expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull();
     unmount();
     renderCard(makeQuestion({ remindersLeft: 0 }));
+    await expand();
     expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull();
   });
 
-  it('Remind: disabled with the wait while remindRetryAfterSeconds is set', () => {
+  it('Remind: disabled with the wait while remindRetryAfterSeconds is set', async () => {
     renderCard(makeQuestion({ remindRetryAfterSeconds: 50 }));
+    await expand();
     const button = screen.getByRole('button', { name: "Remind the 2 who haven't replied" });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription('You can remind again in 1 min');
@@ -91,16 +113,19 @@ describe('QuestionCard', () => {
   it('Remind: enabled and posts a reminder', async () => {
     const call = jest.fn().mockResolvedValue(makeCoordination());
     renderCard(makeQuestion(), makeCtx({ call }));
+    await expand();
     await userEvent.click(screen.getByRole('button', { name: "Remind the 2 who haven't replied" }));
     expect(call.mock.calls[0][0]).toBe('/outings/out-1/coordination/questions/q1/reminders');
   });
 
-  it('Close without an answer and Cancel question show only when viewerCanCancel', () => {
+  it('Close without an answer and Cancel question show only when viewerCanCancel', async () => {
     const { unmount } = renderCard(makeQuestion());
+    await expand();
     expect(screen.queryByRole('button', { name: 'Cancel question' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Close without an answer' })).toBeNull();
     unmount();
     renderCard(makeQuestion({ viewerCanCancel: true }));
+    await expand();
     expect(screen.getByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close without an answer' })).toBeInTheDocument();
   });
@@ -108,6 +133,7 @@ describe('QuestionCard', () => {
   it('a whereabouts reply asks for place and posts the reply', async () => {
     const call = jest.fn().mockResolvedValue(makeCoordination());
     renderCard(makeQuestion(), makeCtx({ call }));
+    await expand();
     await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
     await userEvent.type(screen.getByLabelText('Where? (optional)'), 'slide');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -139,8 +165,9 @@ describe('QuestionCard', () => {
     expect(screen.getByText(/asked · 6 min ago/)).toBeInTheDocument();
   });
 
-  it('the timeline toggle has aria-expanded', async () => {
+  it('the timeline row has aria-expanded', async () => {
     renderCard(makeQuestion());
+    await expand();
     const toggle = screen.getByRole('button', { name: 'Timeline' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
@@ -164,15 +191,192 @@ describe('QuestionCard', () => {
     expect(screen.queryByRole('button', { name: 'Checking' })).toBeNull();
   });
 
-  it('read-only: no action buttons on an open question', () => {
+  it('read-only: no action rows on an open question, only Timeline', async () => {
     renderCard(makeQuestion({ viewerCanCancel: true }), makeCtx({ canAct: false }));
+    await expand('Details');
+    expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mark as sorted' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Checking' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel question' })).toBeNull();
   });
 
-  it('rendered text passes BANNED_COPY', () => {
+  it('opening one reply row closes the other; one-tap replies show Sent: Checking · just now', async () => {
+    const call = jest.fn().mockResolvedValue(makeCoordination());
+    renderCard(makeQuestion(), makeCtx({ call }));
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'With me now' }));
+    await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
+    expect(screen.getByRole('button', { name: 'With me now' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Checking' }));
+    expect(JSON.parse(call.mock.calls[0][1].body)).toMatchObject({ kind: 'checking' });
+    expect(await screen.findByText('Sent: Checking · just now')).toBeInTheDocument();
+  });
+
+  it('"Sent" shows one reply at a time and clears on the next refresh', async () => {
+    const call = jest.fn().mockResolvedValue(makeCoordination());
+    const q = makeQuestion();
+    const { rerender } = render(
+      <ul>
+        <QuestionCard question={q} ctx={makeCtx({ call, reads: 0 })} focused={false} />
+      </ul>,
+    );
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Checking' }));
+    expect(await screen.findByText('Sent: Checking · just now')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Not with me|^Sent: Not with me/ }));
+    expect(await screen.findByText('Sent: Not with me · just now')).toBeInTheDocument();
+    expect(screen.queryByText('Sent: Checking · just now')).toBeNull();
+    expect(screen.getAllByText(/^Sent: /)).toHaveLength(1);
+    rerender(
+      <ul>
+        <QuestionCard question={q} ctx={makeCtx({ call, reads: 1 })} focused={false} />
+      </ul>,
+    );
+    expect(screen.queryByText(/^Sent: /)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Checking' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not with me' })).toBeInTheDocument();
+  });
+
+  it('a read-only open question says Details, not Reply', () => {
+    renderCard(makeQuestion({ askedBy: SAM }), makeCtx({ canAct: false }));
+    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
+  });
+
+  it('Make this urgent is not shown in this phase', async () => {
+    renderCard(makeQuestion({ viewerCanCancel: true }));
+    await expand();
+    expect(screen.queryByRole('button', { name: /urgent/i })).toBeNull();
+  });
+
+  it('rows are 48 px tall', async () => {
+    renderCard(makeQuestion());
+    await expand();
+    expect(screen.getByRole('button', { name: 'Checking' })).toHaveClass('min-h-12');
+  });
+
+  it('rendered text passes BANNED_COPY', async () => {
     const { container } = renderCard(makeQuestion({ text: 'At the pool?', viewerCanCancel: true }));
+    await expand();
     expect(container.textContent).not.toMatch(BANNED_COPY);
+  });
+});
+
+describe('QuestionCard urgent alert and the waiting list', () => {
+  it('Make this urgent sits after Mark as sorted when alerts are on, and opens the raise form', async () => {
+    renderCard(makeQuestion({ askedBy: SAM }), makeCtx({ alertsEnabled: true }));
+    await expand('Reply');
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names.indexOf('Make this urgent')).toBe(names.indexOf('Mark as sorted') + 1);
+    await userEvent.click(screen.getByRole('button', { name: 'Make this urgent' }));
+    expect(screen.getByTestId('urgent-help')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send urgent alert' })).toBeInTheDocument();
+  });
+
+  it('Make this urgent sends the question id', async () => {
+    const call = jest.fn().mockResolvedValue(makeCoordination());
+    renderCard(makeQuestion({ id: 'q7' }), makeCtx({ call, alertsEnabled: true }));
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Make this urgent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send urgent alert' }));
+    expect(JSON.parse(call.mock.calls[0][1].body)).toMatchObject({
+      childId: 'c1',
+      questionId: 'q7',
+    });
+  });
+
+  it('is hidden when alerts are off, when the child has an open alert, and on closed questions', async () => {
+    const { unmount } = renderCard(makeQuestion(), makeCtx());
+    await expand();
+    expect(screen.queryByRole('button', { name: 'Make this urgent' })).toBeNull();
+    unmount();
+    const second = renderCard(
+      makeQuestion(),
+      makeCtx({ alertsEnabled: true, openAlertId: () => 'al1' }),
+    );
+    await expand();
+    expect(screen.queryByRole('button', { name: 'Make this urgent' })).toBeNull();
+    second.unmount();
+    renderCard(makeQuestion({ status: 'resolved' }), makeCtx({ alertsEnabled: true }));
+    expect(screen.queryByRole('button', { name: 'Make this urgent' })).toBeNull();
+  });
+
+  it('a one-tap reply that fails without an answer is queued and does not say "Sent"', async () => {
+    const ctx = makeCtx({ call: jest.fn().mockRejectedValue(new TypeError('network')) });
+    renderCard(makeQuestion(), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Checking' }));
+    expect(ctx.enqueue).toHaveBeenCalledTimes(1);
+    expect((ctx.enqueue as jest.Mock).mock.calls[0][0]).toMatchObject({
+      kind: 'reply',
+      childId: 'c1',
+      questionId: 'q1',
+      body: { kind: 'checking' },
+    });
+    expect((ctx.enqueue as jest.Mock).mock.calls[0][0].label).toMatch(
+      /^Checking · Mia · tapped \d/,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Sent:/ })).toBeNull();
+  });
+
+  it('a reply with a place that fails is queued and the row closes', async () => {
+    const ctx = makeCtx({
+      call: jest.fn().mockRejectedValue(new ApiError(503, 'Request failed (503)')),
+    });
+    renderCard(makeQuestion(), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'I can see them' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(ctx.enqueue).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'I can see them' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('a reply about a child with an open alert is urgent and never queued', async () => {
+    const ctx = makeCtx({
+      call: jest.fn().mockRejectedValue(new TypeError('network')),
+      openAlertId: () => 'al1',
+    });
+    renderCard(makeQuestion(), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Checking' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not sent.');
+    expect(alert).toHaveTextContent(URGENT_HELP);
+    expect(ctx.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('a successful one-tap reply still shows "Sent"', async () => {
+    const ctx = makeCtx({ call: jest.fn().mockResolvedValue(makeCoordination()) });
+    renderCard(makeQuestion(), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Checking' }));
+    expect(
+      await screen.findByRole('button', { name: 'Sent: Checking · just now' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a reminder that fails shows the manual "Not sent. Try again." and is never queued', async () => {
+    const ctx = makeCtx({ call: jest.fn().mockRejectedValue(new TypeError('network')) });
+    renderCard(makeQuestion(), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: /^Remind the/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not sent. Try again.');
+    expect(ctx.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('a question close that fails shows the manual "Not sent. Try again." and is never queued', async () => {
+    const ctx = makeCtx({ call: jest.fn().mockRejectedValue(new TypeError('network')) });
+    renderCard(makeQuestion({ viewerCanCancel: true }), ctx);
+    await expand();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel question' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not sent. Try again.');
+    expect(ctx.enqueue).not.toHaveBeenCalled();
   });
 });

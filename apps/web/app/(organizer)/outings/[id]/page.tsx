@@ -10,6 +10,7 @@ import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
 import { PageBar, textLink } from '@/components/organizer/page-bar';
 import { DeleteDraft } from '@/components/organizer/delete-draft';
 import { GroupSection } from '@/components/organizer/group/group-section';
+import { Fold } from '@/components/ui/fold';
 import { PayCard } from '@/components/organizer/pay-card';
 import { ApiError } from '@/lib/api';
 import { isHeldForReview } from '@/lib/outing-state';
@@ -17,6 +18,7 @@ import {
   formatDateTime,
   formatDuration,
   formatPaymentTime,
+  formatRange,
   timeZoneLabel,
 } from '@/lib/outing-format';
 import { useAuthedApi } from '@/lib/use-authed-api';
@@ -31,6 +33,56 @@ const PAYMENT_LABEL: Record<OutingPaymentItem['status'], { text: string; classNa
   refunded: { text: 'Refunded', className: 'text-slate' },
 };
 
+function TimesCard({ outing }: { outing: OutingResponse }) {
+  return (
+    <div className={`${CARD_CLASS} flex flex-col gap-2.5 p-5 text-[15px] leading-[22px]`}>
+      <p className="flex flex-wrap justify-between gap-x-3">
+        <span className="text-muted">Starts</span>
+        <span className="font-home-mono text-ink">
+          {formatDateTime(outing.startsAt, outing.timeZone)}
+        </span>
+      </p>
+      <p className="flex flex-wrap justify-between gap-x-3">
+        <span className="text-muted">Ends</span>
+        <span className="font-home-mono text-ink">
+          {formatDateTime(outing.endsAt, outing.timeZone)}
+        </span>
+      </p>
+      <p className="text-muted">
+        {timeZoneLabel(outing.timeZone)} · {formatDuration(outing.startsAt, outing.endsAt)}
+      </p>
+      {(outing.destination || outing.venueContact) && (
+        <p className="break-words text-slate">
+          {[outing.destination, outing.venueContact].filter(Boolean).join(' · ')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PaymentHistory({ outing }: { outing: OutingResponse }) {
+  if (outing.payments.length === 0) return null;
+  return (
+    <div className="flex flex-col">
+      <h2 className="text-base font-medium text-ink">Payment history</h2>
+      {[...outing.payments].reverse().map((payment) => {
+        const label = PAYMENT_LABEL[payment.status];
+        return (
+          <div
+            key={payment.id}
+            className="flex flex-wrap justify-between gap-x-3 border-b border-rule py-3 text-sm"
+          >
+            <span className="font-home-mono">
+              {formatPaymentTime(payment.createdAt, outing.timeZone)}
+            </span>
+            <span className={`font-medium ${label.className}`}>{label.text}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function OutingPage() {
   const { id } = useParams<{ id: string }>();
   const call = useAuthedApi();
@@ -43,6 +95,9 @@ export default function OutingPage() {
     outing.status !== 'payment_pending' &&
     outing.status !== 'expired' &&
     outing.status !== 'completed';
+
+  // Paid and not ended: the calmer layout. Everything else renders as before.
+  const coordOpen = !!outing && outing.isPaid && ['scheduled', 'active'].includes(outing.status);
 
   const notFound = error instanceof ApiError && error.status === 404;
 
@@ -67,55 +122,36 @@ export default function OutingPage() {
         {outing && (
           <>
             <h1 className={`${TITLE_CLASS} break-words`}>{outing.name}</h1>
-            <OutingStatusBadge outing={outing} className="self-start" />
-            <div className={`${CARD_CLASS} flex flex-col gap-2.5 p-5 text-[15px] leading-[22px]`}>
-              <p className="flex flex-wrap justify-between gap-x-3">
-                <span className="text-muted">Starts</span>
-                <span className="font-home-mono text-ink">
-                  {formatDateTime(outing.startsAt, outing.timeZone)}
-                </span>
+            {coordOpen && (
+              <p className="font-home-mono text-[13px] text-slate">
+                {formatRange(outing.startsAt, outing.endsAt, outing.timeZone)} ·{' '}
+                {timeZoneLabel(outing.timeZone)}
               </p>
-              <p className="flex flex-wrap justify-between gap-x-3">
-                <span className="text-muted">Ends</span>
-                <span className="font-home-mono text-ink">
-                  {formatDateTime(outing.endsAt, outing.timeZone)}
-                </span>
-              </p>
-              <p className="text-muted">
-                {timeZoneLabel(outing.timeZone)} · {formatDuration(outing.startsAt, outing.endsAt)}
-              </p>
-              {(outing.destination || outing.venueContact) && (
-                <p className="break-words text-slate">
-                  {[outing.destination, outing.venueContact].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </div>
-
-            <PayCard outing={outing} onChanged={reload} />
-            <DeleteDraft outing={outing} />
-            {outing.isPaid && ['scheduled', 'active', 'completed'].includes(outing.status) && (
-              <CoordinationDashboard call={call} outingId={outing.id} />
             )}
-            <GroupSection outingId={outing.id} />
+            <OutingStatusBadge outing={outing} className="self-start" />
+            {coordOpen ? (
+              <>
+                <GroupSection outingId={outing.id} folded>
+                  <CoordinationDashboard call={call} outingId={outing.id} />
+                </GroupSection>
+                <Fold title="Outing details" summary="Times, payment" headingLevel="h2">
+                  <TimesCard outing={outing} />
+                  <PayCard outing={outing} onChanged={reload} />
+                  <PaymentHistory outing={outing} />
+                </Fold>
+              </>
+            ) : (
+              <>
+                <TimesCard outing={outing} />
 
-            {outing.payments.length > 0 && (
-              <div className="flex flex-col">
-                <h2 className="text-base font-medium text-ink">Payment history</h2>
-                {[...outing.payments].reverse().map((payment) => {
-                  const label = PAYMENT_LABEL[payment.status];
-                  return (
-                    <div
-                      key={payment.id}
-                      className="flex flex-wrap justify-between gap-x-3 border-b border-rule py-3 text-sm"
-                    >
-                      <span className="font-home-mono">
-                        {formatPaymentTime(payment.createdAt, outing.timeZone)}
-                      </span>
-                      <span className={`font-medium ${label.className}`}>{label.text}</span>
-                    </div>
-                  );
-                })}
-              </div>
+                <PayCard outing={outing} onChanged={reload} />
+                <DeleteDraft outing={outing} />
+                {outing.isPaid && ['scheduled', 'active', 'completed'].includes(outing.status) && (
+                  <CoordinationDashboard call={call} outingId={outing.id} />
+                )}
+                <GroupSection outingId={outing.id} />
+                <PaymentHistory outing={outing} />
+              </>
             )}
           </>
         )}

@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { makeOuting } from '@/testing/outing';
 import { makeCoordination } from '@/testing/coordination';
 import { makeGroup } from '@/testing/group';
@@ -65,6 +66,7 @@ describe('outing page', () => {
             othersMore: 0,
             recent: [],
             openQuestionId: null,
+            openAlertId: null,
             viewerCanEndClaim: false,
           },
         ],
@@ -144,8 +146,60 @@ describe('outing page', () => {
     first.unmount();
     ok(makeOuting({ status: 'scheduled', isPaid: true, hasEntitlement: true }));
     render(<OutingPage />);
-    await screen.findByText(/Group Pass active/);
+    await screen.findByRole('button', { name: /Outing details/ });
     expect(screen.queryByRole('button', { name: 'Delete draft' })).not.toBeInTheDocument();
+  });
+
+  describe('calmer layout while coordination is open', () => {
+    const paid = (over = {}) =>
+      okWithCoordination(
+        makeOuting({
+          status: 'active',
+          isPaid: true,
+          hasEntitlement: true,
+          payments: [
+            { id: 'p1', status: 'paid', createdAt: '2026-12-22T19:14:00.000Z', reviewReason: null },
+          ],
+          ...over,
+        }),
+      );
+
+    it('shows a compact times line, and keeps times, pay panel and payment history in a fold', async () => {
+      paid();
+      render(<OutingPage />);
+      const fold = await screen.findByRole('button', { name: /Outing details/ });
+      expect(fold).toHaveAttribute('aria-expanded', 'false');
+      expect(fold).toHaveTextContent('Times, payment');
+      expect(screen.getByText(/Toronto time$/)).toBeInTheDocument();
+      expect(screen.queryByText('Starts')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Group Pass active/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Payment history' })).not.toBeInTheDocument();
+      await userEvent.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Starts')).toBeInTheDocument();
+      expect(screen.getByText(/Group Pass active/)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Payment history' })).toBeInTheDocument();
+    });
+
+    it('orders: title, Right now, Notifications/Group folds, Outing details', async () => {
+      paid();
+      render(<OutingPage />);
+      const right = await screen.findByRole('heading', { name: 'Right now' });
+      const group = await screen.findByRole('region', { name: 'Group' });
+      const details = screen.getByRole('button', { name: /Outing details/ });
+      const follows = (a: Element, b: Element) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(follows(screen.getByRole('heading', { level: 1 }), right)).toBe(true);
+      expect(follows(right, group)).toBe(true);
+      expect(follows(group, details)).toBe(true);
+    });
+
+    it('an ended (completed) outing keeps the old layout', async () => {
+      okWithCoordination(makeOuting({ status: 'completed', isPaid: true, hasEntitlement: true }));
+      render(<OutingPage />);
+      expect(await screen.findByText(/Group Pass active/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Outing details/ })).not.toBeInTheDocument();
+    });
   });
 
   it('F4: a failed payment is "Payment didn\'t go through", not "Card declined"', async () => {
