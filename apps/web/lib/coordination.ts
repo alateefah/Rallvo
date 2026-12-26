@@ -58,7 +58,7 @@ const newest = (list: StatementView[]): StatementView | null =>
 
 /**
  * Rule 2 among the can_see / saw_earlier statements the card carries: the newest fresh one at
- * `now`; only if none is fresh, the newest one (which makes the badge out of date).
+ * `now`; only if none is fresh, the newest one (which makes the badge show the past state).
  */
 function newestSighting(child: ChildStatus, now: number): StatementView | null {
   const sightings = [child.latest, ...child.others].filter(
@@ -69,7 +69,7 @@ function newestSighting(child: ChildStatus, now: number): StatementView | null {
 
 /**
  * The child's state at `now`, re-derived from the timestamps so a claim or sighting goes
- * out of date on time even between polls or while offline. Same order as the server:
+ * past on time even between polls or while offline. Same order as the server:
  * fresh with-claims, then the newest sighting, then a lapsed with-claim.
  */
 export function displayState(child: ChildStatus, now: number): ChildState {
@@ -156,14 +156,12 @@ export function alsoStatements(
   };
 }
 
-export function tone(state: ChildState): 'with' | 'seen' | 'none' | 'stale' {
+export function tone(state: ChildState): 'with' | 'seen' | 'none' {
   switch (state) {
     case 'with':
       return 'with';
     case 'seen':
       return 'seen';
-    case 'stale':
-      return 'stale';
     default:
       return 'none';
   }
@@ -181,7 +179,7 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** When the out-of-date information was given. */
+/** When the past-state information was given. */
 function staleSince(child: ChildStatus, now: number): number | null {
   const s = badgeStatement(child, now);
   if (s) return Date.parse(s.at);
@@ -202,15 +200,33 @@ export function badgeText(child: ChildStatus, viewerId: string, now: number): st
       return `${reporter(badgeStatement(child, now), viewerId)} can see them`;
     case 'earlier':
       return `${reporter(badgeStatement(child, now), viewerId)} saw them earlier`;
-    case 'stale': {
-      const at = staleSince(child, now);
-      return at === null ? 'Out of date' : `Out of date · ${formatAgo(at, now)}`;
-    }
+    case 'stale':
+      return pastText(child, viewerId, now);
     case 'unclaimed':
       return "No one has said they're with them";
     case 'none':
       return 'No update yet';
   }
+}
+
+/**
+ * The past state: what the last statement said, in past tense, with its time, e.g.
+ * "Sam was with them · 40 min ago", "You were with them · 40 min ago", "Sam saw them · 40 min
+ * ago". When no statement is known, just the time. No label and no warning: an old update is
+ * simply old.
+ */
+export function pastText(child: ChildStatus, viewerId: string, now: number): string {
+  const at = staleSince(child, now);
+  if (at === null) return 'No update yet';
+  const ago = formatAgo(at, now);
+  const s = badgeStatement(child, now);
+  if (s?.kind === 'with_me') {
+    return `${isYou(s, viewerId) ? 'You were' : `${s.by.displayName} was`} with them · ${ago}`;
+  }
+  if (s?.kind === 'can_see' || s?.kind === 'saw_earlier') {
+    return `${reporter(s, viewerId)} saw them · ${ago}`;
+  }
+  return ago;
 }
 
 function phrase(s: StatementView, child: string, viewerId: string, now: number): string {
@@ -355,13 +371,12 @@ const LAST_SEEN_LABELS: Record<AlertLastSeen['kind'], string> = {
   saw_earlier: 'saw them earlier',
 };
 
-/** e.g. "Last reported: Sam could see them, by the steps · 4 min ago", "… · Out of date", or "No reports yet". */
+/** e.g. "Last reported: Sam could see them, by the steps · 4 min ago", or "No reports yet". */
 export function lastSeenLine(lastSeen: AlertLastSeen | null, now: number): string {
   if (!lastSeen) return 'No reports yet';
   let line = `Last reported: ${lastSeen.by.displayName} ${LAST_SEEN_LABELS[lastSeen.kind]}`;
   if (lastSeen.place) line += `, ${lastSeen.place}`;
   line += ` · ${formatAgo(Date.parse(lastSeen.at), now)}`;
-  if (!isFreshAt(lastSeen.at, now)) line += ' · Out of date';
   return line;
 }
 
@@ -369,7 +384,6 @@ const PILL_DOT: Record<ReturnType<typeof tone>, string> = {
   with: 'bg-teal',
   seen: 'bg-coral',
   none: 'bg-muted',
-  stale: 'bg-stale-border',
 };
 
 /** The colour class of the small dot on a child's pill, from the §5 state colour. */
@@ -381,8 +395,10 @@ export function pillStatus(child: ChildStatus, viewerId: string, now: number): s
   switch (displayState(child, now)) {
     case 'earlier':
       return 'Saw earlier';
-    case 'stale':
-      return 'Out of date';
+    case 'stale': {
+      const at = staleSince(child, now);
+      return at === null ? 'No update yet' : formatAgo(at, now);
+    }
     case 'unclaimed':
       return 'No one with them';
     case 'none':

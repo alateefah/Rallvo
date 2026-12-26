@@ -48,3 +48,8 @@ export const incompleteSchedule = () =>
     message: 'Send the time zone, start and end together.',
     code: 'incomplete_schedule',
   });
+export const outingNotActive = () =>
+  new ConflictException({
+    message: 'This outing is not running, so it cannot be ended.',
+    code: 'outing_not_active',
+  });

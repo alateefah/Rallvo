@@ -306,4 +306,18 @@ describe('PayCard', () => {
     });
     expect(screen.getByRole('button', { name: /^Pay C\$14.99/ })).toBeEnabled();
   });
+
+  it.each(['completed', 'expired'] as const)(
+    'a %s outing does not say it can still be edited',
+    (status) => {
+      render(
+        <PayCard
+          outing={makeOuting({ status, isPaid: true, hasEntitlement: true })}
+          onChanged={onChanged}
+        />,
+      );
+      expect(screen.getByText(/Dates are locked/)).toBeInTheDocument();
+      expect(screen.queryByText(/You can still change/)).toBeNull();
+    },
+  );
 });

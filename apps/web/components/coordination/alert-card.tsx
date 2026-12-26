@@ -119,15 +119,15 @@ export function AlertCard({ alert: a, ctx }: { alert: AlertView; ctx: Coordinati
       ),
     });
   }
-  // Closing stays available on a read-only board (the outing has ended): an open alert is never stuck.
-  if (open && ctx.canCloseAlerts) {
+  // Close rows only while the board accepts writes: closure records an open alert as unresolved.
+  if (open && ctx.canAct) {
     rows.push({
       kind: 'act',
       id: 'reunited',
       label: 'Confirm in-person reunion',
       urgent: true,
       disabled: !a.canConfirmReunion,
-      hint: a.canConfirmReunion || !ctx.canAct ? undefined : REUNION_HINT,
+      hint: a.canConfirmReunion ? undefined : REUNION_HINT,
       onAct: close('reunited', `Reunion confirmed for ${a.childName}.`),
     });
     if (a.viewerCanClose) {

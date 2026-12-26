@@ -29,6 +29,6 @@ import { ReceiptLimiter } from './receipt-limiter';
     ReceiptLimiter,
     PushReceiptsService,
   ],
-  exports: [CoordinationService],
+  exports: [CoordinationService, CoordinationPushService],
 })
 export class CoordinationModule {}

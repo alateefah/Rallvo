@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import userEvent from '@testing-library/user-event';
 
 const replace = jest.fn();
@@ -143,5 +144,20 @@ describe('JoinForm', () => {
       "Your request wasn't approved. Ask the organizer for a new link if you think this is a mistake.",
     );
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('JoinForm disclosure', () => {
+  it('tells the guest what may appear in the report and when the group is deleted', async () => {
+    fetchMock.mockResolvedValue(ok(PREVIEW));
+    render(<JoinForm />);
+    const text =
+      "What you share here, including reports about children, may appear in the organizer's end-of-outing report. Rallvo deletes the group's details 24 hours after the outing ends.";
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(text).not.toMatch(BANNED_COPY);
+    expect(screen.getByLabelText('Your name').getAttribute('aria-describedby')).toContain(
+      'join-disclosure',
+    );
+    expect(document.getElementById('join-disclosure')).toHaveTextContent(text);
   });
 });

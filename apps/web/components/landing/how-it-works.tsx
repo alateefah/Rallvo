@@ -12,7 +12,7 @@ const MOMENTS = [
   {
     pain: '“I saw her by the slides.” That was forty minutes ago.',
     lead: 'Every update shows who and when.',
-    body: 'Old ones are marked out of date, so nobody mistakes them for now.',
+    body: 'Each update shows when it was shared, so nobody mistakes an old one for now.',
   },
 ];
 

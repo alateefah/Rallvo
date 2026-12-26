@@ -217,39 +217,19 @@ describe('AlertCard (open)', () => {
     expect(screen.getAllByText(/Sam: I'm checking/).length).toBeGreaterThan(0);
   });
 
-  it('read-only board: no response rows, but the close rows stay for an open alert', async () => {
-    const reply = makeCoordination();
-    const ctx = makeCtx({
-      canAct: false,
-      canCloseAlerts: true,
-      call: jest.fn().mockResolvedValue(reply),
-    });
-    renderCard(makeAlert({ canConfirmReunion: true }), ctx);
-    for (const name of ['Acknowledge', "I'm checking", 'I can see them now', "I'm with them"]) {
+  it('read-only board: no response rows and no close rows, the timeline stays', () => {
+    renderCard(makeAlert({ canConfirmReunion: true }), makeCtx({ canAct: false }));
+    for (const name of [
+      'Acknowledge',
+      "I'm checking",
+      'I can see them now',
+      "I'm with them",
+      'Confirm in-person reunion',
+      'Close: raised by mistake',
+      'Close without resolving',
+    ]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    expect(screen.getByRole('button', { name: 'Close: raised by mistake' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close without resolving' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm in-person reunion' }));
-    expect(bodyOf(ctx)).toMatchObject({ outcome: 'reunited' });
-  });
-
-  it('read-only board: a viewer who cannot close sees only the disabled reunion row', () => {
-    renderCard(
-      makeAlert({ viewerCanClose: false }),
-      makeCtx({ canAct: false, canCloseAlerts: true }),
-    );
-    expect(screen.queryByRole('button', { name: 'Close: raised by mistake' })).toBeNull();
-    expect(screen.queryByText(/Tap I'm with them/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Confirm in-person reunion' })).toBeDisabled();
-  });
-
-  it('a closed board that is not simply ended (e.g. pass inactive) shows no close rows', () => {
-    renderCard(makeAlert(), makeCtx({ canAct: false, canCloseAlerts: false }));
-    expect(screen.queryByRole('button', { name: 'Confirm in-person reunion' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Close: raised by mistake' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Close without resolving' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument();
   });
 

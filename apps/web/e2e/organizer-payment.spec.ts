@@ -1,7 +1,31 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { createOuting, signInAsNewOrganizer } from './organizer-helpers';
 
 const NOT_FOUND = /We couldn't find this outing/;
+
+type Storage = Awaited<ReturnType<BrowserContext['storageState']>>;
+
+// The API allows 20 sign-ins per IP per 15 minutes, shared with every organizer spec. These tests
+// share one signed-in organizer per project (2 sign-ins in all), plus one second organizer in the
+// last test (2 more).
+test.describe.configure({ mode: 'default' });
+
+let session: Storage;
+
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext();
+  await signInAsNewOrganizer(await context.newPage());
+  session = await context.storageState();
+  await context.close();
+});
+
+/** A new page signed in as the shared organizer, on the outings list (closed with the browser). */
+async function signedInPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ storageState: session });
+  const page = await context.newPage();
+  await page.goto('/outings');
+  return page;
+}
 
 const payButton = (page: Page) => page.getByRole('button', { name: /^Pay C\$/ });
 
@@ -10,8 +34,10 @@ async function startCheckout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Test checkout' })).toBeVisible();
 }
 
-test('an organizer signs in, creates an outing and pays for the Group Pass', async ({ page }) => {
-  await signInAsNewOrganizer(page);
+test('an organizer signs in, creates an outing and pays for the Group Pass', async ({
+  browser,
+}) => {
+  const page = await signedInPage(browser);
   await createOuting(page, 'Paid outing');
   await expect(page.getByText('Not paid')).toBeVisible();
 
@@ -26,8 +52,10 @@ test('an organizer signs in, creates an outing and pays for the Group Pass', asy
   await expect(page.getByText('Payment history')).toBeVisible();
 });
 
-test('a declined payment leaves the outing unpaid and shows in the history', async ({ page }) => {
-  await signInAsNewOrganizer(page);
+test('a declined payment leaves the outing unpaid and shows in the history', async ({
+  browser,
+}) => {
+  const page = await signedInPage(browser);
   const outingPath = await createOuting(page, 'Declined outing');
 
   await startCheckout(page);
@@ -39,8 +67,8 @@ test('a declined payment leaves the outing unpaid and shows in the history', asy
   await expect(page.getByText("Payment didn't go through")).toBeVisible();
 });
 
-test('cancelling returns the outing to a draft, and paying again works', async ({ page }) => {
-  await signInAsNewOrganizer(page);
+test('cancelling returns the outing to a draft, and paying again works', async ({ browser }) => {
+  const page = await signedInPage(browser);
   const outingPath = await createOuting(page, 'Cancelled outing');
 
   await startCheckout(page);
@@ -58,8 +86,8 @@ test('cancelling returns the outing to a draft, and paying again works', async (
   await expect(page.getByRole('heading', { name: 'Payment confirmed' })).toBeVisible();
 });
 
-test("another organizer cannot open someone else's outing", async ({ page, browser }) => {
-  await signInAsNewOrganizer(page);
+test("another organizer cannot open someone else's outing", async ({ browser }) => {
+  const page = await signedInPage(browser);
   const outingPath = await createOuting(page, 'Private outing');
 
   const other = await browser.newContext();

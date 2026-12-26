@@ -48,8 +48,9 @@ COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
 # Fail the build, not the deploy, if a workspace package would load as TypeScript, or if the
-# Prisma client was never generated (it throws "did not initialize" when constructed).
-RUN node -e "require('@rallvo/shared'); const { PrismaClient } = require('@rallvo/database'); new PrismaClient()"
+# Prisma client was never generated (it throws "did not initialize" when constructed). The report
+# PDF needs pdfkit and the six Hanken Grotesk font files (Latin, Latin Extended, Vietnamese), which ship through node_modules.
+RUN node -e "require('@rallvo/shared'); const { PrismaClient } = require('@rallvo/database'); new PrismaClient(); require('pdfkit'); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff')); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff')); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-latin-ext-400-normal.woff')); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-latin-ext-700-normal.woff')); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-vietnamese-400-normal.woff')); require('fontkit').openSync(require.resolve('@fontsource/hanken-grotesk/files/hanken-grotesk-vietnamese-700-normal.woff'))"
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

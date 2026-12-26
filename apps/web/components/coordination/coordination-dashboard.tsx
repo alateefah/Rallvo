@@ -10,6 +10,7 @@ import { useOutbox } from '@/lib/use-outbox';
 import { AlertCard } from './alert-card';
 import { ChildPanel } from './child-panel';
 import { ChildPills } from './child-pills';
+import { ClosingBanner } from './closing-banner';
 import type { CoordinationCtx } from './coordination-context';
 import { ConnectionBanner } from './connection-banner';
 import { OutboxList } from './outbox-list';
@@ -24,6 +25,8 @@ interface CoordinationDashboardProps {
   outingId: string;
   /** The guest page shows nothing once the outing is closed; the organizer page shows it read-only. */
   hideWhenClosed?: boolean;
+  /** The outing's end and time zone. In the last 30 minutes a closing banner shows above the board. */
+  closing?: { endsAt: string; timeZone: string };
 }
 
 const isUsable = (d: CoordinationResponse | null): d is CoordinationResponse =>
@@ -45,6 +48,7 @@ export function CoordinationDashboard({
   call,
   outingId,
   hideWhenClosed = false,
+  closing,
 }: CoordinationDashboardProps) {
   const { data, connected, closed, offline, lastUpdated, now, apply, onRead } = useCoordination(
     call,
@@ -126,7 +130,6 @@ export function CoordinationDashboard({
             now,
             reads,
             canAct: open,
-            canCloseAlerts: open || data.closedReason === 'ended',
             apply(response, message) {
               applyLatest(response);
               setAnnouncement(message);
@@ -154,106 +157,111 @@ export function CoordinationDashboard({
   const closedAlerts = alerts.filter((a) => a.status !== 'open');
 
   return (
-    <section aria-labelledby="right-now-title" className={`flex flex-col gap-4 p-6 ${CARD_CLASS}`}>
-      <h2 id="right-now-title" className={HEADING}>
-        Right now
-      </h2>
-      <ConnectionBanner offline={offline} connected={connected} lastUpdated={lastUpdated} />
-      <OutboxList outbox={outbox} />
-      {!open && (
-        <Notice role="note">Reporting is closed. You can still read what was reported.</Notice>
-      )}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-
-      {alertAnnouncement.text && (
-        <p key={alertAnnouncement.n} role="alert" className="sr-only">
-          {alertAnnouncement.text}
-        </p>
-      )}
-
-      {openAlerts.length > 0 && (
-        <ul aria-label="Urgent alerts" className="flex flex-col gap-3">
-          {openAlerts.map((a) => (
-            <AlertCard key={a.id} alert={a} ctx={ctx} />
-          ))}
-        </ul>
-      )}
-
-      {openQuestions.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className={SUBHEADING}>Open questions</h3>
-          <ul className="flex flex-col gap-3">
-            {openQuestions.map((q) => (
-              <QuestionCard
-                key={q.id}
-                question={q}
-                ctx={ctx}
-                focused={focus?.id === q.id}
-                focusNonce={focus?.id === q.id ? focus.n : 0}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {!selected ? (
-          <>
-            <h3 className={SUBHEADING}>Children</h3>
-            <p className="text-sm text-muted">No children added yet.</p>
-          </>
-        ) : !open ? (
-          // Read-only (ended or closed): every child's card, stacked, as before.
-          <>
-            <h3 className={SUBHEADING}>Children</h3>
-            {data.children.map((c) => (
-              <ChildPanel key={c.id} child={c} ctx={ctx} />
-            ))}
-          </>
-        ) : (
-          <>
-            <ChildPills
-              items={data.children}
-              selectedId={selected.id}
-              viewerId={ctx.viewerId}
-              now={ctx.now}
-              onSelect={setSelectedId}
-            />
-            <ChildPanel key={selected.id} child={selected} ctx={ctx} />
-            <p className="text-xs text-muted">Updates older than 15 min are marked out of date.</p>
-          </>
+    <>
+      {open && closing && <ClosingBanner {...closing} now={now} />}
+      <section
+        aria-labelledby="right-now-title"
+        className={`flex flex-col gap-4 p-6 ${CARD_CLASS}`}
+      >
+        <h2 id="right-now-title" className={HEADING}>
+          Right now
+        </h2>
+        <ConnectionBanner offline={offline} connected={connected} lastUpdated={lastUpdated} />
+        <OutboxList outbox={outbox} />
+        {!open && (
+          <Notice role="note">Reporting is closed. You can still read what was reported.</Notice>
         )}
-      </div>
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
 
-      {closedAlerts.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className={SUBHEADING}>Earlier alerts</h3>
-          <ul className="flex flex-col gap-3">
-            {closedAlerts.map((a) => (
+        {alertAnnouncement.text && (
+          <p key={alertAnnouncement.n} role="alert" className="sr-only">
+            {alertAnnouncement.text}
+          </p>
+        )}
+
+        {openAlerts.length > 0 && (
+          <ul aria-label="Urgent alerts" className="flex flex-col gap-3">
+            {openAlerts.map((a) => (
               <AlertCard key={a.id} alert={a} ctx={ctx} />
             ))}
           </ul>
-        </div>
-      )}
+        )}
 
-      {closedQuestions.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className={SUBHEADING}>Earlier questions</h3>
-          <ul className="flex flex-col gap-3">
-            {closedQuestions.map((q) => (
-              <QuestionCard
-                key={q.id}
-                question={q}
-                ctx={ctx}
-                focused={focus?.id === q.id}
-                focusNonce={focus?.id === q.id ? focus.n : 0}
+        {openQuestions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className={SUBHEADING}>Open questions</h3>
+            <ul className="flex flex-col gap-3">
+              {openQuestions.map((q) => (
+                <QuestionCard
+                  key={q.id}
+                  question={q}
+                  ctx={ctx}
+                  focused={focus?.id === q.id}
+                  focusNonce={focus?.id === q.id ? focus.n : 0}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3">
+          {!selected ? (
+            <>
+              <h3 className={SUBHEADING}>Children</h3>
+              <p className="text-sm text-muted">No children added yet.</p>
+            </>
+          ) : !open ? (
+            // Read-only (ended or closed): every child's card, stacked, as before.
+            <>
+              <h3 className={SUBHEADING}>Children</h3>
+              {data.children.map((c) => (
+                <ChildPanel key={c.id} child={c} ctx={ctx} />
+              ))}
+            </>
+          ) : (
+            <>
+              <ChildPills
+                items={data.children}
+                selectedId={selected.id}
+                viewerId={ctx.viewerId}
+                now={ctx.now}
+                onSelect={setSelectedId}
               />
-            ))}
-          </ul>
+              <ChildPanel key={selected.id} child={selected} ctx={ctx} />
+            </>
+          )}
         </div>
-      )}
-    </section>
+
+        {closedAlerts.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className={SUBHEADING}>Earlier alerts</h3>
+            <ul className="flex flex-col gap-3">
+              {closedAlerts.map((a) => (
+                <AlertCard key={a.id} alert={a} ctx={ctx} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {closedQuestions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className={SUBHEADING}>Earlier questions</h3>
+            <ul className="flex flex-col gap-3">
+              {closedQuestions.map((q) => (
+                <QuestionCard
+                  key={q.id}
+                  question={q}
+                  ctx={ctx}
+                  focused={focus?.id === q.id}
+                  focusNonce={focus?.id === q.id ? focus.n : 0}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </>
   );
 }

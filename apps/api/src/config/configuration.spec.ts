@@ -77,6 +77,32 @@ describe('configuration contact', () => {
   });
 });
 
+describe('closure.enabled', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it('defaults to off under test and on everywhere else', () => {
+    delete process.env.OUTING_CLOSURE_ENABLED;
+    process.env.NODE_ENV = 'test';
+    expect(configuration().closure.enabled).toBe(false);
+    process.env.NODE_ENV = 'development';
+    expect(configuration().closure.enabled).toBe(true);
+    delete process.env.NODE_ENV;
+    expect(configuration().closure.enabled).toBe(true);
+  });
+
+  it('an explicit OUTING_CLOSURE_ENABLED wins in both directions', () => {
+    process.env.NODE_ENV = 'test';
+    process.env.OUTING_CLOSURE_ENABLED = 'true';
+    expect(configuration().closure.enabled).toBe(true);
+    process.env.NODE_ENV = 'production';
+    process.env.OUTING_CLOSURE_ENABLED = 'false';
+    expect(configuration().closure.enabled).toBe(false);
+  });
+});
+
 describe('configuration limits (group)', () => {
   const saved = { ...process.env };
   afterEach(() => {

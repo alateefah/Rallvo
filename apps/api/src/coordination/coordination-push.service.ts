@@ -4,6 +4,7 @@ import { ORGANIZER_PARTICIPANT_ID } from '@rallvo/shared';
 import { CLOCK } from '../common/clock';
 import { PUSH_PROVIDER, type PushProvider } from '../integrations/push/push-provider';
 import { NotificationsService } from '../notifications/notifications.service';
+import { isOutingOpen } from '../closure/domain/close-outing';
 import { PrismaService } from '../prisma/prisma.service';
 import { runLimited } from './domain/run-limited';
 import type { AlertPush } from './dto/alert-push-kind.dto';
@@ -74,7 +75,7 @@ export class CoordinationPushService {
       });
       for (const sub of subs) {
         try {
-          if (!(await this.isCurrent(outingId, sub.memberId))) {
+          if (!(await this.isOpen(outingId)) || !(await this.isCurrent(outingId, sub.memberId))) {
             counts.skipped += 1;
             continue;
           }
@@ -110,6 +111,7 @@ export class CoordinationPushService {
             await this.settle(row.id, 'failed');
             counts.failed += 1;
           } else if (
+            !(await this.isOpen(outingId)) ||
             !(await this.isCurrent(outingId, row.memberId)) ||
             !(await this.isAlertOpen(push.alertId))
           ) {
@@ -167,6 +169,15 @@ export class CoordinationPushService {
     }
     counts.failed += 1;
     return 'failed';
+  }
+
+  /** Re-read right before each send: nothing is sent once the outing has closed or ended. */
+  private async isOpen(outingId: string): Promise<boolean> {
+    const outing = await this.prisma.outing.findUnique({
+      where: { id: outingId },
+      select: { status: true, closedAt: true, endsAt: true },
+    });
+    return outing !== null && isOutingOpen(outing, this.now());
   }
 
   /** Re-read just before sending: the organizer is always current; a member must still be approved. */

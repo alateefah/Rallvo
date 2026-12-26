@@ -100,7 +100,12 @@ export class GroupService {
     return toGroupResponse({
       organizerName: outing.organizer.name,
       state: setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       ),
       actor,
@@ -262,7 +267,12 @@ export class GroupService {
       });
       if (!outing || outing.status === 'canceled') throw new NotFoundException();
       const state = setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       );
       if (!state.open) throw groupClosed();

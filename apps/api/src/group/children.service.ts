@@ -129,7 +129,12 @@ export class ChildrenService {
       });
       if (!outing) throw new NotFoundException();
       const state = setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       );
       if (!state.open) throw groupClosed();

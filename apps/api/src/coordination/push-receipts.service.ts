@@ -27,8 +27,9 @@ export class PushReceiptsService {
         select: { id: true, alert: { select: { outingId: true } } },
       });
       if (!row) return;
+      // Once the outing has closed nothing is written (closedAt is checked in the same statement).
       const { count } = await this.prisma.alertDelivery.updateMany({
-        where: { id: row.id, deviceAt: null },
+        where: { id: row.id, deviceAt: null, alert: { outing: { closedAt: null } } },
         data: { deviceAt: at },
       });
       if (count > 0) this.logger.log({ event: 'alert.receipt', outingId: row.alert.outingId });

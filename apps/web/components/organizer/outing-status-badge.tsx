@@ -47,7 +47,7 @@ export function OutingStatusBadge({
   }
   // An unpaid outing can be paid until it ends, so only the end changes its label.
   if (new Date(outing.endsAt).getTime() <= now.getTime()) {
-    // Amber like the "out of date" state, but a plain pill: it is not a stale report.
+    // Amber pill for an ended outing.
     return <Badge className={`bg-stale-tint text-stale ${className ?? ''}`}>Ended</Badge>;
   }
   return <Badge className={className}>Not paid</Badge>;

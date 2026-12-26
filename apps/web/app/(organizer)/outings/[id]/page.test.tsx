@@ -1,5 +1,6 @@
+import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { makeOuting } from '@/testing/outing';
 import { makeCoordination } from '@/testing/coordination';
@@ -239,5 +240,194 @@ describe('outing page', () => {
     await screen.findByText('Loading…');
     await new Promise((r) => setTimeout(r, 0));
     expect(replace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  describe('closure and report', () => {
+    const paid = { isPaid: true, hasEntitlement: true } as const;
+
+    it('End outing now opens in place, posts the end and the page shows ended', async () => {
+      const user = userEvent.setup();
+      let ended = false;
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        const u = String(url);
+        const body = u.endsWith('/group')
+          ? makeGroup()
+          : u.endsWith('/coordination')
+            ? makeCoordination()
+            : u.endsWith('/end')
+              ? ((ended = true), makeOuting({ ...paid, status: 'completed', closedAt: 'x' }))
+              : makeOuting({ ...paid, status: ended ? 'completed' : 'active' });
+        return { ok: true, status: 200, json: async () => body, init };
+      });
+      render(<OutingPage />);
+      await user.click(await screen.findByRole('button', { name: /Outing details/ }));
+      await user.click(await screen.findByRole('button', { name: 'End outing now' }));
+      expect(
+        screen.getByText(/Ending closes the group for everyone now\. Open alerts and questions/),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'End outing' }));
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, i]) => String(u).endsWith('/outings/out-1/end') && i?.method === 'POST',
+        ),
+      ).toBe(true);
+      expect(await screen.findByText('Paid · ended')).toBeInTheDocument();
+      const notice = screen.getByText('This outing has ended. The group is closed.');
+      expect(notice).toHaveAttribute('role', 'status');
+      expect(notice.textContent).not.toMatch(BANNED_COPY);
+      await waitFor(() => expect(notice).toHaveFocus());
+      expect(screen.queryByRole('button', { name: 'End outing now' })).toBeNull();
+    });
+
+    it('a scheduled outing has no End row', async () => {
+      okWithCoordination(makeOuting({ ...paid, status: 'scheduled' }));
+      const user = userEvent.setup();
+      render(<OutingPage />);
+      await user.click(await screen.findByRole('button', { name: /Outing details/ }));
+      expect(screen.queryByRole('button', { name: 'End outing now' })).toBeNull();
+    });
+
+    it('report available: link and window line, with the read-only board still shown', async () => {
+      okWithCoordination(
+        makeOuting({
+          ...paid,
+          status: 'completed',
+          closedAt: '2027-01-10T20:00:00.000Z',
+          reportState: 'available',
+          reportAvailableUntil: '2027-01-11T21:00:00.000Z',
+        }),
+        makeCoordination({ open: false, closedReason: 'ended' }),
+      );
+      render(<OutingPage />);
+      expect(await screen.findByRole('link', { name: 'View report' })).toHaveAttribute(
+        'href',
+        '/outings/out-1/report',
+      );
+      expect(
+        screen.getByText('Available until Mon 11 Jan, 4:00 PM (your report is deleted then)'),
+      ).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Right now' })).toBeInTheDocument();
+      expect(screen.queryByText(/You can still change the/)).toBeNull();
+    });
+
+    it('expired (ran to its end) also shows the read-only board', async () => {
+      okWithCoordination(
+        makeOuting({ ...paid, status: 'expired', closedAt: '2027-01-10T23:00:00.000Z' }),
+        makeCoordination({ open: false, closedReason: 'ended' }),
+      );
+      render(<OutingPage />);
+      expect(await screen.findByRole('heading', { name: 'Right now' })).toBeInTheDocument();
+    });
+
+    it.each(['completed', 'expired'] as const)(
+      'a refunded %s outing keeps its read-only board while the report stands',
+      async (status) => {
+        okWithCoordination(
+          makeOuting({
+            status,
+            isPaid: false,
+            hasEntitlement: true,
+            closedAt: '2027-01-10T20:00:00.000Z',
+            reportState: 'available',
+            reportAvailableUntil: '2027-01-11T21:00:00.000Z',
+          }),
+          makeCoordination({ open: false, closedReason: 'ended' }),
+        );
+        render(<OutingPage />);
+        expect(await screen.findByRole('heading', { name: 'Right now' })).toBeInTheDocument();
+      },
+    );
+
+    it('a refunded outing with no pass has no board', async () => {
+      okWithCoordination(
+        makeOuting({ status: 'completed', isPaid: false, hasEntitlement: false }),
+        makeCoordination({ open: false, closedReason: 'ended' }),
+      );
+      render(<OutingPage />);
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+    });
+
+    it('a refunded active outing still shows no board (not paid)', async () => {
+      okWithCoordination(makeOuting({ status: 'active', isPaid: false, hasEntitlement: true }));
+      render(<OutingPage />);
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+    });
+
+    it('report deleted: shows the date and hides the group section and the board', async () => {
+      okWithCoordination(
+        makeOuting({
+          ...paid,
+          status: 'completed',
+          closedAt: '2027-01-10T20:00:00.000Z',
+          reportState: 'deleted',
+          reportDeletedAt: '2027-01-10T22:00:00.000Z',
+          reportAvailableUntil: '2027-01-11T21:00:00.000Z',
+        }),
+      );
+      render(<OutingPage />);
+      expect(await screen.findByText('Report deleted on Sun 10 Jan')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Group' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Group' })).toBeNull();
+      expect(fetchMock.mock.calls.some(([u]) => /\/(group|coordination)$/.test(String(u)))).toBe(
+        false,
+      );
+    });
+
+    it('report deleted with no recorded date shows a plain line, not the window end', async () => {
+      okWithCoordination(
+        makeOuting({
+          ...paid,
+          status: 'completed',
+          closedAt: '2027-01-10T20:00:00.000Z',
+          reportState: 'deleted',
+          reportDeletedAt: null,
+          reportAvailableUntil: '2027-01-11T21:00:00.000Z',
+        }),
+      );
+      render(<OutingPage />);
+      expect(await screen.findByText('Report deleted')).toBeInTheDocument();
+      expect(screen.queryByText(/Report deleted on/)).toBeNull();
+    });
+
+    it('a 409 on End reloads the outing', async () => {
+      const user = userEvent.setup();
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        const u = String(url);
+        if (u.endsWith('/end') && init?.method === 'POST') {
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({ code: 'outing_not_active', message: 'x' }),
+          };
+        }
+        const body = u.endsWith('/group')
+          ? makeGroup()
+          : u.endsWith('/coordination')
+            ? makeCoordination()
+            : makeOuting({ ...paid, status: 'active' });
+        return { ok: true, status: 200, json: async () => body };
+      });
+      render(<OutingPage />);
+      await user.click(await screen.findByRole('button', { name: /Outing details/ }));
+      await user.click(await screen.findByRole('button', { name: 'End outing now' }));
+      const outingGets = () =>
+        fetchMock.mock.calls.filter(([u, i]) => String(u).endsWith('/outings/out-1') && !i?.method)
+          .length;
+      const before = outingGets();
+      await user.click(screen.getByRole('button', { name: 'End outing' }));
+      await screen.findByRole('alert');
+      await waitFor(() => expect(outingGets()).toBeGreaterThan(before));
+    });
+
+    it('no report section while pending or for an unpaid outing', async () => {
+      okWithCoordination(makeOuting({ ...paid, status: 'active', reportState: 'pending' }));
+      render(<OutingPage />);
+      await screen.findByRole('heading', { name: 'Palm Cove weekend' });
+      expect(screen.queryByRole('heading', { name: 'Report' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'View report' })).toBeNull();
+    });
   });
 });

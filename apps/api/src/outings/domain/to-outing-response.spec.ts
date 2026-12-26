@@ -7,6 +7,9 @@ const base = (over: Partial<OutingRecord> = {}): OutingRecord => ({
   timeZone: 'UTC',
   destination: null,
   venueContact: null,
+  endedAt: null,
+  closedAt: null,
+  purgedAt: null,
   status: 'scheduled',
   startsAt: new Date('2030-06-02T12:00:00Z'),
   endsAt: new Date('2030-06-02T18:00:00Z'),
@@ -60,4 +63,44 @@ describe('toOutingResponse', () => {
     expect(flag({ reviewReason: 'x', reviewResolvedAt: NOW })).toBe(false);
     expect(flag({})).toBe(false);
   });
+
+  it('reports no closure fields while the outing is open', () => {
+    const res = toOutingResponse(base({ entitlement: { id: 'e1' } }), NOW);
+    expect(res).toMatchObject({
+      endedAt: null,
+      closedAt: null,
+      reportState: 'pending',
+      reportAvailableUntil: null,
+      reportDeletedAt: null,
+    });
+  });
+
+  it('an early end sets endedAt, closedAt, the report window and an available report', () => {
+    const endedAt = new Date('2030-06-01T11:00:00Z');
+    const res = toOutingResponse(
+      base({ status: 'completed', entitlement: { id: 'e1' }, endedAt, closedAt: endedAt }),
+      NOW,
+    );
+    expect(res).toMatchObject({
+      status: 'completed',
+      endedAt: '2030-06-01T11:00:00.000Z',
+      closedAt: '2030-06-01T11:00:00.000Z',
+      reportState: 'available',
+      reportAvailableUntil: '2030-06-02T11:00:00.000Z',
+    });
+  });
+
+  it('a purged outing is deleted and carries reportDeletedAt', () => {
+    const closedAt = new Date('2030-05-30T10:00:00Z');
+    const purgedAt = new Date('2030-05-31T10:05:00Z');
+    const res = toOutingResponse(
+      base({ status: 'scheduled', entitlement: { id: 'e1' }, closedAt, purgedAt }),
+      NOW,
+    );
+    expect(res.reportState).toBe('deleted');
+    expect(res.reportDeletedAt).toBe('2030-05-31T10:05:00.000Z');
+  });
+
+  it('an unpaid outing has no report', () =>
+    expect(toOutingResponse(base(), NOW).reportState).toBe('none'));
 });

@@ -17,6 +17,8 @@ const WAITING_FULL =
 const THROTTLED = 'Too many tries from this network. Wait a few minutes and try again.';
 const NETWORK = "We couldn't reach Rallvo. Check your connection and try again.";
 const GENERIC = 'Something went wrong. Try again.';
+const DISCLOSURE =
+  "What you share here, including reports about children, may appear in the organizer's end-of-outing report. Rallvo deletes the group's details 24 hours after the outing ends.";
 const NAME_ERROR = 'Use 1 to 40 characters.';
 
 type View =
@@ -150,9 +152,14 @@ export function JoinForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'join-error join-name-hint' : 'join-name-hint'}
+            aria-describedby={
+              error ? 'join-error join-name-hint join-disclosure' : 'join-name-hint join-disclosure'
+            }
           />
         </Field>
+        <p id="join-disclosure" className="text-[13px] text-muted">
+          {DISCLOSURE}
+        </p>
         {error && (
           <Notice role="alert" id="join-error" className="font-medium">
             {error}

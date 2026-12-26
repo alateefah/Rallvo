@@ -128,12 +128,21 @@ describe('HomePage with the API configured', () => {
     expect(screen.getByText(/© \d{4} Rallvo\. All rights reserved\./)).toBeInTheDocument();
   });
 
+  it('how it works says each update shows when it was shared', () => {
+    render(<HomePage />);
+    expect(
+      screen.getByText(
+        'Each update shows when it was shared, so nobody mistakes an old one for now.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('keeps every family and resort point', () => {
     render(<HomePage />);
     for (const point of [
       "Start an outing for your trip and invite the adults you're travelling with.",
       'Ask “Can someone watch Mia?” and see who said yes, and when.',
-      'Every update says who shared it and how long ago. Old ones are marked out of date.',
+      'Every update says who shared it and how long ago.',
       "Children don't need a phone or an account.",
       `One payment of ${formatCad(GROUP_PASS.amountMinor)} covers the whole group for up to ${GROUP_PASS.maxDurationDays} days.`,
       'Families who split up between pools, dining and activities stay coordinated in one place.',

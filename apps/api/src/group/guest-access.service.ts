@@ -155,7 +155,12 @@ export class GuestAccessService {
         return { ...base, closedReason: null, ...empty };
       }
       const state = setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       );
       if (member.status === 'pending' || !state.open) {
@@ -270,7 +275,12 @@ export class GuestAccessService {
       throw inviteUnavailable();
     }
     const state = setupState(
-      { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+      {
+        outingStatus: outing.status,
+        closedAt: outing.closedAt,
+        endsAt: outing.endsAt,
+        entitlement: outing.entitlement,
+      },
       now,
     );
     if (outing.status === 'canceled' || !state.open) throw inviteUnavailable();

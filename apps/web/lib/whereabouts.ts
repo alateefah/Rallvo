@@ -5,7 +5,7 @@
 
 import { FRESH_MINUTES } from '@rallvo/shared';
 
-/** A report older than this is shown as "out of date", whatever its status. */
+/** A report older than this is shown in past tense, whatever its status. */
 export const STALE_AFTER_MINUTES = FRESH_MINUTES;
 
 const MINUTE_MS = 60_000;

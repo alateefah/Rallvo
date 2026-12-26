@@ -16,6 +16,8 @@ import {
   alertPersonLine,
   lastSeenLine,
   notificationLabel,
+  pastText,
+  pillStatus,
   REPLY_LABELS,
   REPORT_LABELS,
   badgeStatement,
@@ -111,9 +113,28 @@ describe('badgeText', () => {
     expect(badgeText(c, 'p-me', NOW)).toBe('Sam saw them earlier');
     expect(badgeText(c, 'p-sam', NOW)).toBe('You saw them earlier');
   });
-  it('stale shows the age', () => {
-    const c = child({ state: 'stale', latest: statement({ kind: 'can_see', at: minsAgo(40) }) });
-    expect(badgeText(c, 'p-me', NOW)).toBe('Out of date · 40 min ago');
+  it('past state: the statement in past tense with its time, no label', () => {
+    const sight = child({
+      state: 'stale',
+      latest: statement({ kind: 'can_see', at: minsAgo(40) }),
+    });
+    expect(badgeText(sight, 'p-me', NOW)).toBe('Sam saw them · 40 min ago');
+    expect(badgeText(sight, 'p-sam', NOW)).toBe('You saw them · 40 min ago');
+    const earlier = child({
+      state: 'stale',
+      latest: statement({ kind: 'saw_earlier', at: minsAgo(40) }),
+    });
+    expect(badgeText(earlier, 'p-me', NOW)).toBe('Sam saw them · 40 min ago');
+    const claim = child({
+      state: 'stale',
+      latest: statement({ kind: 'with_me', at: minsAgo(40) }),
+    });
+    expect(badgeText(claim, 'p-me', NOW)).toBe('Sam was with them · 40 min ago');
+    expect(badgeText(claim, 'p-sam', NOW)).toBe('You were with them · 40 min ago');
+  });
+  it('past state with no known statement is just the time', () => {
+    const c = child({ state: 'stale', latest: statement({ kind: 'no_longer', at: minsAgo(30) }) });
+    expect(pastText(c, 'p-me', NOW)).toBe('30 min ago');
   });
   it('unclaimed', () => {
     const c = child({ state: 'unclaimed', latest: statement({ kind: 'no_longer' }) });
@@ -131,7 +152,7 @@ describe('displayState', () => {
     expect(displayState(c, NOW)).toBe('with');
     const later = NOW + 6 * 60_000; // 16 min after the claim
     expect(displayState(c, later)).toBe('stale');
-    expect(badgeText(c, 'p-me', later)).toBe('Out of date · 16 min ago');
+    expect(badgeText(c, 'p-me', later)).toBe('Sam was with them · 16 min ago');
   });
   it('a fresh sighting lapses to stale', () => {
     const c = child({ state: 'seen', latest: statement({ kind: 'can_see', at: minsAgo(14) }) });
@@ -286,7 +307,7 @@ describe('tone', () => {
   it('maps states', () => {
     expect(tone('with')).toBe('with');
     expect(tone('seen')).toBe('seen');
-    expect(tone('stale')).toBe('stale');
+    expect(tone('stale')).toBe('none');
     expect(tone('earlier')).toBe('none');
     expect(tone('unclaimed')).toBe('none');
     expect(tone('none')).toBe('none');
@@ -528,7 +549,7 @@ describe('alert copy', () => {
       'Last reported: Sam could see them, by the steps · 4 min ago',
     );
     expect(lastSeenLine({ ...seen, at: minsAgo(20) }, NOW)).toBe(
-      'Last reported: Sam could see them, by the steps · 20 min ago · Out of date',
+      'Last reported: Sam could see them, by the steps · 20 min ago',
     );
   });
 
@@ -556,6 +577,20 @@ describe('alert copy', () => {
     for (const text of outputs) {
       expect(text).not.toMatch(BANNED_COPY);
       expect(text).not.toMatch(/\b(seen by|read)\b/i);
+    }
+  });
+});
+
+describe('past state wording', () => {
+  it('the pill short status is just the time', () => {
+    const c = child({ state: 'stale', latest: statement({ kind: 'can_see', at: minsAgo(40) }) });
+    expect(pillStatus(c, 'p-me', NOW)).toBe('40 min ago');
+  });
+  it('never says out of date, whatever the state', () => {
+    for (const state of ['with', 'seen', 'earlier', 'stale', 'unclaimed', 'none'] as const) {
+      const c = child({ state, latest: statement({ kind: 'can_see', at: minsAgo(40) }) });
+      expect(badgeText(c, 'p-me', NOW)).not.toMatch(/out of date/i);
+      expect(pillStatus(c, 'p-me', NOW)).not.toMatch(/out of date/i);
     }
   });
 });

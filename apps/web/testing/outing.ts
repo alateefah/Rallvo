@@ -16,6 +16,11 @@ export function makeOuting(overrides: Partial<OutingResponse> = {}): OutingRespo
     hasOpenCheckout: false,
     underReview: false,
     payments: [],
+    endedAt: null,
+    closedAt: null,
+    reportState: 'none',
+    reportAvailableUntil: null,
+    reportDeletedAt: null,
     ...overrides,
   };
 }

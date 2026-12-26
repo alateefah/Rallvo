@@ -47,6 +47,14 @@ export default () => {
           ? flag(process.env.CONTACT_CLEANUP_ENABLED)
           : process.env.NODE_ENV !== 'test',
     },
+    closure: {
+      // Closing outings, the closing push, the report email and cleanup. Off under Jest unless asked for; on everywhere else.
+      enabled:
+        process.env.OUTING_CLOSURE_ENABLED !== undefined &&
+        process.env.OUTING_CLOSURE_ENABLED !== ''
+          ? flag(process.env.OUTING_CLOSURE_ENABLED)
+          : process.env.NODE_ENV !== 'test',
+    },
     paymentsLiveEnabled: flag(process.env.PAYMENTS_LIVE_ENABLED),
     paymentsProvider: oneOf<'stripe' | 'fake'>(process.env.PAYMENTS_PROVIDER, 'stripe'),
     email: {

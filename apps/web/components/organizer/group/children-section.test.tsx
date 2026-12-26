@@ -1,3 +1,4 @@
+import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -186,5 +187,27 @@ describe('ChildrenSection', () => {
     });
     expect(screen.getByText('Ola')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('ChildrenSection report disclosure', () => {
+  const text = 'Activity about this child may appear in your end-of-outing report.';
+
+  it('the add form says activity may appear in the report', async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.click(screen.getByRole('button', { name: 'Add a child' }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(text).not.toMatch(BANNED_COPY);
+    expect(document.body.textContent).not.toMatch(BANNED_COPY);
+  });
+
+  it('the edit form does not repeat it, and has no banned copy', async () => {
+    const user = userEvent.setup();
+    renderSection([{ id: 'c2', name: 'Bayo', ageRange: null, guardian: null }]);
+    await user.click(screen.getByRole('button', { name: 'Edit Bayo' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Bayo');
+    expect(screen.queryByText(text)).toBeNull();
+    expect(document.body.textContent).not.toMatch(BANNED_COPY);
   });
 });

@@ -11,8 +11,6 @@ export interface CoordinationCtx {
   now: number;
   /** False when the outing is closed: the dashboard is read-only. */
   canAct: boolean;
-  /** True while the board is open, or closed only because the outing ended: alerts can still be closed. */
-  canCloseAlerts: boolean;
   /** Counts successful reads (polls); a "Sent" line clears when it changes. */
   reads: number;
   /** Applies a write's response and announces `message` to screen readers. */

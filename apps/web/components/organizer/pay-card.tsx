@@ -83,17 +83,19 @@ export function PayCard({
   }
 
   if (isEntitled(outing)) {
-    const nameEditable = outing.status !== 'active' && outing.status !== 'expired';
+    const closed = outing.status === 'completed' || outing.status === 'expired';
+    const nameEditable = outing.status !== 'active';
     return (
       <div className="rounded-sm bg-teal-tint p-6 text-teal-deep">
         <p className="text-lg font-medium">
           Paid · Group Pass active from {formatDay(outing.startsAt, outing.timeZone)}
         </p>
         <p className="mt-2 text-sm leading-5">
-          Dates are locked because the pass covers them.{' '}
-          {nameEditable
-            ? 'You can still change the name, destination and venue contact.'
-            : 'You can still change the destination and venue contact.'}
+          Dates are locked because the pass covers them.
+          {!closed &&
+            (nameEditable
+              ? ' You can still change the name, destination and venue contact.'
+              : ' You can still change the destination and venue contact.')}
         </p>
       </div>
     );

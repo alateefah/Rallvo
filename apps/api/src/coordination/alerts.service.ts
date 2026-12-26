@@ -258,7 +258,7 @@ export class AlertsService {
           log: { event: 'alert.closed', kind: dto.outcome },
         };
       },
-      { pickLimiter: async () => this.limiter, allowEnded: true },
+      { pickLimiter: async () => this.limiter },
     );
   }
 

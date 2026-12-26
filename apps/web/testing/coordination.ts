@@ -150,7 +150,6 @@ export function makeCtx(over: Partial<CoordinationCtx> = {}): CoordinationCtx {
     viewerId: 'p-me',
     now: NOW,
     canAct: true,
-    canCloseAlerts: true,
     reads: 0,
     apply: jest.fn(),
     openQuestion: jest.fn(),

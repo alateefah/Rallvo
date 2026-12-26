@@ -1,4 +1,4 @@
-// Rallvo service worker: shows the push test, question, reminder and urgent alert notifications and handles taps.
+// Rallvo service worker: shows the push test, question, reminder and urgent alert and closing notifications and handles taps.
 // No fetch handler and no caching on purpose.
 const TEST_BODY = 'Test notification. Open Rallvo to confirm it arrived.';
 const QUESTION_BODY = 'Someone in your group has a question. Open Rallvo to reply.';
@@ -6,6 +6,7 @@ const ALERT_BODY = 'Urgent alert in your group. Open Rallvo now.';
 const ALERT_CLOSED_BODY = 'An urgent alert in your group was closed. Open Rallvo for details.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECEIPT = /^[A-Za-z0-9_-]{43}$/;
+const CLOSING_BODY = 'Your Rallvo outing closes in 15 minutes.';
 const REMINDER_BODY = 'A question in your group is waiting for your reply.';
 
 self.addEventListener('push', (event) => {
@@ -31,6 +32,12 @@ self.addEventListener('push', (event) => {
       body: REMINDER_BODY,
       tag: 'rallvo-reminder',
       renotify: true,
+      data: { url: payload.url },
+    };
+  } else if (payload.kind === 'closing') {
+    options = {
+      body: CLOSING_BODY,
+      tag: 'rallvo-closing',
       data: { url: payload.url },
     };
   } else if (payload.kind === 'alert' || payload.kind === 'alert_closed') {

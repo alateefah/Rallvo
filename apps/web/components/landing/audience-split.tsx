@@ -21,7 +21,7 @@ export function AudienceSplit() {
   const familyPoints = [
     "Start an outing for your trip and invite the adults you're travelling with.",
     'Ask “Can someone watch Mia?” and see who said yes, and when.',
-    'Every update says who shared it and how long ago. Old ones are marked out of date.',
+    'Every update says who shared it and how long ago.',
     "Children don't need a phone or an account.",
     `One payment of ${formatCad(GROUP_PASS.amountMinor)} covers the whole group for up to ${GROUP_PASS.maxDurationDays} days.`,
   ];

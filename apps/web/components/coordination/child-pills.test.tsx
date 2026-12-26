@@ -56,7 +56,7 @@ describe('ChildPills', () => {
     expect(text('b')).toBe('BeaWith Sam');
     expect(text('c')).toBe('CySam can see them');
     expect(text('d')).toBe('DiSaw earlier');
-    expect(text('e')).toBe('EliOut of date');
+    expect(text('e')).toBe('Eli40 min ago');
     expect(text('f')).toBe('FloNo update yet');
   });
 
