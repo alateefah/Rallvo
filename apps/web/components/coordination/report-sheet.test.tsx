@@ -137,4 +137,39 @@ describe('ReportSheet', () => {
       expect(screen.getByLabelText('Where? (optional)')).not.toHaveAttribute('readonly');
     });
   });
+
+  it('withNote adds "Add a note (optional)" (140) after the other fields and sends it as the note', async () => {
+    const onSend = jest.fn().mockResolvedValue(undefined);
+    render(
+      <ReportSheet
+        variant="place"
+        withNote
+        heading="With me now"
+        onSend={onSend}
+        onCancel={jest.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Where? (optional)'), 'steps');
+    const note = screen.getByLabelText('Add a note (optional)');
+    expect(note).toHaveAttribute('maxlength', '140');
+    await userEvent.type(note, ' hello ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend.mock.calls[0][0]).toEqual({ place: 'steps', note: 'hello' });
+  });
+
+  it('plain withNote asks for the note only', async () => {
+    const onSend = jest.fn().mockResolvedValue(undefined);
+    render(
+      <ReportSheet
+        variant="plain"
+        withNote
+        heading="Checking"
+        onSend={onSend}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Where? (optional)')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend.mock.calls[0][0]).toEqual({});
+  });
 });

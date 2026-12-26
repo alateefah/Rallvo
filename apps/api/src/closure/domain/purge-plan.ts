@@ -12,6 +12,8 @@ export const PURGE_TABLES = [
   'questionReply',
   'whereaboutsQuestion',
   'childReport',
+  'updateReply',
+  'groupUpdate',
   'clientTap',
   'pushSubscription',
   'guestSession',

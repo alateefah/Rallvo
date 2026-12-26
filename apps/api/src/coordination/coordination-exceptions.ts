@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -61,3 +62,26 @@ export const notReunitedYet = () =>
     message: "Tap I'm with them when the child is with you.",
     code: 'not_reunited_yet',
   });
+export const tooManyUpdates = () =>
+  new HttpException(
+    { message: 'Too many updates. Try again soon.', code: 'too_many_updates' },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+export const updateClosed = () =>
+  new ConflictException({
+    message: 'This update was replaced or closed.',
+    code: 'update_closed',
+  });
+export const ownUpdate = () =>
+  new ConflictException({
+    message: "You posted this update, so it isn't waiting on you.",
+    code: 'own_update',
+  });
+export const cannotCloseUpdate = () =>
+  new ForbiddenException({
+    message: "You can't close this update.",
+    code: 'cannot_close',
+  });
+
+export const invalidCursor = () =>
+  new BadRequestException({ message: 'That page link is not valid.', code: 'invalid_cursor' });

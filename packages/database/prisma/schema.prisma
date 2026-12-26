@@ -132,6 +132,7 @@ model Outing {
   reports    ChildReport[]
   questions  WhereaboutsQuestion[]
   alerts     UrgentAlert[]
+  updates    GroupUpdate[]
 
   @@index([organizerId, status])
   @@index([closedAt, purgedAt])
@@ -280,6 +281,9 @@ model Member {
   alertResponses  AlertResponse[]
   alertRecipients AlertRecipient[]
   alertDeliveries AlertDelivery[]
+  updatesPosted   GroupUpdate[]         @relation("UpdatePostedBy")
+  updatesClosed   GroupUpdate[]         @relation("UpdateClosedBy")
+  updateReplies   UpdateReply[]
 
   notifyStatus      NotifyStatus       @default(not_confirmed)
   notifyConfirmedAt DateTime?
@@ -438,6 +442,7 @@ model QuestionReply {
   memberId   String?
   kind       ReplyKind
   reportId   String?
+  note       String?
   tappedAt   DateTime
   receivedAt DateTime
   late       Boolean
@@ -564,4 +569,62 @@ model AlertDelivery {
   subscription   PushSubscription?  @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
   @@index([alertId])
+}
+
+enum UpdateReplyKind {
+  in
+  not_me
+  on_my_way
+  at_meeting_point
+}
+
+enum UpdateStatus {
+  open
+  replaced
+  closed
+}
+
+// Hand-written partial unique index "group_update_one_open_per_outing": one update per outing
+// WHERE status = 'open'. Prisma cannot model it; see the group_updates migration.
+// postedByMemberId null = the organizer.
+model GroupUpdate {
+  id                String        @id @default(uuid())
+  outingId          String
+  postedByMemberId  String?
+  text              String
+  tappedAt          DateTime
+  receivedAt        DateTime
+  late              Boolean
+  /// Shared sequence with the other statements: breaks receivedAt ties by insert order.
+  seq               BigInt        @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  status            UpdateStatus  @default(open)
+  /// Set when this update's push was sent; the 2-minute push cap reads the newest one.
+  pushedAt          DateTime?
+  closedAt          DateTime?
+  closedByMemberId  String?
+  closedByOrganizer Boolean       @default(false)
+  outing            Outing        @relation(fields: [outingId], references: [id])
+  postedBy          Member?       @relation("UpdatePostedBy", fields: [postedByMemberId], references: [id], onDelete: Cascade)
+  closedBy          Member?       @relation("UpdateClosedBy", fields: [closedByMemberId], references: [id], onDelete: Cascade)
+  replies           UpdateReply[]
+
+  @@index([outingId, receivedAt])
+}
+
+// memberId null = the organizer.
+model UpdateReply {
+  id         String          @id @default(uuid())
+  updateId   String
+  memberId   String?
+  kind       UpdateReplyKind
+  note       String?
+  tappedAt   DateTime
+  receivedAt DateTime
+  late       Boolean
+  /// Shared sequence with the other statements: breaks receivedAt ties by insert order.
+  seq        BigInt          @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  update     GroupUpdate     @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([updateId, receivedAt])
 }

@@ -419,3 +419,76 @@ describe('useOutbox', () => {
     for (const t of texts) expect(t).not.toMatch(BANNED_COPY);
   });
 });
+
+describe('useOutbox update_reply', () => {
+  const upd = (over: Partial<OutboxItem> = {}) =>
+    make({
+      kind: 'update_reply',
+      childId: null,
+      updateId: 'u1',
+      body: { kind: 'in', note: 'Yes' },
+      ...over,
+    });
+
+  it('resends to the update replies route with the same clientRef', async () => {
+    const call = jest.fn().mockResolvedValue(RESP);
+    const { result, apply } = setup(call);
+    const it1 = upd();
+    act(() => result.current.enqueue(it1));
+    act(() => result.current.flush());
+    await settle();
+    expect(call.mock.calls[0]![0]).toBe('/outings/o1/coordination/updates/u1/replies');
+    expect(sentBody(call, 0)).toMatchObject({
+      kind: 'in',
+      note: 'Yes',
+      clientRef: it1.tap.clientRef,
+    });
+    expect(apply).toHaveBeenCalledWith(RESP);
+    expect(result.current.items).toEqual([]);
+  });
+
+  it('never asks isUrgentChild for it', async () => {
+    const call = jest.fn().mockResolvedValue(RESP);
+    const urgent = jest.fn(() => true);
+    const { result } = setup(call, urgent);
+    act(() => result.current.enqueue(upd()));
+    act(() => result.current.flush());
+    await settle();
+    expect(urgent).not.toHaveBeenCalled();
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops on 409 update_closed with the replaced-or-closed notice', async () => {
+    const call = jest.fn().mockRejectedValue(new ApiError(409, 'x', 'update_closed'));
+    const { result } = setup(call);
+    act(() => result.current.enqueue(upd()));
+    act(() => result.current.flush());
+    await settle();
+    expect(result.current.items).toEqual([]);
+    expect(result.current.notices[0]!.message).toBe(
+      'Not sent: that update was replaced or closed.',
+    );
+    expect(result.current.notices[0]!.reason).toBe('answered');
+  });
+
+  it('keeps it after a network failure', async () => {
+    const call = jest.fn().mockRejectedValue(new TypeError('offline'));
+    const { result } = setup(call);
+    act(() => result.current.enqueue(upd()));
+    act(() => result.current.flush());
+    await settle();
+    expect(result.current.items).toHaveLength(1);
+  });
+
+  it('drops one that is more than 30 minutes old', async () => {
+    const call = jest.fn();
+    const { result } = setup(call);
+    const old = upd();
+    old.tap = { ...old.tap, at: old.tap.at - 31 * 60_000, wall: old.tap.wall - 31 * 60_000 };
+    act(() => result.current.enqueue(old));
+    act(() => result.current.flush());
+    await settle();
+    expect(call).not.toHaveBeenCalled();
+    expect(result.current.notices[0]!.reason).toBe('too_old');
+  });
+});

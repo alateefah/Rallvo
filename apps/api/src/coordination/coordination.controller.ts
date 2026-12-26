@@ -1,14 +1,27 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
-import type { CoordinationResponse } from '@rallvo/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { ActivityPage, CoordinationResponse } from '@rallvo/shared';
 import type { Response } from 'express';
 import { OrganizerAppEnabledGuard } from '../common/feature-flag.guard';
 import { CoordinationPushService } from './coordination-push.service';
 import { CoordinationService } from './coordination.service';
 import { CloseQuestionDto } from './dto/close-question.dto';
+import { CloseUpdateDto } from './dto/close-update.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { CreateReminderDto } from './dto/create-reminder.dto';
 import { CreateReplyDto } from './dto/create-reply.dto';
 import { CreateReportDto } from './dto/create-report.dto';
+import { CreateUpdateReplyDto } from './dto/create-update-reply.dto';
+import { CreateUpdateDto } from './dto/create-update.dto';
 import type { CoordinationPushKind } from './dto/push-kind.dto';
 import type { Participant } from './dto/participant.dto';
 import type { WriteResult } from './dto/write-result.dto';
@@ -26,6 +39,15 @@ export class CoordinationController {
   @UseGuards(OrganizerAppEnabledGuard, ParticipantGuard)
   get(@CurrentParticipant() participant: Participant): Promise<CoordinationResponse> {
     return this.coordination.read(participant);
+  }
+
+  @Get('activity')
+  @UseGuards(OrganizerAppEnabledGuard, ParticipantGuard)
+  activity(
+    @CurrentParticipant() participant: Participant,
+    @Query('cursor') cursor: unknown,
+  ): Promise<ActivityPage> {
+    return this.coordination.activityPage(participant, typeof cursor === 'string' ? cursor : '');
   }
 
   @Post('reports')
@@ -85,6 +107,39 @@ export class CoordinationController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<CoordinationResponse> {
     return this.respond(res, await this.coordination.close(participant, questionId, dto));
+  }
+
+  @Post('updates')
+  @UseGuards(OrganizerAppEnabledGuard, ParticipantGuard)
+  async postUpdate(
+    @CurrentParticipant() participant: Participant,
+    @Body() dto: CreateUpdateDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CoordinationResponse> {
+    const result = await this.coordination.postUpdate(participant, dto);
+    return this.respond(res, result, participant, 'update');
+  }
+
+  @Post('updates/:updateId/replies')
+  @UseGuards(OrganizerAppEnabledGuard, ParticipantGuard)
+  async replyToUpdate(
+    @CurrentParticipant() participant: Participant,
+    @Param('updateId', ParseUUIDPipe) updateId: string,
+    @Body() dto: CreateUpdateReplyDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CoordinationResponse> {
+    return this.respond(res, await this.coordination.replyToUpdate(participant, updateId, dto));
+  }
+
+  @Post('updates/:updateId/close')
+  @UseGuards(OrganizerAppEnabledGuard, ParticipantGuard)
+  async closeUpdate(
+    @CurrentParticipant() participant: Participant,
+    @Param('updateId', ParseUUIDPipe) updateId: string,
+    @Body() dto: CloseUpdateDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CoordinationResponse> {
+    return this.respond(res, await this.coordination.closeUpdate(participant, updateId, dto));
   }
 
   private respond(

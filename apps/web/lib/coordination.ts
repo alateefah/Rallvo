@@ -110,6 +110,7 @@ function freshClaim(child: ChildStatus, now: number): StatementView | null {
     receivedAt: w.since,
     late: false,
     questionId: null,
+    note: null,
   };
 }
 

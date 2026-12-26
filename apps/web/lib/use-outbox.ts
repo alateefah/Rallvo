@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CoordinationResponse } from '@rallvo/shared';
 import { ApiError } from './api';
-import { isAnsweredError, postReply, postReport, type ApiCall } from './coordination-api';
+import {
+  isAnsweredError,
+  postReply,
+  postReport,
+  postUpdateReply,
+  type ApiCall,
+} from './coordination-api';
 import {
   answeredMessage,
   decodeOutbox,
@@ -45,7 +51,9 @@ function load(outingId: string): { items: OutboxItem[]; storageOk: boolean } {
   try {
     const raw = localStorage.getItem(outboxKey(outingId));
     const items = decodeOutbox(raw);
-    if (raw !== null && items === null) localStorage.removeItem(outboxKey(outingId));
+    if (raw !== null && (items === null || items.length === 0)) {
+      localStorage.removeItem(outboxKey(outingId));
+    }
     return { items: items ?? [], storageOk: true };
   } catch {
     return { items: [], storageOk: false };
@@ -143,7 +151,8 @@ export function useOutbox(call: ApiCall, outingId: string, options: Options): Us
           if (!item) return;
           let action;
           try {
-            action = nextAction(item, optsRef.current.isUrgentChild(item.childId));
+            const childId = item.childId;
+            action = nextAction(item, childId !== null && optsRef.current.isUrgentChild(childId));
           } catch {
             return; // could not tell: keep the item for the next read
           }
@@ -166,13 +175,21 @@ export function useOutbox(call: ApiCall, outingId: string, options: Options): Us
                     item.body as Parameters<typeof postReport>[2],
                     item.tap,
                   )
-                : await postReply(
-                    callRef.current,
-                    outingId,
-                    item.questionId ?? '',
-                    item.body as Parameters<typeof postReply>[3],
-                    item.tap,
-                  );
+                : item.kind === 'update_reply'
+                  ? await postUpdateReply(
+                      callRef.current,
+                      outingId,
+                      item.updateId ?? '',
+                      item.body as Parameters<typeof postUpdateReply>[3],
+                      item.tap,
+                    )
+                  : await postReply(
+                      callRef.current,
+                      outingId,
+                      item.questionId ?? '',
+                      item.body as Parameters<typeof postReply>[3],
+                      item.tap,
+                    );
             if (stale()) return;
             remove(item.id);
             optsRef.current.apply(response);

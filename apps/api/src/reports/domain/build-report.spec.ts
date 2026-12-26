@@ -1,4 +1,9 @@
-import type { ReportSnapshot, SnapshotAlert, SnapshotQuestion } from '../dto/report-snapshot.dto';
+import type {
+  ReportSnapshot,
+  SnapshotAlert,
+  SnapshotQuestion,
+  SnapshotUpdate,
+} from '../dto/report-snapshot.dto';
 import { buildReport } from './build-report';
 import { ALERT_RESPONSE_ACTIONS, REPORT_FOOTER } from './report-copy';
 
@@ -28,6 +33,7 @@ function snapshot(over: Partial<ReportSnapshot> = {}): ReportSnapshot {
     reports: [],
     questions: [],
     alerts: [],
+    updates: [],
     ...over,
   };
 }
@@ -48,6 +54,21 @@ const question = (over: Partial<SnapshotQuestion> = {}): SnapshotQuestion => ({
   ...over,
 });
 
+const update = (over: Partial<SnapshotUpdate> = {}): SnapshotUpdate => ({
+  id: 'u1',
+  postedByMemberId: 'm2',
+  text: 'Meet at the gate at 3',
+  status: 'closed',
+  tappedAt: min(50),
+  receivedAt: min(50),
+  late: false,
+  closedAt: min(70),
+  closedByMemberId: null,
+  closedByOrganizer: true,
+  replies: [],
+  ...over,
+});
+
 const alert = (over: Partial<SnapshotAlert> = {}): SnapshotAlert => ({
   id: 'a1',
   childId: 'c1',
@@ -63,6 +84,181 @@ const alert = (over: Partial<SnapshotAlert> = {}): SnapshotAlert => ({
   reunitedWith: 'Sam',
   responses: [],
   ...over,
+});
+
+describe('buildReport updates and notes', () => {
+  it('shows the posted update with its text, replies with their notes, and a closed update', () => {
+    const r = buildReport(
+      snapshot({
+        updates: [
+          update({
+            replies: [
+              {
+                id: 'ur1',
+                memberId: 'm1',
+                kind: 'on_my_way',
+                note: 'Five minutes',
+                tappedAt: min(55),
+                receivedAt: min(55),
+                late: true,
+              },
+              {
+                id: 'ur2',
+                memberId: null,
+                kind: 'in',
+                note: null,
+                tappedAt: min(56),
+                receivedAt: min(56),
+                late: false,
+              },
+            ],
+          }),
+        ],
+      }),
+      'Europe/London',
+    );
+    const rows = r.timeline.map((e) => [e.by, e.action, e.detail, e.late, e.child]);
+    expect(rows).toEqual([
+      ['Kim', 'Posted an update', 'Meet at the gate at 3', false, null],
+      ['Sam', 'On my way', 'Five minutes', true, null],
+      ['Olu', "I'm in", null, false, null],
+      ['Olu', 'Closed the update', null, false, null],
+    ]);
+    expect(r.totals.updates).toBe(1);
+    expect(r.totals.updateReplies).toBe(2);
+  });
+
+  it('labels all four update reply kinds', () => {
+    const kinds = ['in', 'not_me', 'on_my_way', 'at_meeting_point'] as const;
+    const r = buildReport(
+      snapshot({
+        updates: [
+          update({
+            status: 'open',
+            closedAt: null,
+            replies: kinds.map((kind, i) => ({
+              id: `ur${i}`,
+              memberId: 'm1',
+              kind,
+              note: null,
+              tappedAt: min(51 + i),
+              receivedAt: min(51 + i),
+              late: false,
+            })),
+          }),
+        ],
+      }),
+      'Europe/London',
+    );
+    expect(r.timeline.slice(1).map((e) => e.action)).toEqual([
+      "I'm in",
+      'Not me',
+      'On my way',
+      'At the meeting point',
+    ]);
+  });
+
+  it('adds a close row only for closed updates, not open or replaced ones', () => {
+    const r = buildReport(
+      snapshot({
+        updates: [
+          update({ id: 'u1', status: 'replaced', closedAt: min(60) }),
+          update({
+            id: 'u2',
+            status: 'open',
+            closedAt: null,
+            receivedAt: min(61),
+            tappedAt: min(61),
+          }),
+        ],
+      }),
+      'Europe/London',
+    );
+    expect(r.timeline.map((e) => e.action)).toEqual(['Posted an update', 'Posted an update']);
+    expect(r.totals.updates).toBe(2);
+  });
+
+  it('closed by a member names them', () => {
+    const r = buildReport(
+      snapshot({ updates: [update({ closedByMemberId: 'm1', closedByOrganizer: false })] }),
+      'Europe/London',
+    );
+    expect(r.timeline.find((e) => e.action === 'Closed the update')?.by).toBe('Sam');
+  });
+
+  it('shows a question reply note as the row detail', () => {
+    const r = buildReport(
+      snapshot({
+        questions: [
+          question({
+            replies: [
+              {
+                id: 'p1',
+                memberId: 'm1',
+                kind: 'checking',
+                reportId: null,
+                note: 'Looking by the pool',
+                tappedAt: min(12),
+                receivedAt: min(12),
+                late: false,
+              },
+            ],
+          }),
+        ],
+      }),
+      'Europe/London',
+    );
+    expect(r.timeline.find((e) => e.action === 'Replied: checking')?.detail).toBe(
+      'Looking by the pool',
+    );
+  });
+
+  it('a reply-written report reads place · “note”, or just one of them', () => {
+    const rep = (id: string, place: string | null) => ({
+      id,
+      childId: 'c1',
+      memberId: 'm1',
+      kind: 'with_me' as const,
+      place,
+      tappedAt: min(12),
+      receivedAt: min(12),
+      late: false,
+      questionId: 'q1',
+      alertId: null,
+    });
+    const reply = (id: string, reportId: string, note: string | null) => ({
+      id,
+      memberId: 'm1',
+      kind: 'with_me' as const,
+      reportId,
+      note,
+      tappedAt: min(12),
+      receivedAt: min(12),
+      late: false,
+    });
+    const r = buildReport(
+      snapshot({
+        reports: [rep('r1', 'Cafe'), rep('r2', null), rep('r3', 'Pool'), rep('r4', null)],
+        questions: [
+          question({
+            replies: [
+              reply('p1', 'r1', 'back soon'),
+              reply('p2', 'r2', 'by the door'),
+              reply('p3', 'r3', null),
+              reply('p4', 'r4', null),
+            ],
+          }),
+        ],
+      }),
+      'Europe/London',
+    );
+    expect(r.timeline.filter((e) => e.action.startsWith('Replied')).map((e) => e.detail)).toEqual([
+      'Cafe · “back soon”',
+      '“by the door”',
+      'Pool',
+      null,
+    ]);
+  });
 });
 
 describe('buildReport', () => {
@@ -187,6 +383,7 @@ describe('buildReport', () => {
                 memberId: 'm2',
                 kind: 'checking',
                 reportId: null,
+                note: null,
                 tappedAt: min(12),
                 receivedAt: min(13),
                 late: true,
@@ -240,6 +437,7 @@ describe('buildReport', () => {
                 memberId: 'm1',
                 kind: 'with_me',
                 reportId: 'r1',
+                note: null,
                 tappedAt: min(12),
                 receivedAt: min(12),
                 late: false,

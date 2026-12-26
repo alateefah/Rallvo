@@ -1,4 +1,5 @@
 import type {
+  ActivityPage,
   AlertBody,
   AlertCloseBody,
   AlertOutcomeValue,
@@ -10,6 +11,9 @@ import type {
   ReminderBody,
   ReplyBody,
   ReportBody,
+  UpdateBody,
+  UpdateCloseBody,
+  UpdateReplyBody,
 } from '@rallvo/shared';
 import { ApiError } from './api';
 
@@ -52,7 +56,11 @@ export class RequestTimeoutError extends Error {
  * Calls with an AbortSignal and rejects with RequestTimeoutError after 10 s, even if the caller
  * ignores the signal, so a request that never settles cannot leave the page waiting forever.
  */
-function timed(call: ApiCall, path: string, init: RequestInit = {}): Promise<CoordinationResponse> {
+function timed<T = CoordinationResponse>(
+  call: ApiCall,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -61,10 +69,9 @@ function timed(call: ApiCall, path: string, init: RequestInit = {}): Promise<Coo
       reject(new RequestTimeoutError());
     }, REQUEST_TIMEOUT_MS);
   });
-  return Promise.race([
-    call<CoordinationResponse>(path, { ...init, signal: controller.signal }),
-    timeout,
-  ]).finally(() => clearTimeout(timer));
+  return Promise.race([call<T>(path, { ...init, signal: controller.signal }), timeout]).finally(
+    () => clearTimeout(timer),
+  );
 }
 
 /**
@@ -174,4 +181,42 @@ export function postAlertClose(
 ) {
   const payload: AlertCloseBody = { outcome, clientRef: tap.clientRef };
   return post(call, `${base(outingId)}/alerts/${encodeURIComponent(alertId)}/close`, payload);
+}
+
+export function postUpdate(
+  call: ApiCall,
+  outingId: string,
+  body: Omit<UpdateBody, 'elapsedMs' | 'clientRef'>,
+  tap: Tap,
+) {
+  const payload: UpdateBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
+  return post(call, `${base(outingId)}/updates`, payload);
+}
+
+export function postUpdateReply(
+  call: ApiCall,
+  outingId: string,
+  updateId: string,
+  body: Omit<UpdateReplyBody, 'elapsedMs' | 'clientRef'>,
+  tap: Tap,
+) {
+  const payload: UpdateReplyBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
+  return post(call, `${base(outingId)}/updates/${encodeURIComponent(updateId)}/replies`, payload);
+}
+
+export function postUpdateClose(call: ApiCall, outingId: string, updateId: string, tap: Tap) {
+  const payload: UpdateCloseBody = { clientRef: tap.clientRef };
+  return post(call, `${base(outingId)}/updates/${encodeURIComponent(updateId)}/close`, payload);
+}
+
+/** The next page of Activity, older than `cursor`. */
+export function getActivityPage(
+  call: ApiCall,
+  outingId: string,
+  cursor: string,
+): Promise<ActivityPage> {
+  return timed<ActivityPage>(
+    call,
+    `${base(outingId)}/activity?cursor=${encodeURIComponent(cursor)}`,
+  );
 }

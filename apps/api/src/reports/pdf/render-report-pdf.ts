@@ -200,6 +200,8 @@ export async function renderReportPdf(report: OutingReport): Promise<Buffer> {
       `Questions: ${t.questions.sorted} sorted, ${t.questions.unresolved} unresolved, ${t.questions.canceled} cancelled`,
       `Alerts: ${t.alerts.reunited} reunited, ${t.alerts.mistaken} raised by mistake, ${t.alerts.unresolved} unresolved`,
       `Alert responses: ${t.alertResponses}`,
+      `Updates: ${t.updates}`,
+      `Update replies: ${t.updateReplies}`,
     ].join('\n'),
     10,
   );

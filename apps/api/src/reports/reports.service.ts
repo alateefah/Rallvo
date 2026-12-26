@@ -121,7 +121,7 @@ export class ReportsService {
     outingId: string,
     outing: Awaited<ReturnType<ReportsService['availableOuting']>>,
   ): Promise<ReportSnapshot> {
-    const [members, children, reports, questions, alerts] = await Promise.all([
+    const [members, children, reports, questions, alerts, updates] = await Promise.all([
       tx.member.findMany({
         where: { outingId, status: { in: ['approved', 'left', 'removed'] } },
         orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
@@ -133,6 +133,7 @@ export class ReportsService {
         include: { replies: true, reminders: true },
       }),
       tx.urgentAlert.findMany({ where: { outingId }, include: { responses: true } }),
+      tx.groupUpdate.findMany({ where: { outingId }, include: { replies: true } }),
     ]);
     // Members with a pending or declined request are not participants, but a reply or report can
     // only come from one who was approved, so every author is in `members`.
@@ -151,6 +152,7 @@ export class ReportsService {
       reports,
       questions,
       alerts,
+      updates,
     };
   }
 }

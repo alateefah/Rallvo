@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
-import type { CoordinationResponse } from '@rallvo/shared';
+import type { ActivityEntry, CoordinationResponse } from '@rallvo/shared';
 import { ApiError } from './api';
-import { useCoordination } from './use-coordination';
+import { useActivity, useCoordination } from './use-coordination';
 
 const T0 = Date.parse('2026-12-25T10:00:00.000Z');
 
@@ -17,6 +17,10 @@ function resp(over: Partial<CoordinationResponse> & { tag?: string } = {}): Coor
     questions: [],
     alertsEnabled: false,
     alerts: [],
+    update: null,
+    people: [],
+    activity: [],
+    activityCursor: null,
     ...rest,
   };
 }
@@ -371,5 +375,86 @@ describe('useCoordination', () => {
       expect(seen).toEqual(['a']);
       expect(result.current.connected).toBe(true);
     });
+  });
+});
+
+describe('useActivity', () => {
+  const ent = (id: string): ActivityEntry =>
+    ({
+      id,
+      at: '2026-12-25T10:00:00.000Z',
+      tappedAt: null,
+      late: false,
+      by: null,
+      kind: 'update_closed',
+    }) as ActivityEntry;
+  const ids = (l: ActivityEntry[]) => l.map((v) => v.id);
+
+  it('merges pages by id (poll page replaces the newest, older pages kept, duplicates once)', async () => {
+    const fetchPage = jest.fn().mockResolvedValue({ entries: [ent('d'), ent('c')], cursor: null });
+    const { result, rerender } = renderHook(
+      ({ entries, cursor }) => useActivity(entries, cursor, fetchPage),
+      { initialProps: { entries: [ent('a'), ent('b'), ent('c')], cursor: 'k1' as string | null } },
+    );
+    expect(ids(result.current.entries)).toEqual(['a', 'b', 'c']);
+    expect(result.current.cursor).toBe('k1');
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(fetchPage).toHaveBeenCalledWith('k1');
+    expect(ids(result.current.entries)).toEqual(['a', 'b', 'c', 'd']);
+    expect(result.current.cursor).toBeNull();
+    // A later poll: a new entry on top; c has aged out of the poll window but is kept.
+    rerender({ entries: [ent('z'), ent('a'), ent('b')], cursor: 'k2' });
+    expect(ids(result.current.entries)).toEqual(['z', 'a', 'b', 'c', 'd']);
+    expect(result.current.cursor).toBeNull(); // own tail cursor wins once older pages are loaded
+  });
+
+  it('follows the poll cursor until older pages are loaded', () => {
+    const { result, rerender } = renderHook(
+      ({ entries, cursor }) => useActivity(entries, cursor, jest.fn()),
+      { initialProps: { entries: [ent('a')], cursor: null as string | null } },
+    );
+    expect(result.current.cursor).toBeNull();
+    rerender({ entries: [ent('a'), ent('b')], cursor: 'k9' });
+    expect(result.current.cursor).toBe('k9');
+  });
+
+  it('keeps the list and reports an error when a page fails', async () => {
+    const fetchPage = jest.fn().mockRejectedValue(new Error('x'));
+    const { result } = renderHook(() => useActivity([ent('a')], 'k1', fetchPage));
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(ids(result.current.entries)).toEqual(['a']);
+    expect(result.current.cursor).toBe('k1');
+    expect(result.current.error).toBe(true);
+  });
+
+  it('reset() releases the older pages and goes back to the poll cursor', async () => {
+    const fetchPage = jest.fn().mockResolvedValue({ entries: [ent('d')], cursor: null });
+    const { result } = renderHook(() => useActivity([ent('a'), ent('b')], 'k1', fetchPage));
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(ids(result.current.entries)).toEqual(['a', 'b', 'd']);
+    act(() => result.current.reset());
+    expect(ids(result.current.entries)).toEqual(['a', 'b']);
+    expect(result.current.cursor).toBe('k1');
+  });
+
+  it('drops the kept pages when a new first page does not overlap them', async () => {
+    const fetchPage = jest.fn().mockResolvedValue({ entries: [ent('d')], cursor: null });
+    const { result, rerender } = renderHook(
+      ({ entries, cursor }) => useActivity(entries, cursor, fetchPage),
+      { initialProps: { entries: [ent('a'), ent('b')], cursor: 'k1' as string | null } },
+    );
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    // More than a page arrived between polls: the new page no longer reaches the old one.
+    rerender({ entries: [ent('x'), ent('y')], cursor: 'k2' });
+    expect(ids(result.current.entries)).toEqual(['x', 'y']);
+    expect(result.current.cursor).toBe('k2');
   });
 });

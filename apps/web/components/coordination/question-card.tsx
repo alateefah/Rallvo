@@ -14,7 +14,7 @@ import { ReportSheet, type SheetValues } from './report-sheet';
 import { sendOrQueue } from './send-or-queue';
 
 const SHEET_REPLIES = ['with_me', 'can_see', 'saw_earlier'] as const;
-const DIRECT_REPLIES = ['not_with_me', 'checking', 'unable'] as const;
+const NOTE_REPLIES = ['not_with_me', 'checking', 'unable'] as const;
 const NOT_SORTED_HINT = 'Someone needs to tap With me now first.';
 
 function timelineText(entry: TimelineEntry, q: QuestionView, ctx: CoordinationCtx): string {
@@ -39,6 +39,9 @@ function Timeline({ q, ctx }: { q: QuestionView; ctx: CoordinationCtx }) {
           {timelineText(entry, q, ctx)}
           {/* A reply's statement line already carries its age. */}
           {entry.kind !== 'reply' && ` · ${formatAgo(Date.parse(entry.at), ctx.now)}`}
+          {entry.kind === 'reply' && entry.reply.note && (
+            <q className="block text-muted">{entry.reply.note}</q>
+          )}
         </li>
       ))}
     </ol>
@@ -58,8 +61,6 @@ interface QuestionCardProps {
 export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: QuestionCardProps) {
   const [expanded, setExpanded] = useState(focused);
   const [row, setRow] = useState<string | null>(focused ? 'timeline' : null);
-  // The one-tap reply last sent from this card; shown as "Sent: … · just now" until the next refresh.
-  const [sentKind, setSentKind] = useState<string | null>(null);
   const ref = useRef<HTMLLIElement>(null);
   const open = q.status === 'open';
   const closed = q.timeline.find(
@@ -67,9 +68,6 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
   );
   const isAsker = q.askedBy.participantId === ctx.viewerId;
   const bodyId = `question-body-${q.id}`;
-
-  // The next refresh shows the reply in the counts, so the "Sent" line goes.
-  useEffect(() => setSentKind(null), [ctx.reads]);
 
   useEffect(() => {
     if (!focused) return;
@@ -80,11 +78,8 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
 
   // A reply about a child with an open alert is urgent: it is never put on the waiting list.
   const urgent = ctx.openAlertId(q.childId) !== null;
-  // Set when the last one-tap reply was queued, so the row does not claim it was sent.
-  const queued = useRef(false);
-
-  /** Sends a reply, or queues it when it failed without an answer. Resolves true if sent. */
-  async function sendReply(kind: ReplyKindValue, values: SheetValues, tap: Tap): Promise<boolean> {
+  /** Sends a reply, or queues it when it failed without an answer. */
+  async function reply(kind: ReplyKindValue, values: SheetValues, tap: Tap) {
     const body = { kind, ...values };
     const item: OutboxItem = {
       id: tap.clientRef,
@@ -98,12 +93,8 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
     const r = await sendOrQueue(ctx, urgent, item, () =>
       postReply(ctx.call, ctx.outingId, q.id, body, tap),
     );
-    if (r) ctx.apply(r, `Reply sent about ${q.childName}.`);
-    return r !== null;
-  }
-  async function reply(kind: ReplyKindValue, values: SheetValues, tap: Tap) {
-    await sendReply(kind, values, tap);
     setRow(null);
+    if (r) ctx.apply(r, `Reply sent about ${q.childName}.`);
   }
   const close =
     (outcome: 'resolved' | 'unresolved' | 'canceled', message: string) => async (tap: Tap) => {
@@ -114,13 +105,22 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
   const showRemind = open && q.remindableCount > 0 && q.remindersLeft > 0;
   const remindLabel = `Remind the ${q.remindableCount} who haven't replied`;
 
-  const sheetRow = (kind: (typeof SHEET_REPLIES)[number]): RowSpec => ({
+  const sheetRow = (
+    kind: (typeof SHEET_REPLIES)[number] | (typeof NOTE_REPLIES)[number],
+  ): RowSpec => ({
     kind: 'open',
     id: kind,
     label: REPLY_LABELS[kind],
     content: (
       <ReportSheet
-        variant={kind === 'saw_earlier' ? 'saw_earlier' : 'place'}
+        variant={
+          kind === 'saw_earlier'
+            ? 'saw_earlier'
+            : kind === 'with_me' || kind === 'can_see'
+              ? 'place'
+              : 'plain'
+        }
+        withNote
         heading={REPLY_LABELS[kind]}
         urgent={urgent}
         onSend={(values, tap) => reply(kind, values, tap)}
@@ -143,21 +143,7 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
   const rows: RowSpec[] = [];
   if (open && ctx.canAct) {
     rows.push(...SHEET_REPLIES.map(sheetRow));
-    for (const kind of DIRECT_REPLIES) {
-      rows.push({
-        kind: 'act',
-        id: kind,
-        label: REPLY_LABELS[kind],
-        urgent,
-        sent: sentKind === kind,
-        onDone: () => {
-          if (!queued.current) setSentKind(kind);
-        },
-        onAct: async (tap) => {
-          queued.current = !(await sendReply(kind, {}, tap));
-        },
-      });
-    }
+    rows.push(...NOTE_REPLIES.map(sheetRow));
     if (showRemind) {
       rows.push({
         kind: 'act',
@@ -260,7 +246,10 @@ export function QuestionCard({ question: q, ctx, focused, focusNonce = 0 }: Ques
                   </span>
                   {': '}
                   {a.latest ? (
-                    statementLine(a.latest, q.childName, ctx.viewerId, ctx.now)
+                    <>
+                      {statementLine(a.latest, q.childName, ctx.viewerId, ctx.now)}
+                      {a.latest.note && <q className="block text-muted">{a.latest.note}</q>}
+                    </>
                   ) : (
                     <em className="text-slate">No reply yet</em>
                   )}

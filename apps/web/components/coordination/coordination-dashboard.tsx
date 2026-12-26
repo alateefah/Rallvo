@@ -4,17 +4,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CoordinationResponse } from '@rallvo/shared';
 import { Notice } from '@/components/organizer/gallery/notice';
 import { CARD_CLASS } from '@/components/organizer/gallery/gallery-classes';
-import type { ApiCall } from '@/lib/coordination-api';
-import { useCoordination } from '@/lib/use-coordination';
+import type { ActivityEntry } from '@rallvo/shared';
+import { getActivityPage, type ApiCall } from '@/lib/coordination-api';
+import { useActivity, useCoordination } from '@/lib/use-coordination';
 import { useOutbox } from '@/lib/use-outbox';
 import { AlertCard } from './alert-card';
 import { ChildPanel } from './child-panel';
 import { ChildPills } from './child-pills';
+import { ActivityList } from './activity-list';
 import { ClosingBanner } from './closing-banner';
 import type { CoordinationCtx } from './coordination-context';
 import { ConnectionBanner } from './connection-banner';
 import { OutboxList } from './outbox-list';
+import { PeopleList } from './people-list';
+import { PostUpdateRow } from './post-update-row';
 import { QuestionCard } from './question-card';
+import { RightNowTabs, type RightNowTab } from './right-now-tabs';
+import { UpdateCard } from './update-card';
 
 const TITLE_PREFIX = 'Urgent alert · ';
 const HEADING = 'border-b border-ink pb-3 font-home-display text-[1.375rem] font-light text-ink';
@@ -28,6 +34,8 @@ interface CoordinationDashboardProps {
   /** The outing's end and time zone. In the last 30 minutes a closing banner shows above the board. */
   closing?: { endsAt: string; timeZone: string };
 }
+
+const NO_ACTIVITY: ActivityEntry[] = [];
 
 const isUsable = (d: CoordinationResponse | null): d is CoordinationResponse =>
   !!d && !!d.viewer && Array.isArray(d.children) && Array.isArray(d.questions);
@@ -115,6 +123,18 @@ export function CoordinationDashboard({
   // A read answered group_closed / not_a_member closes the board even though `data` still says open.
   const open = isUsable(data) && data.open && !closed;
   const [announcement, setAnnouncement] = useState('');
+  // The tab survives refreshes (the dashboard stays mounted), not reloads.
+  const [tab, setTab] = useState<RightNowTab>('now');
+  const activity = useActivity(
+    data?.activity ?? NO_ACTIVITY,
+    data?.activityCursor ?? null,
+    (cursor) => getActivityPage(call, outingId, cursor),
+  );
+  // Older pages loaded with "Show earlier" are kept only until the person leaves the Activity tab.
+  const resetActivity = activity.reset;
+  useEffect(() => {
+    if (tab !== 'activity') resetActivity();
+  }, [tab, resetActivity]);
   // `n` changes on every "Where is …?" press, so pressing it again for the same question re-opens it.
   // The selected child, by id. It survives refreshes; if it disappears the first child shows.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -189,78 +209,117 @@ export function CoordinationDashboard({
           </ul>
         )}
 
-        {openQuestions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h3 className={SUBHEADING}>Open questions</h3>
-            <ul className="flex flex-col gap-3">
-              {openQuestions.map((q) => (
-                <QuestionCard
-                  key={q.id}
-                  question={q}
-                  ctx={ctx}
-                  focused={focus?.id === q.id}
-                  focusNonce={focus?.id === q.id ? focus.n : 0}
+        <RightNowTabs
+          tab={tab}
+          onTab={setTab}
+          now={
+            <>
+              {openQuestions.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className={SUBHEADING}>Open questions</h3>
+                  <ul className="flex flex-col gap-3">
+                    {openQuestions.map((q) => (
+                      <QuestionCard
+                        key={q.id}
+                        question={q}
+                        ctx={ctx}
+                        focused={focus?.id === q.id}
+                        focusNonce={focus?.id === q.id ? focus.n : 0}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {data.update && (
+                <ul className="flex flex-col gap-3">
+                  <UpdateCard
+                    key={data.update.id}
+                    update={data.update}
+                    ctx={ctx}
+                    hasChildren={data.children.length > 0}
+                  />
+                </ul>
+              )}
+
+              <div className="flex flex-col gap-3">
+                {!selected ? (
+                  <>
+                    <h3 className={SUBHEADING}>Children</h3>
+                    <p className="text-sm text-muted">No children added yet.</p>
+                  </>
+                ) : !open ? (
+                  // Read-only (ended or closed): every child's card, stacked, as before.
+                  <>
+                    <h3 className={SUBHEADING}>Children</h3>
+                    {data.children.map((c) => (
+                      <ChildPanel key={c.id} child={c} ctx={ctx} />
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <ChildPills
+                      items={data.children}
+                      selectedId={selected.id}
+                      viewerId={ctx.viewerId}
+                      now={ctx.now}
+                      onSelect={setSelectedId}
+                    />
+                    <ChildPanel key={selected.id} child={selected} ctx={ctx} />
+                  </>
+                )}
+              </div>
+
+              {data.children.length === 0 && (
+                <PeopleList
+                  people={data.people ?? []}
+                  viewerId={ctx.viewerId}
+                  postedAt={data.update?.at ?? null}
                 />
-              ))}
-            </ul>
-          </div>
-        )}
+              )}
 
-        <div className="flex flex-col gap-3">
-          {!selected ? (
-            <>
-              <h3 className={SUBHEADING}>Children</h3>
-              <p className="text-sm text-muted">No children added yet.</p>
-            </>
-          ) : !open ? (
-            // Read-only (ended or closed): every child's card, stacked, as before.
-            <>
-              <h3 className={SUBHEADING}>Children</h3>
-              {data.children.map((c) => (
-                <ChildPanel key={c.id} child={c} ctx={ctx} />
-              ))}
-            </>
-          ) : (
-            <>
-              <ChildPills
-                items={data.children}
-                selectedId={selected.id}
-                viewerId={ctx.viewerId}
-                now={ctx.now}
-                onSelect={setSelectedId}
-              />
-              <ChildPanel key={selected.id} child={selected} ctx={ctx} />
-            </>
-          )}
-        </div>
+              <PostUpdateRow ctx={ctx} />
 
-        {closedAlerts.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h3 className={SUBHEADING}>Earlier alerts</h3>
-            <ul className="flex flex-col gap-3">
-              {closedAlerts.map((a) => (
-                <AlertCard key={a.id} alert={a} ctx={ctx} />
-              ))}
-            </ul>
-          </div>
-        )}
+              {closedAlerts.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className={SUBHEADING}>Earlier alerts</h3>
+                  <ul className="flex flex-col gap-3">
+                    {closedAlerts.map((a) => (
+                      <AlertCard key={a.id} alert={a} ctx={ctx} />
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-        {closedQuestions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h3 className={SUBHEADING}>Earlier questions</h3>
-            <ul className="flex flex-col gap-3">
-              {closedQuestions.map((q) => (
-                <QuestionCard
-                  key={q.id}
-                  question={q}
-                  ctx={ctx}
-                  focused={focus?.id === q.id}
-                  focusNonce={focus?.id === q.id ? focus.n : 0}
-                />
-              ))}
-            </ul>
-          </div>
-        )}
+              {closedQuestions.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className={SUBHEADING}>Earlier questions</h3>
+                  <ul className="flex flex-col gap-3">
+                    {closedQuestions.map((q) => (
+                      <QuestionCard
+                        key={q.id}
+                        question={q}
+                        ctx={ctx}
+                        focused={focus?.id === q.id}
+                        focusNonce={focus?.id === q.id ? focus.n : 0}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          }
+          activity={
+            <ActivityList
+              entries={activity.entries}
+              viewerId={ctx.viewerId}
+              cursor={activity.cursor}
+              loading={activity.loading}
+              error={activity.error}
+              loadMore={activity.loadMore}
+            />
+          }
+        />
       </section>
     </>
   );

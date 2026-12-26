@@ -36,6 +36,8 @@ const report = (
     questions: { sorted: 0, unresolved: 0, canceled: 0 },
     alerts: { reunited: 0, mistaken: 0, unresolved: 0 },
     alertResponses: 0,
+    updates: 2,
+    updateReplies: 5,
   },
   timeline,
   availableUntil: '2026-12-28T14:00:00.000Z',
@@ -95,6 +97,14 @@ describe('renderReportPdf', () => {
     expect(drawn).toContain('Ş');
     expect(drawn).toContain('ễ');
     expect(drawn).not.toContain('?');
+  });
+
+  it('lists the update and update-reply totals', async () => {
+    const text = jest.spyOn(PDFDocument.prototype, 'text');
+    await renderReportPdf(report());
+    const drawn = text.mock.calls.map((c) => c[0]).join('|');
+    expect(drawn).toContain('Updates: 2');
+    expect(drawn).toContain('Update replies: 5');
   });
 
   it('draws the disclosure footer on every page', async () => {

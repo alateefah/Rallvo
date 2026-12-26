@@ -1,7 +1,13 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { OBSERVED_MINUTES, PLACE_MAX, QUESTION_TEXT_MAX, STAFF_NOTE_MAX } from '@rallvo/shared';
+import {
+  NOTE_MAX,
+  OBSERVED_MINUTES,
+  PLACE_MAX,
+  QUESTION_TEXT_MAX,
+  STAFF_NOTE_MAX,
+} from '@rallvo/shared';
 import { Field } from '@/components/organizer/gallery/field';
 import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
 import { TextInput } from '@/components/organizer/gallery/text-input';
@@ -35,6 +41,8 @@ interface ReportSheetProps {
   heading: string;
   /** A muted line under the fields. */
   note?: string;
+  /** Adds "Add a note (optional)" (up to 140) after the other fields: question replies. */
+  withNote?: boolean;
   /** The write is urgent (it is about a child with an open alert): failures show the guidance. */
   urgent?: boolean;
   onSend: (values: SheetValues, tap: Tap) => Promise<void>;
@@ -46,12 +54,14 @@ export function ReportSheet({
   variant,
   heading,
   note,
+  withNote = false,
   urgent,
   onSend,
   onCancel,
 }: ReportSheetProps) {
   const id = useId();
   const [text, setText] = useState('');
+  const [noteText, setNoteText] = useState('');
   const [when, setWhen] = useState<Observed | null>(null);
   // Set after "Not sent. Try again.": the values that tap carried. The form is locked so the
   // retry (same tap) sends exactly these; Cancel drops the tap and unlocks.
@@ -68,6 +78,8 @@ export function ReportSheet({
       values = {};
       if (value) values[isQuestion ? 'text' : isStaff ? 'note' : 'place'] = value;
       if (variant === 'saw_earlier' && when !== null) values.observedMinutesAgo = when;
+      const extra = noteText.trim();
+      if (withNote && extra) values.note = extra;
     }
     try {
       await onSend(values, tap);
@@ -123,6 +135,17 @@ export function ReportSheet({
             </label>
           ))}
         </fieldset>
+      )}
+      {withNote && (
+        <Field id={`${id}-note`} label="Add a note (optional)">
+          <TextInput
+            id={`${id}-note`}
+            value={noteText}
+            readOnly={locked}
+            maxLength={NOTE_MAX}
+            onChange={(e) => setNoteText(e.target.value)}
+          />
+        </Field>
       )}
       {note && <p className="text-sm text-muted">{note}</p>}
       {locked && (

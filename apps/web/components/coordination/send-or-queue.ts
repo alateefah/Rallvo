@@ -19,7 +19,12 @@ export async function sendOrQueue(
     return await send();
   } catch (e) {
     // An alert may have opened for this child while the send was in flight: ask again now.
-    if (urgent || isAnsweredError(e) || ctx.hasOpenAlertNow(item.childId)) throw e;
+    if (
+      urgent ||
+      isAnsweredError(e) ||
+      (item.childId !== null && ctx.hasOpenAlertNow(item.childId))
+    )
+      throw e;
     ctx.enqueue(item);
     return null;
   }

@@ -12,6 +12,7 @@ import type {
   SnapshotMember,
   SnapshotQuestion,
   SnapshotReport,
+  SnapshotUpdate,
 } from '../dto/report-snapshot.dto';
 import {
   ALERT_OUTCOMES,
@@ -19,15 +20,18 @@ import {
   ASKED_ACTION,
   CLOSED_ALERT_ACTION,
   CLOSED_QUESTION_ACTION,
+  CLOSED_UPDATE_ACTION,
   CLOSED_UNRESOLVED,
   CLOSER_RALLVO,
   LEFT_SUFFIX,
+  POSTED_UPDATE_ACTION,
   QUESTION_OUTCOMES,
   RAISED_ALERT_ACTION,
   REPLY_ACTIONS,
   REPORT_ACTIONS,
   REPORT_FOOTER,
   REPORT_SCOPE_NOTE,
+  UPDATE_REPLY_ACTIONS,
   reminderAction,
 } from './report-copy';
 
@@ -67,6 +71,11 @@ export function buildReport(snapshot: ReportSnapshot, timeZone: string): OutingR
     });
   };
 
+  // A reply that wrote a report keeps its note; the report row carries it next to the place.
+  const noteOfReport = new Map<string, string>();
+  for (const q of snapshot.questions)
+    for (const rp of q.replies) if (rp.reportId && rp.note) noteOfReport.set(rp.reportId, rp.note);
+
   for (const r of snapshot.reports) {
     // A report written by an alert response shows as that response.
     if (r.alertId) continue;
@@ -75,13 +84,14 @@ export function buildReport(snapshot: ReportSnapshot, timeZone: string): OutingR
       by: nameOf(r.memberId),
       child: childOf(r.childId),
       action: reportAction(r.kind, r.questionId !== null),
-      detail: r.place,
+      detail: reportDetail(r.place, noteOfReport.get(r.id) ?? null),
       outcome: null,
     });
   }
 
   for (const q of snapshot.questions) addQuestion(q);
   for (const a of snapshot.alerts) addAlert(a);
+  for (const u of snapshot.updates) addUpdate(u);
 
   function addQuestion(q: SnapshotQuestion): void {
     const child = childOf(q.childId);
@@ -109,7 +119,7 @@ export function buildReport(snapshot: ReportSnapshot, timeZone: string): OutingR
         by: nameOf(rp.memberId),
         child,
         action: REPLY_ACTIONS[rp.kind],
-        detail: null,
+        detail: rp.note,
         outcome: null,
       });
     }
@@ -122,6 +132,37 @@ export function buildReport(snapshot: ReportSnapshot, timeZone: string): OutingR
         detail: q.sortedWith ? `Sorted with ${q.sortedWith}` : null,
         outcome:
           byRallvo && q.status === 'unresolved' ? CLOSED_UNRESOLVED : QUESTION_OUTCOMES[q.status],
+      });
+    }
+  }
+
+  function addUpdate(u: SnapshotUpdate): void {
+    add(u.tappedAt, u.receivedAt, {
+      late: u.late,
+      by: nameOf(u.postedByMemberId),
+      child: null,
+      action: POSTED_UPDATE_ACTION,
+      detail: u.text,
+      outcome: null,
+    });
+    for (const rp of u.replies) {
+      add(rp.tappedAt, rp.receivedAt, {
+        late: rp.late,
+        by: nameOf(rp.memberId),
+        child: null,
+        action: UPDATE_REPLY_ACTIONS[rp.kind],
+        detail: rp.note,
+        outcome: null,
+      });
+    }
+    // A replaced update has no close row: the next "Posted an update" stands for it.
+    if (u.status === 'closed' && u.closedAt) {
+      add(u.closedAt, u.closedAt, {
+        by: nameOf(u.closedByOrganizer ? null : u.closedByMemberId),
+        child: null,
+        action: CLOSED_UPDATE_ACTION,
+        detail: null,
+        outcome: null,
       });
     }
   }
@@ -226,6 +267,8 @@ function totals(s: ReportSnapshot): ReportTotals {
       unresolved: count(s.alerts, (a) => a.status === 'unresolved'),
     },
     alertResponses: s.alerts.reduce((n, a) => n + a.responses.length, 0),
+    updates: s.updates.length,
+    updateReplies: s.updates.reduce((n, u) => n + u.replies.length, 0),
   };
 }
 
@@ -233,4 +276,10 @@ function totals(s: ReportSnapshot): ReportTotals {
 function reportAction(kind: SnapshotReport['kind'], fromReply: boolean): string {
   if (fromReply && kind !== 'no_longer') return REPLY_ACTIONS[kind];
   return REPORT_ACTIONS[kind];
+}
+
+/** The place, then the note in quotes, joined by " · "; either alone when the other is missing. */
+function reportDetail(place: string | null, note: string | null): string | null {
+  const parts = [place, note ? `\u201C${note}\u201D` : null].filter((p): p is string => !!p);
+  return parts.length ? parts.join(' · ') : null;
 }

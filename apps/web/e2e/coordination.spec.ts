@@ -56,6 +56,49 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
       POLL_WAIT,
     );
 
+    // Adults-only group updates (no children yet): the organizer posts, Sam replies with a note.
+    const orgBoard = page.getByRole('region', { name: 'Right now' });
+    const guestBoard = guest.getByRole('region', { name: 'Right now' });
+    await guest.setViewportSize(mobile);
+    await orgBoard.getByRole('button', { name: 'Post a new update' }).click();
+    await orgBoard.getByLabel('Your update').fill('Meet at the main gate at 3');
+    await orgBoard.getByRole('button', { name: 'Post update', exact: true }).click();
+    const orgUpdate = orgBoard.getByTestId(/^update-/);
+    await expect(orgUpdate.getByText(/Meet at the main gate at 3/)).toBeVisible();
+
+    const guestUpdate = guestBoard.getByTestId(/^update-/);
+    await expect(guestUpdate.getByText(/Meet at the main gate at 3/)).toBeVisible(POLL_WAIT);
+    await guestUpdate.getByRole('button', { name: 'Reply', exact: true }).click();
+    await guestUpdate.getByRole('button', { name: "I'm in" }).click();
+    await guestUpdate.getByLabel('Add a note (optional)').fill('Saving seats');
+    await guestUpdate.getByRole('button', { name: 'Send', exact: true }).click();
+
+    // The organizer's people card for Sam shows the reply and the note.
+    const samCard = orgBoard
+      .getByRole('list', { name: 'People' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Sam' });
+    await expect(samCard.getByText("I'm in", { exact: true })).toBeVisible(POLL_WAIT);
+    await expect(samCard.getByText('Saving seats')).toBeVisible();
+    await expectNoAxeViolations(page, 'organizer Now tab with an update and a reply');
+
+    // Both Activity tabs list the update and the reply, and pass axe at 390 px.
+    for (const [who, user, board] of [
+      ['organizer', page, orgBoard],
+      ['guest', guest, guestBoard],
+    ] as const) {
+      await board.getByRole('tab', { name: 'Activity' }).click();
+      const panel = board.getByRole('tabpanel', { name: 'Activity' });
+      await expect(board.getByRole('tabpanel', { name: 'Now' })).toBeHidden();
+      await expect(board.getByTestId(/^update-/)).toBeHidden();
+      await expect(panel.getByText(/posted an update/)).toBeVisible(POLL_WAIT);
+      await expect(panel.getByText('Meet at the main gate at 3')).toBeVisible();
+      await expect(panel.getByText(/: I'm in/)).toBeVisible(POLL_WAIT);
+      await expect(panel.getByText('Saving seats')).toBeVisible();
+      await expectNoAxeViolations(user, `${who} Activity tab at 390px`);
+      await board.getByRole('tab', { name: 'Now' }).click();
+    }
+
     // Organizer adds Mia with Sam as guardian.
     await page.getByRole('button', { name: 'Add a child' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Mia');
@@ -64,8 +107,6 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Guardian: Sam')).toBeVisible();
 
-    const orgBoard = page.getByRole('region', { name: 'Right now' });
-    const guestBoard = guest.getByRole('region', { name: 'Right now' });
     await expect(orgBoard.getByTestId(/^status-/)).toHaveText('No update yet', POLL_WAIT);
     await expectNoAxeViolations(page, 'organizer dashboard');
 
@@ -101,6 +142,7 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
     // The question is a compact card: Reply opens its rows.
     await guestQuestion.getByRole('button', { name: 'Reply', exact: true }).click();
     await guestQuestion.getByRole('button', { name: 'Checking' }).click();
+    await guestQuestion.getByRole('button', { name: 'Send', exact: true }).click();
 
     // Organizer: 1 of 1 replied; Mark as sorted is disabled until someone says they are with Mia.
     await expect(orgQuestion.getByText(/1 of 1 replied/)).toBeVisible(POLL_WAIT);

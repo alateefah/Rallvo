@@ -144,6 +144,10 @@ export class PurgeService implements PurgeRunner {
         return run(tx.whereaboutsQuestion, { outingId });
       case 'childReport':
         return run(tx.childReport, { outingId });
+      case 'updateReply':
+        return run(tx.updateReply, { update: { outingId } });
+      case 'groupUpdate':
+        return run(tx.groupUpdate, { outingId });
       case 'clientTap':
         return run(tx.clientTap, { outingId });
       case 'pushSubscription':

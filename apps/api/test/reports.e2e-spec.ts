@@ -104,6 +104,46 @@ describe('Reports (integration)', () => {
     });
   });
 
+  describe('updates in the report', () => {
+    it('shows updates, replies and notes, with totals', async () => {
+      const s = await closedOuting();
+      const upd = await prisma.groupUpdate.create({
+        data: {
+          outingId: s.outingId,
+          postedByMemberId: s.co.member.id,
+          text: 'Meet at the gate',
+          status: 'closed',
+          closedAt: new Date(T0.getTime() + HOUR),
+          closedByOrganizer: true,
+          tappedAt: T0,
+          receivedAt: T0,
+          late: false,
+        },
+      });
+      await prisma.updateReply.create({
+        data: {
+          updateId: upd.id,
+          memberId: s.guest.member.id,
+          kind: 'on_my_way',
+          note: 'Five minutes',
+          tappedAt: T0,
+          receivedAt: T0,
+          late: false,
+        },
+      });
+      const res = await t.send('get', url(s.outingId), s.org).expect(200);
+      const body = res.body as {
+        totals: { updates: number; updateReplies: number };
+        timeline: { action: string; detail: string | null }[];
+      };
+      expect(body.totals).toMatchObject({ updates: 1, updateReplies: 1 });
+      const rows = body.timeline.map((e) => [e.action, e.detail]);
+      expect(rows).toContainEqual(['Posted an update', 'Meet at the gate']);
+      expect(rows).toContainEqual(['On my way', 'Five minutes']);
+      expect(rows).toContainEqual(['Closed the update', null]);
+    });
+  });
+
   describe('GET /outings/:id/report.pdf', () => {
     it('returns a PDF with the download headers', async () => {
       const s = await closedOuting();

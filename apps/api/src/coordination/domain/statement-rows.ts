@@ -1,5 +1,6 @@
 import {
   ORGANIZER_PARTICIPANT_ID,
+  type MemberRoleValue,
   type ReplyKindValue,
   type ReportKindValue,
 } from '@rallvo/shared';
@@ -9,6 +10,7 @@ export interface MemberRow {
   id: string;
   displayName: string;
   status: string;
+  role?: MemberRoleValue;
 }
 
 export interface ReportRow {
@@ -53,6 +55,7 @@ export function participantMap(
       participantId: m.id,
       displayName: m.displayName,
       current: m.status === 'approved',
+      role: m.role ?? 'guest',
     });
   }
   return participants;
@@ -92,4 +95,12 @@ export function statementRows(reports: ReportRow[], replies: ReplyRow[]): Statem
         questionId: r.questionId,
       })),
   ];
+}
+
+/** Members by approval time, then id: the order of `people` and `asked`. */
+export function sortedMembers<T extends { id: string; decidedAt: Date | null }>(rows: T[]): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      (a.decidedAt?.getTime() ?? 0) - (b.decidedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1),
+  );
 }
