@@ -1,3 +1,4 @@
+import { BANNED_COPY } from '@/lib/demo/copy-rules';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GuestOutingResponse } from '@rallvo/shared';
@@ -301,8 +302,13 @@ describe('GuestStatus', () => {
   it('ended shows the ended message', async () => {
     fetchMock.mockResolvedValue(ok(make({ closedReason: 'ended' })));
     render(<GuestStatus outingId={OUTING} />);
-    expect(await screen.findByText('This outing has ended.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('This outing has ended. The group is closed.'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave group' })).toBeNull();
+    expect(screen.getByText('This outing has ended. The group is closed.').textContent).not.toMatch(
+      BANNED_COPY,
+    );
   });
 
   it('pending + ended shows the ended message and stops polling', async () => {
@@ -312,7 +318,9 @@ describe('GuestStatus', () => {
         ok(make({ outing: null, adults: null, children: null, closedReason: 'ended' }, 'pending')),
       );
       render(<GuestStatus outingId={OUTING} />);
-      expect(await screen.findByText('This outing has ended.')).toBeInTheDocument();
+      expect(
+        await screen.findByText('This outing has ended. The group is closed.'),
+      ).toBeInTheDocument();
       expect(screen.queryByText(/Waiting for/)).toBeNull();
       const before = fetchMock.mock.calls.length;
       await act(async () => {

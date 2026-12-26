@@ -67,6 +67,92 @@ export interface OutingResponse {
   hasOpenCheckout: boolean;
   underReview: boolean;
   payments: OutingPaymentItem[];
+  /** When the organizer ended the outing early. Null otherwise. */
+  endedAt: string | null;
+  /** When the outing closed: `endedAt` for an early end, `endsAt` otherwise. Null while open. */
+  closedAt: string | null;
+  reportState: ReportState;
+  /** End of the report window (`closedAt` + REPORT_WINDOW_HOURS). Null until the outing closes. */
+  reportAvailableUntil: string | null;
+  /** When the group data and report were deleted. Null until then. */
+  reportDeletedAt: string | null;
+}
+
+// --- Phase 5: closure, report and feedback ---------------------------------
+
+/** Hours the organizer can read the report after the outing closes. */
+export const REPORT_WINDOW_HOURS = 24;
+/** Minutes before the end when the closing push goes out. */
+export const CLOSING_WARNING_MINUTES = 15;
+/** Minutes before the end when the closing banner shows. */
+export const CLOSING_BANNER_MINUTES = 30;
+export const FEEDBACK_COMMENT_MAX = 500;
+/** Feedback comments are cleared this many days after they are written. */
+export const FEEDBACK_COMMENT_RETENTION_DAYS = 30;
+
+/** none: no report (unpaid, never opened); pending: paid, not closed; available: in the window; deleted: purged. */
+export type ReportState = 'none' | 'pending' | 'available' | 'deleted';
+
+export type FeedbackRating = 'went_well' | 'mixed' | 'did_not_work';
+export const FEEDBACK_RATINGS: readonly FeedbackRating[] = ['went_well', 'mixed', 'did_not_work'];
+
+export interface CreateFeedbackBody {
+  rating: FeedbackRating;
+  comment?: string;
+}
+
+export interface ReportPerson {
+  displayName: string;
+  role: 'organizer' | 'co_organizer' | 'guest';
+  /** The adult left or was removed before the outing closed. */
+  left: boolean;
+}
+export interface ReportChild {
+  name: string;
+  ageRange: AgeRangeValue | null;
+  /** Display name of the guardian, or null when none was set. */
+  guardian: string | null;
+}
+export interface ReportTotals {
+  reports: number;
+  replies: number;
+  questions: { sorted: number; unresolved: number; canceled: number };
+  alerts: { reunited: number; mistaken: number; unresolved: number };
+  alertResponses: number;
+}
+export interface ReportTimelineEntry {
+  /** ISO time the action was tapped (the time it was received when no tapped time exists). */
+  at: string;
+  /** Sent late: the record reached the server after it was tapped. */
+  late: boolean;
+  by: string;
+  child: string | null;
+  /** The action in plain words. */
+  action: string;
+  /** Place or note, when there is one. */
+  detail: string | null;
+  outcome: string | null;
+}
+export interface OutingReport {
+  header: {
+    name: string;
+    timeZone: string;
+    startsAt: string;
+    endsAt: string;
+    /** `endedAt` for an early end, otherwise `endsAt`. */
+    endedAt: string;
+    endedEarly: boolean;
+  };
+  participants: ReportPerson[];
+  children: ReportChild[];
+  totals: ReportTotals;
+  timeline: ReportTimelineEntry[];
+  /** End of the report window, ISO. */
+  availableUntil: string;
+  /** Shown at the top of the in-app view and on every PDF page. */
+  footer: string;
+  /** What the report does and doesn't contain. */
+  scopeNote: string;
 }
 
 // --- Sentry privacy rules -------------------------------------------------

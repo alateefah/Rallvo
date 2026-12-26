@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma, PushSubscription } from '@rallvo/database';
 import type { NotificationsSelf, NotifyStatusValue } from '@rallvo/shared';
 import { CLOCK } from '../common/clock';
+import { isOutingOpen } from '../closure/domain/close-outing';
 import { toNotificationsSelf } from '../group/domain/to-notifications-self';
 import { setupState } from '../group/domain/setup-state';
 import { groupClosed, guestNotFound, notAMember } from '../group/group-exceptions';
@@ -94,6 +95,12 @@ export class NotificationsService {
 
     // The push is a network call: it runs with no transaction open and no lock held.
     const url = owner.kind === 'organizer' ? `/outings/${owner.outingId}` : `/g/${owner.outingId}`;
+    // Right before the send: an outing that closed since the check above gets nothing.
+    const outing = await this.prisma.outing.findUnique({
+      where: { id: owner.outingId },
+      select: { status: true, closedAt: true, endsAt: true },
+    });
+    if (!outing || !isOutingOpen(outing, this.now())) throw groupClosed();
     const sent = await this.push(sub, JSON.stringify({ kind: 'test', url }));
 
     // The person may have been removed, left, or replaced the subscription meanwhile. Only a row
@@ -203,7 +210,12 @@ export class NotificationsService {
       });
       if (!outing || outing.status === 'canceled') throw new NotFoundException();
       const state = setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       );
       if (!state.open) throw groupClosed();

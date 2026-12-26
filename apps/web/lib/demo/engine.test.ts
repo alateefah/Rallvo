@@ -56,7 +56,6 @@ describe('Splash Bay, moment 1: Can someone watch Mia?', () => {
     expect(mia.badge).toBe('With you');
     expect(mia.report).toBe('Aunt Maya can see her, by the steps');
     expect(mia.reportAge).toBe('just now');
-    expect(mia.askForUpdate).toBe(false);
   });
 
   it('"With me now" adds Aunt Maya alongside you', () => {
@@ -106,13 +105,12 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
   /** Step count once the evening scene has played. */
   const M2 = s.steps.findIndex((step) => step.kind === 'scene') + 1;
 
-  it("starts with Ellie's 25-minute-old report out of date, not as with Uncle Daniel", () => {
+  it("starts with Ellie's 25-minute-old report in past tense, not as with Uncle Daniel", () => {
     const ellie = card(s, M2, 'ellie');
-    expect(ellie.badge).toBe('Out of date · 25 min ago');
-    expect(ellie.tone).toBe('stale');
+    expect(ellie.badge).toBe('Uncle Daniel was with them · 25 min ago');
+    expect(ellie.tone).toBe('none');
     expect(ellie.report).toBe('Uncle Daniel was with her, courtyard');
     expect(ellie.reportAge).toBe('25 min ago');
-    expect(ellie.askForUpdate).toBe(true);
   });
 
   it('a recent report stays current', () => {
@@ -124,8 +122,8 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
   });
 
   it('"Saw them earlier" never makes the card current', () => {
-    expect(card(s, M2 + 3, 'ellie').tone).toBe('stale');
-    expect(card(s, M2 + 3, 'ellie').badge).toBe('Out of date · 26 min ago');
+    expect(card(s, M2 + 3, 'ellie').tone).toBe('none');
+    expect(card(s, M2 + 3, 'ellie').badge).toBe('Uncle Daniel was with them · 26 min ago');
   });
 
   it('"I can see them" makes the card current as a sighting, not as with someone', () => {
@@ -134,7 +132,6 @@ describe('Splash Bay, moment 2: Where is Ellie?', () => {
     expect(ellie.tone).toBe('seen');
     expect(ellie.report).toBe('Aunt Maya can see her, by the fountain');
     expect(ellie.reportAge).toBe('just now');
-    expect(ellie.askForUpdate).toBe(false);
   });
 
   it("adds the evening's starting reports above a divider that labels the earlier moment", () => {
@@ -180,7 +177,6 @@ describe('starting reports and update replies', () => {
     const mia = viewAt(noReport, 0).children[0]!;
     expect(mia.report).toBe('No update yet in this outing');
     expect(mia.reportAge).toBeNull();
-    expect(mia.askForUpdate).toBe(false);
   });
 
   it('puts the typed note of an update reply in quote', () => {
@@ -312,7 +308,7 @@ describe('no middle dots in structured strings', () => {
         const v = viewAt(s, n);
         for (const c of v.children) {
           expect(c.report).not.toContain(' · ');
-          if (c.tone !== 'stale') expect(c.badge).not.toContain(' · ');
+          if (!/ · \d+ min ago$/.test(c.badge)) expect(c.badge).not.toContain(' · ');
         }
         for (const p of v.people) expect(p.badge).not.toContain(' · ');
         for (const t of v.timeline) expect(t.text).not.toContain(' · ');

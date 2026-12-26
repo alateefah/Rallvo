@@ -62,7 +62,7 @@ export function formatDay(iso: string, timeZone: string): string {
 }
 
 /** "9:00 AM" */
-function formatTime(iso: string, timeZone: string): string {
+export function formatTime(iso: string, timeZone: string): string {
   const time = parts(new Date(iso), timeZone, { hour: 'numeric', minute: '2-digit', hour12: true });
   return `${time.hour}:${time.minute} ${time.dayPeriod}`;
 }

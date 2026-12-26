@@ -2,7 +2,7 @@
  * Plays a scripted demo outing forward. Pure functions, no React, so the
  * honesty rules are unit-tested on their own:
  * - a sighting ("I can see them") never counts as being with the child;
- * - an earlier sighting never makes an out-of-date card current;
+ * - an earlier sighting never makes a past card current;
  * - "No longer with me" never assigns the child to someone else;
  * - an adult's latest reply replaces their own earlier "With me now";
  * - typed notes never change a card: only the tapped reply and its structured place do;
@@ -30,7 +30,7 @@ export const UPDATE_REPLY_LABELS: Record<UpdateReply, string> = {
 };
 
 /** Drives the badge colour (see docs/DESIGN.md §5). */
-export type Tone = 'with' | 'seen' | 'stale' | 'none';
+export type Tone = 'with' | 'seen' | 'none';
 
 export interface ChildCard {
   id: string;
@@ -42,8 +42,6 @@ export interface ChildCard {
   report: string;
   /** "just now", "25 min ago"; null when there is no report. */
   reportAge: string | null;
-  /** True when the report is out of date, so the screen adds "Ask for an update.". */
-  askForUpdate: boolean;
 }
 
 export interface ReplyRow {
@@ -191,7 +189,7 @@ const ago = (at: number, now: number) => formatAgo(at * MINUTE_MS, now * MINUTE_
 
 function childCard(child: ChildState, now: number): ChildCard {
   const { id, name, age, pronoun, report } = child;
-  // Only recent "with me" claims count. An old claim is shown as out of date instead.
+  // Only recent "with me" claims count. An old claim is shown in past tense with its time.
   const current = child.withAdults.filter((w) => isFresh(w.at, now));
 
   let badge: string;
@@ -203,8 +201,12 @@ function childCard(child: ChildState, now: number): ChildCard {
     badge = 'No update yet';
     tone = 'none';
   } else if (!isFresh(report.at, now)) {
-    badge = `Out of date · ${ago(report.at, now)}`;
-    tone = 'stale';
+    const past =
+      report.kind === 'can_see'
+        ? `${report.by} saw them`
+        : `${report.by} ${isYou(report.by) ? 'were' : 'was'} with them`;
+    badge = `${past} · ${ago(report.at, now)}`;
+    tone = 'none';
   } else if (report.kind === 'can_see') {
     badge = reportPhrase(report, pronoun, true);
     tone = 'seen';
@@ -223,7 +225,6 @@ function childCard(child: ChildState, now: number): ChildCard {
       tone,
       report: 'No update yet in this outing',
       reportAge: null,
-      askForUpdate: false,
     };
   }
   const place = report.place ? `, ${placeAfterComma(report.place)}` : '';
@@ -238,7 +239,6 @@ function childCard(child: ChildState, now: number): ChildCard {
     tone,
     report: `${reportPhrase(report, pronoun, fresh && !ended)}${place}`,
     reportAge: ago(report.at, now),
-    askForUpdate: !fresh,
   };
 }
 
@@ -246,7 +246,7 @@ function replyTone(step: DemoStep): Tone {
   if (step.kind === 'reply') {
     if (step.reply === 'with_me') return 'with';
     if (step.reply === 'can_see') return 'seen';
-    if (step.reply === 'saw_earlier') return 'stale';
+    if (step.reply === 'saw_earlier') return 'none';
     return 'none';
   }
   if (step.kind === 'update_reply') return step.reply === 'not_me' ? 'none' : 'with';

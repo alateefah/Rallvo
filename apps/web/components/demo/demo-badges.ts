@@ -5,5 +5,4 @@ export const BADGE: Record<Tone, string> = {
   with: 'bg-teal-tint text-teal-deep',
   seen: 'bg-coral-tint text-coral-deep',
   none: 'bg-mist text-slate',
-  stale: 'text-stale',
 };

@@ -1,11 +1,10 @@
-import { ClockIcon } from '@/components/icons';
-
 export interface OutingRow {
   child: string;
   status: string;
   sharedBy: string;
   age: string;
-  stale: boolean;
+  /** An older update: shown in the neutral tone. */
+  past: boolean;
 }
 
 export const OUTING_ROWS: readonly OutingRow[] = [
@@ -14,31 +13,31 @@ export const OUTING_ROWS: readonly OutingRow[] = [
     status: 'With you, at the pool deck',
     sharedBy: 'Shared by you',
     age: '2 min ago',
-    stale: false,
+    past: false,
   },
   {
     child: 'Theo',
     status: 'With Aunt Maya, at the snack bar',
     sharedBy: 'Shared by Aunt Maya',
     age: '6 min ago',
-    stale: false,
+    past: false,
   },
   {
     child: 'Ellie',
     status: 'Was with Uncle Daniel, at the wave pool',
     sharedBy: 'Shared by Uncle Daniel',
-    age: 'Out of date · 40 min ago',
-    stale: true,
+    age: '40 min ago',
+    past: true,
   },
 ];
 
 const TAG_BASE = 'font-home-mono text-[0.8125rem] rounded px-2 py-1';
-// Recent rows: tag on the right; below 400 px (and always for the long stale tag) it sits under the lines.
+// Tag on the right; below 400 px it sits under the lines.
 const TAG_BESIDE =
   'justify-self-end row-span-2 col-start-2 row-start-1 max-[399px]:row-span-1 max-[399px]:col-start-1 max-[399px]:row-start-3 max-[399px]:justify-self-start';
-const TAG_STACKED = 'col-start-1 row-start-3 justify-self-start mt-1';
 const TAG_RECENT = `text-teal-deep bg-teal-tint ${TAG_BESIDE}`;
-const TAG_STALE = `text-stale inline-flex items-center gap-1 ${TAG_STACKED}`;
+// An older update: the time only, in the neutral tone.
+const TAG_PAST = `text-slate bg-mist ${TAG_BESIDE}`;
 
 export function OutingCard() {
   return (
@@ -58,25 +57,16 @@ export function OutingCard() {
           {OUTING_ROWS.map((row) => (
             <li
               key={row.child}
-              className={`grid items-center gap-x-4 py-3 ${
-                row.stale
-                  ? 'grid-cols-1 mt-2 rounded border border-dashed border-stale-border bg-stale-tint px-3'
-                  : 'grid-cols-[minmax(0,1fr)_auto] max-[399px]:grid-cols-1 border-b border-rule'
-              }`}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-rule py-3 max-[399px]:grid-cols-1"
             >
               <span className="font-home-display text-3xl font-light leading-tight text-ink">
                 {row.child}
               </span>
               <div className="col-start-1 row-start-2">
-                <p className={`text-sm ${row.stale ? 'text-stale' : 'text-ink-soft'}`}>
-                  {row.status}
-                </p>
+                <p className="text-sm text-ink-soft">{row.status}</p>
                 <p className="text-xs text-muted">{row.sharedBy}</p>
               </div>
-              <span className={`${TAG_BASE} ${row.stale ? TAG_STALE : TAG_RECENT}`}>
-                {row.stale && <ClockIcon aria-hidden="true" className="h-4 w-4" />}
-                {row.age}
-              </span>
+              <span className={`${TAG_BASE} ${row.past ? TAG_PAST : TAG_RECENT}`}>{row.age}</span>
             </li>
           ))}
         </ul>

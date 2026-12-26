@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import type { ChildStatus, ReportKindValue } from '@rallvo/shared';
 import { BADGE } from '@/components/demo/demo-badges';
-import { ClockIcon } from '@/components/icons';
 import {
   REPORT_LABELS,
   alsoStatements,
@@ -29,7 +28,6 @@ const RECENT_MAX = 10;
 export function ChildPanel({ child, ctx }: { child: ChildStatus; ctx: CoordinationCtx }) {
   const [open, setOpen] = useState<string | null>(null);
   const state = displayState(child, ctx.now);
-  const stale = state === 'stale';
   const badge = badgeText(child, ctx.viewerId, ctx.now);
   // The line describes the same statement as the badge. Unclaimed with no statement means only
   // adults who left reported: no line then (Recent reports still lists them).
@@ -72,7 +70,7 @@ export function ChildPanel({ child, ctx }: { child: ChildStatus; ctx: Coordinati
     if (opened) ctx.openQuestion(opened);
   }
 
-  const reportRow = (kind: 'with_me' | 'can_see' | 'saw_earlier', note?: string): RowSpec => ({
+  const reportRow = (kind: 'with_me' | 'can_see' | 'saw_earlier'): RowSpec => ({
     kind: 'open',
     id: kind,
     label: REPORT_LABELS[kind],
@@ -80,7 +78,6 @@ export function ChildPanel({ child, ctx }: { child: ChildStatus; ctx: Coordinati
       <ReportSheet
         variant={kind === 'saw_earlier' ? 'saw_earlier' : 'place'}
         heading={REPORT_LABELS[kind]}
-        note={note}
         urgent={urgent}
         onSend={(values, tap) => report(kind, values, tap)}
         onCancel={() => setOpen(null)}
@@ -141,7 +138,7 @@ export function ChildPanel({ child, ctx }: { child: ChildStatus; ctx: Coordinati
   const askLabel = `Ask: where is ${child.name}?`;
   const rows: RowSpec[] = ctx.canAct
     ? [
-        reportRow('with_me', 'It goes out of date after 15 minutes.'),
+        reportRow('with_me'),
         reportRow('can_see'),
         reportRow('saw_earlier'),
         ...(child.viewerCanEndClaim
@@ -191,40 +188,17 @@ export function ChildPanel({ child, ctx }: { child: ChildStatus; ctx: Coordinati
   return (
     <div
       data-testid={`child-${child.id}`}
-      className={
-        stale
-          ? 'flex flex-col gap-2 rounded border border-dashed border-stale-border bg-stale-tint p-4'
-          : 'flex flex-col gap-2 rounded border border-rule bg-sand/40 p-4'
-      }
+      className="flex flex-col gap-2 rounded border border-rule bg-sand/40 p-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="break-words font-home-display text-3xl font-light leading-tight text-ink">
           {child.name}
         </h3>
-        {stale ? (
-          <span
-            data-testid={`status-${child.id}`}
-            className={`inline-flex items-center gap-1 font-home-mono text-[0.8125rem] ${BADGE.stale}`}
-          >
-            <ClockIcon aria-hidden="true" className="h-4 w-4" />
-            <span aria-hidden="true">{badge}</span>
-            <span className="sr-only">Out of date</span>
-          </span>
-        ) : (
-          <span
-            data-testid={`status-${child.id}`}
-            className={`${BADGE_BASE} ${BADGE[tone(state)]}`}
-          >
-            {badge}
-          </span>
-        )}
+        <span data-testid={`status-${child.id}`} className={`${BADGE_BASE} ${BADGE[tone(state)]}`}>
+          {badge}
+        </span>
       </div>
-      {line !== null && (
-        <p className={`break-words text-sm ${stale ? 'text-stale' : 'text-ink-soft'}`}>
-          {line}
-          {stale && ' Ask for an update.'}
-        </p>
-      )}
+      {line !== null && <p className="break-words text-sm text-ink-soft">{line}</p>}
       {alsoLines.map((s) => (
         <p key={s.id} className="break-words text-sm text-muted">
           Also: {statementLine(s, child.name, ctx.viewerId, ctx.now)}

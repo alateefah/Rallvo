@@ -10,17 +10,15 @@ const mia: ChildCard = {
   tone: 'with',
   report: 'Aunt Maya is with her, by the steps',
   reportAge: 'just now',
-  askForUpdate: false,
 };
 const ellie: ChildCard = {
   id: 'ellie',
   name: 'Ellie',
   age: 8,
-  badge: 'Out of date · 25 min ago',
-  tone: 'stale',
+  badge: 'Uncle Daniel was with them · 25 min ago',
+  tone: 'none',
   report: 'Uncle Daniel was with her, courtyard',
   reportAge: '25 min ago',
-  askForUpdate: true,
 };
 const noReport: ChildCard = {
   id: 'theo',
@@ -30,15 +28,7 @@ const noReport: ChildCard = {
   tone: 'none',
   report: 'No update yet in this outing',
   reportAge: null,
-  askForUpdate: false,
 };
-
-/** The text a screen reader reads: aria-hidden nodes removed, whitespace normalised. */
-function accessibleText(el: Element): string {
-  const clone = el.cloneNode(true) as Element;
-  clone.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
-  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
 
 describe('ChildrenCard', () => {
   it('shows a fresh child with badge, report and a report-age tag', () => {
@@ -58,31 +48,20 @@ describe('ChildrenCard', () => {
     expect(tag).toHaveClass('font-home-mono');
   });
 
-  it('shows a stale child with one tag, a dashed row and an Ask for an update line', () => {
+  it('shows a past child with a neutral badge, no label and no Ask for an update line', () => {
     render(<ChildrenCard childCards={[ellie]} people={[]} />);
     const status = screen.getByTestId('status-ellie');
-    expect(status.textContent).toContain('Out of date · 25 min ago');
-    expect(status).toHaveClass('font-home-mono', 'text-stale');
-    expect(accessibleText(status)).toBe('Out of date');
-    expect(screen.queryByTestId('report-age-ellie')).not.toBeInTheDocument();
+    expect(status.textContent).toBe('Uncle Daniel was with them · 25 min ago');
+    expect(status).toHaveClass('bg-mist', 'text-slate');
     const row = status.closest('li')!;
-    expect(row).toHaveClass('border-dashed', 'border-stale-border', 'bg-stale-tint');
+    expect(row.className).not.toMatch(/dashed|stale/);
+    expect(row.innerHTML).not.toMatch(/out of date|stale/i);
+    expect(row.querySelector('svg')).toBeNull();
     expect(screen.getByTestId('report-ellie').textContent).toBe(
-      'Uncle Daniel was with her, courtyard, 25 min ago. Ask for an update.',
+      'Uncle Daniel was with her, courtyard, 25 min ago.',
     );
-    expect(accessibleText(row)).toBe(
-      'Ellie age 8 Out of date Uncle Daniel was with her, courtyard, 25 min ago. Ask for an update.',
-    );
-  });
-
-  it('shows the visible full stop before Ask for an update on a non-stale card too', () => {
-    render(<ChildrenCard childCards={[{ ...mia, askForUpdate: true }]} people={[]} />);
-    const clone = screen.getByTestId('report-mia').cloneNode(true) as Element;
-    clone.querySelectorAll('.sr-only').forEach((n) => n.remove());
-    expect(clone.textContent).toBe('Aunt Maya is with her, by the steps. Ask for an update.');
-    expect(screen.getByTestId('report-mia').textContent).toBe(
-      'Aunt Maya is with her, by the steps, just now. Ask for an update.',
-    );
+    expect(screen.queryByTestId('report-age-ellie')).not.toBeInTheDocument();
+    expect(row.textContent).not.toMatch(/ask for an update/i);
   });
 
   it('shows a child with no report as just the report text', () => {
@@ -91,16 +70,14 @@ describe('ChildrenCard', () => {
     expect(screen.queryByTestId('report-age-theo')).not.toBeInTheDocument();
   });
 
-  it('is the shadowed card, with a heading and footnote', () => {
+  it('is the shadowed card, with a heading and no footnote', () => {
     const { container } = render(<ChildrenCard childCards={[mia]} people={[]} />);
     expect(container.firstElementChild).toHaveClass('shadow-lift');
     expect(screen.getByRole('heading', { name: 'Children' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Updates older than 15 min are marked out of date.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/15 min/)).not.toBeInTheDocument();
   });
 
-  it('shows People and no footnote when there are no children', () => {
+  it('shows People when there are no children', () => {
     const people: PersonCard[] = [
       { name: 'Sam', badge: 'No reply yet', tone: 'none', note: 'On my way' },
     ];
@@ -110,6 +87,5 @@ describe('ChildrenCard', () => {
     expect(screen.getByText('“On my way”')).toBeInTheDocument();
     const avatar = screen.getByText('S');
     expect(avatar).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByText(/marked out of date/)).not.toBeInTheDocument();
   });
 });

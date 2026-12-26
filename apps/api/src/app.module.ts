@@ -6,6 +6,7 @@ import { OriginCheckMiddleware } from './common/origin-check.middleware';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
+import { ClosureModule } from './closure/closure.module';
 import { ContactModule } from './contact/contact.module';
 import { CoordinationModule } from './coordination/coordination.module';
 import { GroupModule } from './group/group.module';
@@ -15,6 +16,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { OutingsModule } from './outings/outings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -35,8 +37,10 @@ import { PrismaModule } from './prisma/prisma.module';
     OutingsModule,
     GroupModule,
     CoordinationModule,
+    ClosureModule,
     NotificationsModule,
     PaymentsModule,
+    ReportsModule,
   ],
 })
 export class AppModule implements NestModule {

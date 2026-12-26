@@ -266,6 +266,26 @@ describe('CoordinationDashboard', () => {
     expect(screen.queryByRole('button', { pressed: false })).toBeNull();
   });
 
+  it('an ended board shows an open alert with no close rows', async () => {
+    setup(
+      makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        alertsEnabled: true,
+        children: [makeChild()],
+        alerts: [makeAlert({ canConfirmReunion: true })],
+      }),
+    );
+    expect(await screen.findByTestId('alert-al1')).toBeInTheDocument();
+    for (const name of [
+      'Confirm in-person reunion',
+      'Close: raised by mistake',
+      'Close without resolving',
+    ]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  });
+
   describe('child pills', () => {
     const two = (over: Parameters<typeof makeChild>[0] = {}) => [
       makeChild(over),
@@ -585,5 +605,50 @@ describe('CoordinationDashboard alerts and connectivity', () => {
     );
     const heading = await screen.findByRole('heading', { name: 'Right now' });
     expect(heading.closest('section')?.textContent).not.toMatch(BANNED_COPY);
+  });
+
+  describe('closing banner', () => {
+    const closing = (minutes: number) => ({
+      endsAt: new Date(Date.now() + minutes * 60_000).toISOString(),
+      timeZone: 'America/Toronto',
+    });
+
+    it('shows above Right now in the last 30 minutes', async () => {
+      const data = makeCoordination({ children: [makeChild()] });
+      const call = jest.fn().mockResolvedValue(data);
+      render(<CoordinationDashboard call={call} outingId="o" closing={closing(20)} />);
+      const heading = await screen.findByRole('heading', { name: 'Right now' });
+      const note = screen.getByRole('note');
+      expect(note).toHaveTextContent(/^This outing closes at \d{1,2}:\d{2} (AM|PM)\. After that/);
+      expect(note.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('is hidden earlier than 30 minutes and when the board is closed', async () => {
+      const open = makeCoordination({ children: [makeChild()] });
+      const { unmount } = render(
+        <CoordinationDashboard
+          call={jest.fn().mockResolvedValue(open)}
+          outingId="o"
+          closing={closing(45)}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Right now' });
+      expect(screen.queryByText(/This outing closes at/)).toBeNull();
+      unmount();
+      const closed = makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        children: [makeChild()],
+      });
+      render(
+        <CoordinationDashboard
+          call={jest.fn().mockResolvedValue(closed)}
+          outingId="o"
+          closing={closing(10)}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Right now' });
+      expect(screen.queryByText(/This outing closes at/)).toBeNull();
+    });
   });
 });

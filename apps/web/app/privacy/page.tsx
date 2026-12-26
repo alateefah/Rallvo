@@ -53,6 +53,13 @@ const sections: LegalSection[] = [
           in your browser.
         </li>
         <li>
+          <strong>When an organizer sets up an outing group:</strong> the organizer&apos;s email
+          address, used to sign in, the organizer&apos;s and each adult&apos;s name, each
+          child&apos;s first name or nickname with an optional age range and a guardian, and what
+          participants report during the outing, such as questions, alerts, replies and places. The
+          website doesn&apos;t ask for an email or phone number from group members.
+        </li>
+        <li>
           <strong>When something goes wrong:</strong> error reports with technical details about the
           problem, and performance data from a sample of visits. We have switched off IP-address
           storage, and we don&apos;t record your screen or what you type.
@@ -98,9 +105,28 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'outing-groups',
+    heading: 'Outing groups',
+    body: (
+      <p>
+        When an organizer ends an outing, or it reaches its end time, the organizer can open and
+        download an end-of-outing report for 24 hours. It lists the adults, the children and what
+        participants reported in the group. Rallvo deletes the group&apos;s details 24 hours after
+        the outing ends. Copies the organizer downloads are not affected.
+      </p>
+    ),
+  },
+  {
     id: 'children',
     heading: 'Children',
-    body: <p>The website doesn&apos;t ask for any information about children.</p>,
+    body: (
+      <p>
+        The organizer can add a child to an outing group, with a first name or nickname, an optional
+        age range and a guardian from the group. Adults in the group see these details so the group
+        can coordinate during the outing. Rallvo deletes them with the group&apos;s details 24 hours
+        after the outing ends. The website doesn&apos;t ask children themselves for information.
+      </p>
+    ),
   },
   {
     id: 'your-choices',

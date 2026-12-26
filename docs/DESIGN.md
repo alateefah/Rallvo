@@ -22,7 +22,8 @@ Tokens live in `apps/web/tailwind.config.ts`. This file explains how to use them
   supervised, tracked or found.
 - Everything about a child is **participant-reported.** Always show who reported it and when.
 - **Never present old information as current.** Every report shows its age, and anything older than
-  the stale threshold (15 minutes in the demo) is marked "Out of date".
+  the stale threshold (15 minutes in the demo) is shown in the past tense with its time, in a neutral
+  tone and with no label ("Sam was with them · 40 min ago").
 - **Never show a non-answer as a "no".** "Awaiting response" is its own state.
 - Mobile-first web/PWA. Every screen is designed at **390 px wide** first. On desktop it is the same
   content, centred, with a maximum width of about 640 px for app screens. `/demo` is a two-column
@@ -46,7 +47,7 @@ failures.
 | `coral-light`                      | `#F3947D`                         | Coral text on ink                                                                              |
 | `coral-tint`                       | `#FBE7E1`                         | "Last reported sighting" badge, error backgrounds                                              |
 | `teal` / `teal-deep` / `teal-tint` | `#2D7869` / `#1F5A4E` / `#E3F0EC` | Confirmed / success states                                                                     |
-| `stale` (+ `border`, `tint`, `bg`) | `#6B4700` …                       | **Out-of-date reports only** (see §5)                                                          |
+| `stale` (+ `border`, `tint`, `bg`) | `#6B4700` …                       | Not used for report ages any more (the past state is neutral, see §5)                          |
 | `mist`                             | `#E6E8E6`                         | Neutral badges ("Whereabouts unknown", "Not paid")                                             |
 | `line`                             | `#857F70`                         | Borders of inputs, selects and other controls. 3.99:1 on white, 3.82:1 on cream (WCAG 1.4.11)  |
 | `line-soft`                        | `#E4E1D8`                         | Decorative only: dividers, card and header borders. Never the only edge of a control           |
@@ -76,8 +77,8 @@ footer on `/sign-in` and `/demo` carries no photograph credit.
 | `coral-ink`   | `#C33613` | Link underlines and the focus ring on light grounds      | 5.21:1 on `cream`; not for text on `sand` (4.47:1) |
 | `coral-light` | `#F3947D` | Link underline and focus ring on the ink band            | 5.89:1 on `ink`                                    |
 
-Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The out-of-date row is the
-§5 style: `stale` on `stale-tint` (6.75:1) with the dashed `stale-border`. One soft card shadow is allowed on
+Age tags use `teal-deep` on `teal-tint` (6.82:1), never `teal` (4.48:1). The past-tense row uses the
+neutral style (`mist` / `slate`), with no warning colour. One soft card shadow is allowed on
 the photo mat, the outing card, the contact form card, on `/demo` the Children/People card and, on each
 organizer screen, its one matted card (§9), nowhere else.
 
@@ -87,7 +88,7 @@ organizer screen, its one matted card (§9), nowhere else.
   - **Sentient Light (300)** for headings, children's names, the price and figures; Regular (400)
     only where a size needs it. Never bold: hierarchy comes from size and colour.
   - **Hanken Grotesk** for everything else: 400 body, 500 labels, emphasis and buttons. No 700.
-  - **IBM Plex Mono 400** only for report ages and times ("2 min ago", "Out of date"). This is the
+  - **IBM Plex Mono 400** only for report ages and times ("2 min ago", "40 min ago"). This is the
     product's signature detail: every report age uses it. On `/demo` it also sets the story clock
     and the step counter ("Step 4 of 12"), which are times and positions in the story.
   - Hanken Grotesk and Plex Mono load with `next/font/google`. Sentient (Fontshare, ITF Free Font
@@ -119,22 +120,23 @@ organizer screen, its one matted card (§9), nowhere else.
 ## 5. Status language and badges
 
 Each state has one label and one colour, everywhere. Colours that must be told apart also differ in
-lightness, and the stale state adds an icon and a dashed border, so nothing relies on colour alone.
+lightness, so nothing relies on colour alone. The past state is deliberately quiet: an old update is
+simply old, and it never reads as a warning.
 
-| State                     | Label                                   | Style                                              |
-| ------------------------- | --------------------------------------- | -------------------------------------------------- |
-| With an adult (recent)    | "With <adult>" / "With you and <adult>" | `teal-tint` / `teal-deep`                          |
-| Current sighting          | "<adult> can see her/him"               | `coral-tint` / `coral-deep`                        |
-| Out of date (≥ threshold) | "Out of date · <age> ago" + clock icon  | `stale-tint` / `stale`, dashed `stale-border` card |
-| No report                 | "No update yet"                         | `mist` / `slate`                                   |
-| Hasn't answered a request | "No reply yet" (never shown as a no)    | `mist` / `slate`, italic                           |
-| Outing not paid           | "Not paid"                              | `mist` / `slate`                                   |
-| Outing paid               | "Paid · starts in …"                    | `teal-tint` / `teal-deep`                          |
-| Checkout open             | "Checkout open"                         | `coral-tint` / `coral-deep`                        |
-| Outing paid, under way    | "Paid · under way"                      | `teal-tint` / `teal-deep`                          |
-| Outing paid, ended        | "Paid · ended"                          | `teal-tint` / `teal-deep`                          |
-| Payment held for checking | "Payment under review"                  | `coral-tint` / `coral-deep`                        |
-| Payment attempt failed    | "Payment didn't go through"             | `coral-deep` text in the payment history           |
+| State                     | Label                                   | Style                                     |
+| ------------------------- | --------------------------------------- | ----------------------------------------- |
+| With an adult (recent)    | "With <adult>" / "With you and <adult>" | `teal-tint` / `teal-deep`                 |
+| Current sighting          | "<adult> can see her/him"               | `coral-tint` / `coral-deep`               |
+| Past (≥ threshold)        | "Sam was with them · <age> ago"         | neutral tone, no label, no warning colour |
+| No report                 | "No update yet"                         | `mist` / `slate`                          |
+| Hasn't answered a request | "No reply yet" (never shown as a no)    | `mist` / `slate`, italic                  |
+| Outing not paid           | "Not paid"                              | `mist` / `slate`                          |
+| Outing paid               | "Paid · starts in …"                    | `teal-tint` / `teal-deep`                 |
+| Checkout open             | "Checkout open"                         | `coral-tint` / `coral-deep`               |
+| Outing paid, under way    | "Paid · under way"                      | `teal-tint` / `teal-deep`                 |
+| Outing paid, ended        | "Paid · ended"                          | `teal-tint` / `teal-deep`                 |
+| Payment held for checking | "Payment under review"                  | `coral-tint` / `coral-deep`               |
+| Payment attempt failed    | "Payment didn't go through"             | `coral-deep` text in the payment history  |
 
 Unpaid draft outings can be deleted with a quiet "Delete draft" action on the outing page (after an inline
 confirm step). Paid outings, and ones with an open checkout or a payment under review, cannot.
@@ -170,7 +172,7 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 
 | Screen                                                                                                                 | Status                                   | Mockup                                                               |
 | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------- |
-| Demo status cards (Option B: time + "Out of date")                                                                     | Approved 2026-12-21, built               | https://claude.ai/artifact/T2Cwwi5jj6hnDcoN3zLaoc                    |
+| Demo status cards (Option B: time, now in the past tense)                                                              | Approved 2026-12-21, built               | https://claude.ai/artifact/T2Cwwi5jj6hnDcoN3zLaoc                    |
 | Colour contrast (coral ink)                                                                                            | Approved 2026-12-21, built               | same                                                                 |
 | Homepage pricing section                                                                                               | Approved 2026-12-21, built               | same                                                                 |
 | Phase 1: sign in, check email, verify, my outings, create/edit outing, outing page, checkout result                    | Approved 2026-12-22                      | https://claude.ai/artifact/9UtkNkQF471xNGUCVjVuup                    |
@@ -182,6 +184,7 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Phase 2b: Notifications card (set up, test, Ready / Not confirmed / Unavailable) and organizer readiness counts        | Built 2026-12-25, founder review pending | after-screenshots in the PR                                          |
 | Phase 3: Right now dashboard, reports, questions                                                                       | Built 2026-12-25, founder review pending | after-screenshots in the PR                                          |
 | Phase 4: urgent alerts and the waiting list                                                                            | Built 2026-12-26, founder review pending | after-screenshots in the PR                                          |
+| Phase 5: outing closure, report and cleanup (End outing now, report page, calmer past-tense status wording)            | Built 2026-12-26, founder review pending | after-screenshots in the PR                                          |
 | Outing page layout (option B): child pills, rows that open in place, folds for Notifications, Group and Outing details | Approved 2026-12-26                      | https://claude.ai/artifact/HcEdq6mPvuLeTCWz6582JT (private artifact) |
 
 Merge gate for Phase 2b: before it merges to `staging`, the founder generates the VAPID key pair, fills the `rallvo/staging/VAPID_PRIVATE_KEY` secret, sets `vapid_public_key` and `vapid_subject` in `private.auto.tfvars` and applies Terraform. Otherwise the staging API fails at start-up.

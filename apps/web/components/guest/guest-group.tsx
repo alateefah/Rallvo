@@ -84,7 +84,12 @@ export function GuestGroup({
       {props && <RequestsList {...props} />}
 
       {/* Right after the outing title (h1 first). */}
-      <CoordinationDashboard call={apiFetch} outingId={outingId} hideWhenClosed />
+      <CoordinationDashboard
+        call={apiFetch}
+        outingId={outingId}
+        hideWhenClosed
+        closing={{ endsAt: outing.endsAt, timeZone: outing.timeZone }}
+      />
 
       {data.notifications && (
         <NotificationsCard

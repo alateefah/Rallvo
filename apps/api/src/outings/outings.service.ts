@@ -119,6 +119,8 @@ export class OutingsService {
       // Lock first, then decide everything from a read taken under the lock: a concurrent
       // PATCH or create on this organizer cannot change what was counted in the meantime.
       await tx.$queryRaw`SELECT id FROM "Organizer" WHERE id = ${organizerId} FOR UPDATE`;
+      // Then the outing lock (closure and purge take it): the lifecycle below is read under it.
+      await tx.$queryRaw`SELECT id FROM "Outing" WHERE id = ${outingId} FOR UPDATE`;
       const outing = await tx.outing.findFirst({
         where: { id: outingId, organizerId, status: { not: 'canceled' } },
         include: WITH_PAYMENTS,
@@ -128,7 +130,10 @@ export class OutingsService {
         throw paymentPending();
       }
 
-      const allowed = editableFields(computeOutingStatus(outing, now), false);
+      // A closed or purged outing is over, whatever its stored status says: nothing is editable.
+      const lifecycle =
+        outing.closedAt || outing.purgedAt ? 'completed' : computeOutingStatus(outing, now);
+      const allowed = editableFields(lifecycle, false);
       if (touchesSchedule && !allowed.has('startsAt')) throw datesLocked();
       const data: Prisma.OutingUpdateManyMutationInput = {};
       if (dto.name !== undefined) {

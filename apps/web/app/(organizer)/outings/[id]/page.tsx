@@ -2,10 +2,13 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import type { OutingResponse, OutingPaymentItem } from '@rallvo/shared';
 import { CoordinationDashboard } from '@/components/coordination/coordination-dashboard';
 import { CARD_CLASS, TITLE_CLASS } from '@/components/organizer/gallery/gallery-classes';
 import { Notice } from '@/components/organizer/gallery/notice';
+import { EndOuting } from '@/components/organizer/end-outing';
+import { ReportSection } from '@/components/organizer/report/report-section';
 import { OutingStatusBadge } from '@/components/organizer/outing-status-badge';
 import { PageBar, textLink } from '@/components/organizer/page-bar';
 import { DeleteDraft } from '@/components/organizer/delete-draft';
@@ -88,6 +91,12 @@ export default function OutingPage() {
   const call = useAuthedApi();
   const { data: outing, error, loading, reload } = useApiData<OutingResponse>(`/outings/${id}`);
 
+  const [justEnded, setJustEnded] = useState(false);
+  // Move focus to the ended notice once it shows: the End row is gone by then.
+  useEffect(() => {
+    if (justEnded) document.getElementById('ended-notice')?.focus();
+  }, [justEnded]);
+
   const editable =
     outing &&
     !outing.hasOpenCheckout &&
@@ -98,6 +107,17 @@ export default function OutingPage() {
 
   // Paid and not ended: the calmer layout. Everything else renders as before.
   const coordOpen = !!outing && outing.isPaid && ['scheduled', 'active'].includes(outing.status);
+
+  // Group data is deleted once the report is: no board and no group section after that.
+  const purged = outing?.reportState === 'deleted';
+  // Once the outing is over the board follows the pass, not the payment: a refund removes
+  // `isPaid` but the entitlement and the report stay until cleanup.
+  const showBoard =
+    !!outing &&
+    !purged &&
+    (['scheduled', 'active'].includes(outing.status)
+      ? outing.isPaid
+      : ['completed', 'expired'].includes(outing.status) && outing.hasEntitlement);
 
   const notFound = error instanceof ApiError && error.status === 404;
 
@@ -129,15 +149,40 @@ export default function OutingPage() {
               </p>
             )}
             <OutingStatusBadge outing={outing} className="self-start" />
+            {justEnded && (
+              <Notice
+                id="ended-notice"
+                tabIndex={-1}
+                role="status"
+                variant="success"
+                className="font-medium"
+              >
+                This outing has ended. The group is closed.
+              </Notice>
+            )}
+            <ReportSection outing={outing} />
             {coordOpen ? (
               <>
                 <GroupSection outingId={outing.id} folded>
-                  <CoordinationDashboard call={call} outingId={outing.id} />
+                  <CoordinationDashboard
+                    call={call}
+                    outingId={outing.id}
+                    closing={{ endsAt: outing.endsAt, timeZone: outing.timeZone }}
+                  />
                 </GroupSection>
                 <Fold title="Outing details" summary="Times, payment" headingLevel="h2">
                   <TimesCard outing={outing} />
                   <PayCard outing={outing} onChanged={reload} />
                   <PaymentHistory outing={outing} />
+                  <EndOuting
+                    outing={outing}
+                    call={call}
+                    onStale={() => void reload()}
+                    onEnded={() => {
+                      setJustEnded(true);
+                      void reload();
+                    }}
+                  />
                 </Fold>
               </>
             ) : (
@@ -146,10 +191,8 @@ export default function OutingPage() {
 
                 <PayCard outing={outing} onChanged={reload} />
                 <DeleteDraft outing={outing} />
-                {outing.isPaid && ['scheduled', 'active', 'completed'].includes(outing.status) && (
-                  <CoordinationDashboard call={call} outingId={outing.id} />
-                )}
-                <GroupSection outingId={outing.id} />
+                {showBoard && <CoordinationDashboard call={call} outingId={outing.id} />}
+                {!purged && <GroupSection outingId={outing.id} />}
                 <PaymentHistory outing={outing} />
               </>
             )}

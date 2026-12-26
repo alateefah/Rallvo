@@ -26,6 +26,7 @@ interface ChildFormProps {
   onCancel: () => void;
 }
 
+const REPORT_DISCLOSURE = 'Activity about this child may appear in your end-of-outing report.';
 const NAME_TOO_LONG = 'Use 1 to 40 characters.';
 
 /** The add / edit child form. The guardian checkbox is required and resets when the guardian changes. */
@@ -116,6 +117,7 @@ export function ChildForm({ adults, initial, pending, error, onSave, onCancel }:
         />
         <span>{confirmLabel}</span>
       </label>
+      {!initial && <p className="text-[13px] text-muted">{REPORT_DISCLOSURE}</p>}
       {error && (
         <Notice role="alert" className="font-medium">
           {error}

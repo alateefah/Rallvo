@@ -42,13 +42,19 @@ describe('ChildPanel badge states', () => {
     expect(screen.getByTestId('status-c1')).toHaveTextContent('Sam saw them earlier');
   });
 
-  it('stale: dashed card, clock, "Out of date" for screen readers, Ask for an update.', () => {
+  it('past state: neutral badge with the time in past tense, no label, no warning styling, no Ask for an update', () => {
     renderCard(
       makeChild({ state: 'stale', latest: makeStatement({ at: minsAgo(40), kind: 'can_see' }) }),
     );
-    expect(screen.getByTestId('child-c1')).toHaveClass('border-dashed');
-    expect(screen.getByTestId('status-c1')).toHaveTextContent('Out of date');
-    expect(screen.getByText(/Ask for an update\./)).toBeInTheDocument();
+    const card = screen.getByTestId('child-c1');
+    expect(card).not.toHaveClass('border-dashed');
+    expect(card.innerHTML).not.toMatch(/stale|out of date/i);
+    const badge = screen.getByTestId('status-c1');
+    expect(badge).toHaveTextContent('Sam saw them · 40 min ago');
+    expect(badge).toHaveClass('bg-mist', 'text-slate');
+    expect(badge.querySelector('svg')).toBeNull();
+    expect(card.textContent).not.toMatch(/ask for an update/i);
+    expect(screen.getByText(/Sam could see Mia · 40 min ago/)).toBeInTheDocument();
   });
 
   it('unclaimed and none', () => {
@@ -188,11 +194,10 @@ describe('ChildPanel action rows', () => {
     renderCard();
     await userEvent.click(row('With me now'));
     expect(row('With me now')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('It goes out of date after 15 minutes.')).toBeInTheDocument();
+    expect(screen.queryByText(/15 minutes/)).toBeNull();
     await userEvent.click(row('I can see them'));
     expect(row('With me now')).toHaveAttribute('aria-expanded', 'false');
     expect(row('I can see them')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByText('It goes out of date after 15 minutes.')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(row('I can see them')).toHaveAttribute('aria-expanded', 'false');
   });

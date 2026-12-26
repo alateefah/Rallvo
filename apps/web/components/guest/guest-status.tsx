@@ -100,7 +100,8 @@ export function GuestStatus({ outingId }: { outingId: string }) {
   }
   if ('none' in state) return <Message>{NOT_IN_GROUP}</Message>;
 
-  if (state.closedReason === 'ended') return <Message>This outing has ended.</Message>;
+  if (state.closedReason === 'ended')
+    return <Message>This outing has ended. The group is closed.</Message>;
   if (state.closedReason) return <Message>This group isn&apos;t available right now.</Message>;
 
   switch (state.me.status) {

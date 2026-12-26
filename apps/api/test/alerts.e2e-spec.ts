@@ -136,7 +136,7 @@ describe('Urgent alerts (integration)', () => {
       expect(code(res)).toBe('group_closed');
     });
 
-    it('lets the organizer close an open alert after the outing ends, while raise and respond are still group_closed', async () => {
+    it('is group_closed for every alert write after the outing ends, including the organizer closing an alert', async () => {
       const o = await t.setup();
       const child = await t.addChild(o.outingId, 'Zed Childname');
       const second = await t.addChild(o.outingId, 'Second Kid');
@@ -144,13 +144,12 @@ describe('Urgent alerts (integration)', () => {
       advance(60 * HOUR); // past the 54 hour end
       expect(code(await raise(o.outingId, o.org, second.id).expect(409))).toBe('group_closed');
       expect(code(await respond(o.outingId, o.org, alertId).expect(409))).toBe('group_closed');
-      // the reunion gate still applies
-      expect(code(await closeAlert(o.outingId, o.org, alertId, 'reunited').expect(409))).toBe(
-        'not_reunited_yet',
+      // Phase 4 allowed this; closure now records an open alert as unresolved instead.
+      expect(code(await closeAlert(o.outingId, o.org, alertId, 'unresolved').expect(409))).toBe(
+        'group_closed',
       );
-      await closeAlert(o.outingId, o.org, alertId, 'unresolved').expect(200);
       expect((await prisma.urgentAlert.findUniqueOrThrow({ where: { id: alertId } })).status).toBe(
-        'unresolved',
+        'open',
       );
       // an organizer of another outing still gets 404
       const other = await t.signedIn();

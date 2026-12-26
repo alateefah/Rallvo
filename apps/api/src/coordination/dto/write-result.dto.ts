@@ -50,11 +50,6 @@ export interface WriteOptions {
     now: Date,
     me: Participant,
   ) => Promise<WriteOutcome | null>;
-  /**
-   * Lets the write run after the outing has ended (only that: unpaid and suspended passes still
-   * close it). Used only by closing an alert, so an open alert is never stuck.
-   */
-  allowEnded?: boolean;
   /** Picks the limiter for this write (default: the Phase 3 ActionLimiter). */
   pickLimiter?: (tx: Prisma.TransactionClient, me: Participant) => Promise<Limiter>;
 }

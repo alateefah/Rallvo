@@ -24,12 +24,7 @@ describe('OutingCard', () => {
   it.each([
     ['Mia', 'With you, at the pool deck', 'Shared by you', '2 min ago'],
     ['Theo', 'With Aunt Maya, at the snack bar', 'Shared by Aunt Maya', '6 min ago'],
-    [
-      'Ellie',
-      'Was with Uncle Daniel, at the wave pool',
-      'Shared by Uncle Daniel',
-      'Out of date · 40 min ago',
-    ],
+    ['Ellie', 'Was with Uncle Daniel, at the wave pool', 'Shared by Uncle Daniel', '40 min ago'],
   ])('row %s says who has them, who shared it and how long ago', (child, status, shared, age) => {
     render(<OutingCard />);
     const row = screen.getAllByRole('listitem').find((li) => li.textContent?.startsWith(child))!;
@@ -37,14 +32,13 @@ describe('OutingCard', () => {
       expect(within(row).getByText(text)).toBeInTheDocument();
   });
 
-  it('only Ellie is out of date, with a hidden clock icon and a dashed amber row', () => {
-    render(<OutingCard />);
-    const stale = screen.getByText('Out of date · 40 min ago');
-    expect(stale.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getAllByText(/Out of date/)).toHaveLength(1);
-    const row = screen.getAllByRole('listitem').find((li) => li.textContent?.startsWith('Ellie'))!;
-    for (const c of ['bg-stale-tint', 'border-dashed', 'border-stale-border'])
-      expect(row).toHaveClass(c);
+  it("Ellie's older update shows only its time, in the neutral tone, with no warning styling", () => {
+    const { container } = render(<OutingCard />);
+    const tag = screen.getByText('40 min ago');
+    expect(tag).toHaveClass('bg-mist', 'text-slate');
+    expect(tag.closest('li')!.className).not.toContain('border-dashed');
+    expect(tag.querySelector('svg')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/out of date|stale|dashed/i);
   });
 
   it('the recent age tags are teal', () => {
@@ -54,14 +48,6 @@ describe('OutingCard', () => {
       expect(tag).toHaveClass('text-teal-deep');
       expect(tag).toHaveClass('bg-teal-tint');
     }
-  });
-
-  it('the stale row always stacks its long tag under the lines', () => {
-    render(<OutingCard />);
-    const row = screen.getAllByRole('listitem').find((li) => li.textContent?.startsWith('Ellie'))!;
-    expect(row.className).not.toContain('grid-cols-[minmax(0,1fr)_auto]');
-    expect(row).toHaveClass('grid-cols-1');
-    expect(screen.getByText('Out of date · 40 min ago')).toHaveClass('col-start-1', 'row-start-3');
   });
 
   it('sets the heading in Sentient light with a hairline ink rule, no coral', () => {

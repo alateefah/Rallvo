@@ -178,6 +178,11 @@ describe('Outings (integration)', () => {
       hasOpenCheckout: false,
       underReview: false,
       payments: [],
+      endedAt: null,
+      closedAt: null,
+      reportState: 'none',
+      reportAvailableUntil: null,
+      reportDeletedAt: null,
     });
     const list = await c.send('get', '/v1/outings', { cookie: session }).expect(200);
     expect(list.body).toHaveLength(1);

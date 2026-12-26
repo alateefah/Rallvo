@@ -49,6 +49,31 @@ model Organizer {
   sessions Session[]
   outings  Outing[]
   payments Payment[]
+  feedback OrganizerFeedback[]
+}
+
+enum FeedbackRating {
+  went_well
+  mixed
+  did_not_work
+}
+
+/// Linked to the organizer, not the outing, so the rating survives cleanup.
+model OrganizerFeedback {
+  id               String         @id @default(uuid())
+  organizerId      String
+  rating           FeedbackRating
+  comment          String?
+  /// When the current comment was written; the 30-day clear counts from here, not updatedAt (cleanup also touches updatedAt).
+  commentWrittenAt DateTime?
+  /// The outing id as a plain string (no foreign key). Used only to replace an earlier answer; cleared at cleanup.
+  outingRef        String?
+  outingEndedOn    DateTime       @db.Date
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  organizer        Organizer      @relation(fields: [organizerId], references: [id])
+
+  @@unique([organizerId, outingRef])
 }
 
 model SignInToken {
@@ -84,6 +109,15 @@ model Outing {
   updatedAt    DateTime     @updatedAt
   organizer    Organizer    @relation(fields: [organizerId], references: [id])
 
+  // Phase 5: closure and cleanup
+  endedAt            DateTime?
+  closedAt           DateTime?
+  closingWarnedAt    DateTime?
+  purgedAt           DateTime?
+  /// Last time the sweep failed to close or purge this outing; failed outings go last in the due queries.
+  sweepFailedAt      DateTime?
+  reportDeletedEarly Boolean   @default(false)
+
   payments    Payment[]
   entitlement Entitlement?
   invitations Invitation[]
@@ -100,6 +134,8 @@ model Outing {
   alerts     UrgentAlert[]
 
   @@index([organizerId, status])
+  @@index([closedAt, purgedAt])
+  @@index([endsAt, closedAt])
 }
 
 model Payment {

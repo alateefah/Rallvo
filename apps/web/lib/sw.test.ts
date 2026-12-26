@@ -81,6 +81,20 @@ describe('sw.js', () => {
     });
   });
 
+  it('shows the closing warning and opens its url on tap', async () => {
+    const { handlers, self } = load();
+    handlers.push!(push({ kind: 'closing', url: '/outings/abc' }));
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Rallvo', {
+      body: 'Your Rallvo outing closes in 15 minutes.',
+      tag: 'rallvo-closing',
+      data: { url: '/outings/abc' },
+    });
+    const c = click('/outings/abc');
+    handlers.notificationclick!(c.e);
+    await c.done();
+    expect(self.clients.openWindow).toHaveBeenCalledWith('/outings/abc');
+  });
+
   it('ignores unknown kinds and bad payloads', () => {
     const { handlers, self } = load();
     handlers.push!(push({ kind: 'other', url: '/g/x' }));

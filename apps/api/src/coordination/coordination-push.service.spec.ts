@@ -14,9 +14,23 @@ const sub = (id: string, memberId: string | null) => ({
 
 const NOW = new Date('2030-01-01T00:00:00Z');
 
-function build(subs: ReturnType<typeof sub>[], opts: { current?: boolean } = {}) {
+const OPEN = {
+  status: 'scheduled',
+  closedAt: null as Date | null,
+  endsAt: new Date('2030-01-02T00:00:00Z'),
+};
+
+function build(
+  subs: ReturnType<typeof sub>[],
+  opts: { current?: boolean; outing?: Partial<typeof OPEN> | null } = {},
+) {
   const provider = new FakePushProvider();
   const prisma = {
+    outing: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(opts.outing === null ? null : { ...OPEN, ...opts.outing }),
+    },
     pushSubscription: { findMany: jest.fn().mockResolvedValue(subs) },
     member: { findFirst: jest.fn().mockResolvedValue(opts.current === false ? null : { id: 'm' }) },
     urgentAlert: { findFirst: jest.fn().mockResolvedValue({ id: 'a1' }) },
@@ -71,6 +85,18 @@ describe('CoordinationPushService', () => {
         skipped: 0,
       },
     ]);
+  });
+
+  it.each([
+    ['completed', { status: 'completed' }],
+    ['closed', { closedAt: NOW }],
+    ['past its end', { endsAt: NOW }],
+    ['missing', null],
+  ])('sends nothing for an outing that is %s', async (_name, outing) => {
+    const { provider, service } = build([sub('s1', 'm1')], { outing });
+    await service.notify('o1', 'question', ['m1']);
+    expect(provider.sent).toHaveLength(0);
+    expect(logged).toEqual([expect.objectContaining({ sent: 0, skipped: 1 })]);
   });
 
   it('dispatch never rejects (no unhandled rejection), even if the final log throws', async () => {

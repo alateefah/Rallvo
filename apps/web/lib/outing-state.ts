@@ -23,3 +23,20 @@ export function isEntitled(outing: StateInput): boolean {
 export function isHeldForReview(outing: StateInput): boolean {
   return outing.underReview && !isEntitled(outing);
 }
+
+/**
+ * "End outing now" is offered while the outing is under way, with a pass. The API also refuses a
+ * suspended or revoked pass (409 outing_not_active); a refund removes `isPaid`, a payment held
+ * for checking sets `underReview`, so neither shows the row.
+ */
+export function canEndOutingNow(
+  outing: Pick<OutingResponse, 'status' | 'isPaid' | 'hasEntitlement' | 'underReview' | 'closedAt'>,
+): boolean {
+  return (
+    outing.status === 'active' &&
+    outing.isPaid &&
+    outing.hasEntitlement &&
+    !outing.underReview &&
+    outing.closedAt === null
+  );
+}

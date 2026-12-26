@@ -132,7 +132,7 @@ const splashBay: DemoOuting = {
       by: 'You',
       childId: 'ellie',
       text: 'Where is Ellie?',
-      caption: 'Her last update is out of date, so you ask the group.',
+      caption: 'Her last update was 25 min ago, so you ask the group.',
     },
     {
       kind: 'reply',
@@ -148,7 +148,7 @@ const splashBay: DemoOuting = {
       by: 'Uncle Daniel',
       reply: 'saw_earlier',
       note: 'In the courtyard, about 6:15',
-      caption: "An earlier sighting doesn't count as now, so Ellie's card stays out of date.",
+      caption: "An earlier sighting doesn't count as now, so Ellie's card still shows 26 min ago.",
     },
     {
       kind: 'reply',

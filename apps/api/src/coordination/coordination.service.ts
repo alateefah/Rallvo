@@ -306,12 +306,15 @@ export class CoordinationService {
       });
       if (!outing || outing.status === 'canceled') throw new NotFoundException();
       const state = setupState(
-        { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+        {
+          outingStatus: outing.status,
+          closedAt: outing.closedAt,
+          endsAt: outing.endsAt,
+          entitlement: outing.entitlement,
+        },
         now,
       );
-      // Closing an alert may run after the outing has ended; every other write may not.
-      const endedOk = options.allowEnded === true && state.closedReason === 'ended';
-      if (!state.open && !endedOk) throw groupClosed();
+      if (!state.open) throw groupClosed();
 
       const seen = await tx.clientTap.findUnique({
         where: { outingId_clientRef: { outingId: p.outingId, clientRef } },
@@ -422,7 +425,12 @@ export class CoordinationService {
     });
     if (!outing || outing.status === 'canceled') throw new NotFoundException();
     const state = setupState(
-      { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
+      {
+        outingStatus: outing.status,
+        closedAt: outing.closedAt,
+        endsAt: outing.endsAt,
+        entitlement: outing.entitlement,
+      },
       now,
     );
     if (p.kind === 'member' && !state.open) throw groupClosed();
