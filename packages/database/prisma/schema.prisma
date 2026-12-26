@@ -90,9 +90,13 @@ model Outing {
   members     Member[]
   children    Child[]
 
-  organizerNotifyStatus      NotifyStatus @default(not_confirmed)
+  organizerNotifyStatus      NotifyStatus       @default(not_confirmed)
   organizerNotifyConfirmedAt DateTime?
   pushSubscriptions          PushSubscription[]
+
+  clientTaps ClientTap[]
+  reports    ChildReport[]
+  questions  WhereaboutsQuestion[]
 
   @@index([organizerId, status])
 }
@@ -209,34 +213,39 @@ model Invitation {
   revokedAt DateTime?
   outing    Outing    @relation(fields: [outingId], references: [id])
   members   Member[]
-
-  @@index([outingId])
   // Hand-written partial unique index "invitation_one_active_per_outing": one Invitation per
   // outing WHERE "revokedAt" IS NULL. Prisma cannot model it; see the phase_2a_group migration.
+
+  @@index([outingId])
 }
 
 model Member {
-  id           String         @id @default(uuid())
-  outingId     String
-  invitationId String
-  displayName  String
-  status       MemberStatus   @default(pending)
-  role         MemberRole     @default(guest)
-  requestedAt  DateTime       @default(now())
-  decidedAt    DateTime?
-  endedAt      DateTime?
-  outing       Outing         @relation(fields: [outingId], references: [id])
-  invitation   Invitation     @relation(fields: [invitationId], references: [id])
-  sessions     GuestSession[]
-  guardianOf   Child[]
+  id              String                @id @default(uuid())
+  outingId        String
+  invitationId    String
+  displayName     String
+  status          MemberStatus          @default(pending)
+  role            MemberRole            @default(guest)
+  requestedAt     DateTime              @default(now())
+  decidedAt       DateTime?
+  endedAt         DateTime?
+  outing          Outing                @relation(fields: [outingId], references: [id])
+  invitation      Invitation            @relation(fields: [invitationId], references: [id])
+  sessions        GuestSession[]
+  guardianOf      Child[]
+  reports         ChildReport[]
+  questionsAsked  WhereaboutsQuestion[] @relation("QuestionAskedBy")
+  questionsClosed WhereaboutsQuestion[] @relation("QuestionClosedBy")
+  replies         QuestionReply[]
+  remindersSent   QuestionReminder[]
 
   notifyStatus      NotifyStatus       @default(not_confirmed)
   notifyConfirmedAt DateTime?
   pushSubscriptions PushSubscription[]
-
-  @@index([outingId, status])
   // Hand-written partial unique index "member_one_co_organizer_per_outing": one Member per outing
   // WHERE role = 'co_organizer' AND status = 'approved'. See the phase_2a_group migration.
+
+  @@index([outingId, status])
 }
 
 model GuestSession {
@@ -251,16 +260,18 @@ model GuestSession {
 }
 
 model Child {
-  id                  String    @id @default(uuid())
+  id                  String                @id @default(uuid())
   outingId            String
   name                String
   ageRange            AgeRange?
   guardianMemberId    String?
   guardianConfirmedAt DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
-  outing              Outing    @relation(fields: [outingId], references: [id])
-  guardian            Member?   @relation(fields: [guardianMemberId], references: [id])
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  outing              Outing                @relation(fields: [outingId], references: [id])
+  guardian            Member?               @relation(fields: [guardianMemberId], references: [id])
+  reports             ChildReport[]
+  questions           WhereaboutsQuestion[]
 
   @@index([outingId])
 }
@@ -287,4 +298,117 @@ model PushSubscription {
   member     Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([outingId])
+}
+
+enum ReportKind {
+  with_me
+  can_see
+  saw_earlier
+  no_longer
+}
+
+enum ReplyKind {
+  with_me
+  can_see
+  saw_earlier
+  not_with_me
+  checking
+  unable
+}
+
+enum QuestionStatus {
+  open
+  resolved
+  unresolved
+  canceled
+}
+
+// One row per accepted coordination write; a replay finds it and returns the current state.
+model ClientTap {
+  outingId  String
+  clientRef String
+  createdAt DateTime @default(now())
+  outing    Outing   @relation(fields: [outingId], references: [id])
+
+  @@id([outingId, clientRef])
+}
+
+// memberId null = the organizer.
+model ChildReport {
+  id         String          @id @default(uuid())
+  outingId   String
+  childId    String
+  memberId   String?
+  kind       ReportKind
+  place      String?
+  observedAt DateTime?
+  tappedAt   DateTime
+  receivedAt DateTime
+  late       Boolean
+  questionId String?
+  /// Shared sequence with QuestionReply: breaks receivedAt ties by insert order.
+  seq        BigInt          @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  outing     Outing          @relation(fields: [outingId], references: [id])
+  child      Child           @relation(fields: [childId], references: [id], onDelete: Cascade)
+  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  replies    QuestionReply[]
+
+  @@index([childId, receivedAt])
+  @@index([outingId])
+}
+
+// Hand-written partial unique index "whereabouts_question_one_open_per_child": one question per
+// child WHERE status = 'open'. Prisma cannot model it; see the phase_3_coordination migration.
+// askedByMemberId null = the organizer; sortedWith is the names at close, as text.
+model WhereaboutsQuestion {
+  id                String             @id @default(uuid())
+  outingId          String
+  childId           String
+  askedByMemberId   String?
+  text              String?
+  status            QuestionStatus     @default(open)
+  createdAt         DateTime           @default(now())
+  closedAt          DateTime?
+  closedByMemberId  String?
+  closedByOrganizer Boolean            @default(false)
+  sortedWith        String?
+  outing            Outing             @relation(fields: [outingId], references: [id])
+  child             Child              @relation(fields: [childId], references: [id], onDelete: Cascade)
+  askedBy           Member?            @relation("QuestionAskedBy", fields: [askedByMemberId], references: [id], onDelete: Cascade)
+  closedBy          Member?            @relation("QuestionClosedBy", fields: [closedByMemberId], references: [id], onDelete: Cascade)
+  replies           QuestionReply[]
+  reminders         QuestionReminder[]
+
+  @@index([outingId, status])
+  @@index([childId])
+}
+
+model QuestionReply {
+  id         String              @id @default(uuid())
+  questionId String
+  memberId   String?
+  kind       ReplyKind
+  reportId   String?
+  tappedAt   DateTime
+  receivedAt DateTime
+  late       Boolean
+  /// Shared sequence with ChildReport: breaks receivedAt ties by insert order.
+  seq        BigInt              @unique @default(dbgenerated("nextval('coordination_statement_seq'::regclass)"))
+  question   WhereaboutsQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  member     Member?             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  report     ChildReport?        @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([questionId, receivedAt])
+}
+
+model QuestionReminder {
+  id             String              @id @default(uuid())
+  questionId     String
+  sentByMemberId String?
+  sentAt         DateTime
+  recipientCount Int
+  question       WhereaboutsQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sentBy         Member?             @relation(fields: [sentByMemberId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, sentAt])
 }

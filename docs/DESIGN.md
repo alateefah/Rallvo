@@ -180,5 +180,6 @@ with me"), adopted by the `/demo` scenarios on 2026-12-23. Only a recent "With m
 | Organizer screens: Matted card (Hallmark, option B) and the When field                                          | Approved 2026-12-24                      | https://claude.ai/artifact/DgZj2FqE6bS3QicMpFwtAC |
 | Phase 2a: Group section, invite, requests, adults, children, guest join and group pages                         | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
 | Phase 2b: Notifications card (set up, test, Ready / Not confirmed / Unavailable) and organizer readiness counts | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
+| Phase 3: Right now dashboard, reports, questions                                                                | Built 2026-12-25, founder review pending | after-screenshots in the PR                       |
 
 Merge gate for Phase 2b: before it merges to `staging`, the founder generates the VAPID key pair, fills the `rallvo/staging/VAPID_PRIVATE_KEY` secret, sets `vapid_public_key` and `vapid_subject` in `private.auto.tfvars` and applies Terraform. Otherwise the staging API fails at start-up.

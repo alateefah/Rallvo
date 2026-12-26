@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GuestOutingResponse } from '@rallvo/shared';
+import { makeCoordination } from '@/testing/coordination';
 import { makeGroup, makeNotificationsSelf } from '@/testing/group';
 
 import { GuestStatus } from './guest-status';
@@ -76,15 +77,19 @@ describe('GuestStatus', () => {
       fetchMock.mockResolvedValue(ok(make()));
       render(<GuestStatus outingId={OUTING} />);
       await screen.findByText('Pool day');
-      const before = fetchMock.mock.calls.length;
+      // The coordination dashboard polls on its own 5 s clock; count the guest page's reads.
+      const guestReads = () =>
+        fetchMock.mock.calls.filter(([url]) => String(url).endsWith(`/guest/outings/${OUTING}`))
+          .length;
+      const before = guestReads();
       await act(async () => {
         jest.advanceTimersByTime(5000);
       });
-      expect(fetchMock.mock.calls.length).toBe(before);
+      expect(guestReads()).toBe(before);
       await act(async () => {
         jest.advanceTimersByTime(5000);
       });
-      expect(fetchMock.mock.calls.length).toBe(before + 1);
+      expect(guestReads()).toBe(before + 1);
     } finally {
       jest.useRealTimers();
     }
@@ -110,7 +115,7 @@ describe('GuestStatus', () => {
     expect(post?.[0]).toBe(`http://api.test/v1/guest/outings/${OUTING}/leave`);
   });
 
-  it('approved: outing, adults with tags and You, children read-only, coordination line', async () => {
+  it('approved: outing, adults with tags and You, children read-only, no coordination-opens line', async () => {
     fetchMock.mockResolvedValue(ok(make()));
     render(<GuestStatus outingId={OUTING} />);
     expect(await screen.findByText('Pool day')).toBeInTheDocument();
@@ -120,8 +125,49 @@ describe('GuestStatus', () => {
     expect(screen.getByText('Co-organizer')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Children' })).toBeInTheDocument();
     expect(screen.getByText('Kit')).toBeInTheDocument();
-    expect(screen.getByText('Coordination opens at the start time.')).toBeInTheDocument();
+    expect(screen.queryByText(/Coordination opens at the start time/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add a child|Edit|Remove/ })).toBeNull();
+  });
+
+  it('approved: shows Right now just after the outing title, above the rest', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      ok(String(url).endsWith('/coordination') ? makeCoordination() : make()),
+    );
+    render(<GuestStatus outingId={OUTING} />);
+    const heading = await screen.findByRole('heading', { name: 'Right now' });
+    const title = screen.getByRole('heading', { name: 'Pool day' });
+    const adults = screen.getByRole('heading', { name: 'Adults' });
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // The h1 comes first, then Right now, then the rest of the group.
+    expect(screen.getAllByRole('heading')[0]).toBe(title);
+    expect(follows(title, heading)).toBe(true);
+    expect(follows(heading, adults)).toBe(true);
+  });
+
+  it('approved: no Right now when coordination is closed', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      ok(
+        String(url).endsWith('/coordination')
+          ? makeCoordination({ open: false, closedReason: 'ended' })
+          : make(),
+      ),
+    );
+    render(<GuestStatus outingId={OUTING} />);
+    await screen.findByText('Pool day');
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/coordination'))).toBe(true),
+    );
+    expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+  });
+
+  it('pending: no Right now', async () => {
+    fetchMock.mockResolvedValue(
+      ok(make({ outing: null, adults: null, children: null }, 'pending')),
+    );
+    render(<GuestStatus outingId={OUTING} />);
+    await screen.findByRole('heading', { name: /Waiting for Amara/ });
+    expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
   });
 
   it('approved: Leave group confirms, then shows the not-in-group message', async () => {

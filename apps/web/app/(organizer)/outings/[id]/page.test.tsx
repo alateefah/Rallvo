@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { makeOuting } from '@/testing/outing';
+import { makeCoordination } from '@/testing/coordination';
 import { makeGroup } from '@/testing/group';
 
 const replace = jest.fn();
@@ -29,7 +30,59 @@ const ok = (
     json: async () => (url.endsWith('/group') ? group : body),
   }));
 
+const okWithCoordination = (body: unknown, coordination = makeCoordination()) =>
+  fetchMock.mockImplementation(async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.endsWith('/group') ? makeGroup() : url.endsWith('/coordination') ? coordination : body,
+  }));
+
 describe('outing page', () => {
+  it('shows Right now above the Group section when the outing is paid', async () => {
+    okWithCoordination(makeOuting({ status: 'active', isPaid: true, hasEntitlement: true }));
+    render(<OutingPage />);
+    const heading = await screen.findByRole('heading', { name: 'Right now' });
+    const group = await screen.findByRole('region', { name: 'Group' });
+    expect(heading.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows Right now read-only when the outing has ended', async () => {
+    okWithCoordination(
+      makeOuting({ status: 'completed', isPaid: true, hasEntitlement: true }),
+      makeCoordination({
+        open: false,
+        closedReason: 'ended',
+        children: [
+          {
+            id: 'c1',
+            name: 'Mia',
+            ageRange: null,
+            state: 'none',
+            withNow: [],
+            latest: null,
+            others: [],
+            othersMore: 0,
+            recent: [],
+            openQuestionId: null,
+            viewerCanEndClaim: false,
+          },
+        ],
+      }),
+    );
+    render(<OutingPage />);
+    await screen.findByRole('heading', { name: 'Right now' });
+    expect(screen.queryByRole('button', { name: 'With me now' })).toBeNull();
+  });
+
+  it('does not show Right now for an unpaid outing and never asks for it', async () => {
+    okWithCoordination(makeOuting());
+    render(<OutingPage />);
+    await screen.findByRole('heading', { name: 'Palm Cove weekend' });
+    expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/coordination'))).toBe(false);
+  });
+
   it('mounts the Group section below the pay card and above payment history', async () => {
     ok(
       makeOuting({

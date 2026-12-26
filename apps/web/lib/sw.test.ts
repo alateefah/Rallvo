@@ -51,6 +51,28 @@ describe('sw.js', () => {
     });
   });
 
+  it('shows the question notification', () => {
+    const { handlers, self } = load();
+    handlers.push!(push({ kind: 'question', url: '/g/abc' }));
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Rallvo', {
+      body: 'Someone in your group has a question. Open Rallvo to reply.',
+      tag: 'rallvo-question',
+      renotify: true,
+      data: { url: '/g/abc' },
+    });
+  });
+
+  it('shows the reminder notification', () => {
+    const { handlers, self } = load();
+    handlers.push!(push({ kind: 'reminder', url: '/outings/abc' }));
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Rallvo', {
+      body: 'A question in your group is waiting for your reply.',
+      tag: 'rallvo-reminder',
+      renotify: true,
+      data: { url: '/outings/abc' },
+    });
+  });
+
   it('ignores unknown kinds and bad payloads', () => {
     const { handlers, self } = load();
     handlers.push!(push({ kind: 'other', url: '/g/x' }));

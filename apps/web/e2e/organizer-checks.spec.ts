@@ -143,7 +143,10 @@ test('no horizontal scroll at 320px', async ({ browser }) => {
 
 test('exactly one box-shadow on matted screens, none on check-email and the empty list', async ({
   browser,
-}) => {
+}, testInfo) => {
+  // Uses a fixed desktop viewport in both projects, so one run is enough. Skipping the mobile run
+  // frees 2 of the 20 per-IP sign-in requests for the coordination spec.
+  test.skip(testInfo.project.name === 'mobile', 'Same viewport in both projects.');
   const out = await openPage(browser, DESKTOP);
   await out.goto('/sign-in');
   expect(await shadowCount(out), 'sign-in').toBe(1);

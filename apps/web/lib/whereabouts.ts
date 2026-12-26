@@ -3,8 +3,10 @@
  * Pure functions (no React) so the rules are unit-tested on their own.
  */
 
+import { FRESH_MINUTES } from '@rallvo/shared';
+
 /** A report older than this is shown as "out of date", whatever its status. */
-export const STALE_AFTER_MINUTES = 15;
+export const STALE_AFTER_MINUTES = FRESH_MINUTES;
 
 const MINUTE_MS = 60_000;
 

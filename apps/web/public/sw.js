@@ -1,6 +1,8 @@
-// Rallvo service worker: shows the push test notification and handles taps on it.
+// Rallvo service worker: shows the push test, question and reminder notifications and handles taps.
 // No fetch handler and no caching on purpose.
 const TEST_BODY = 'Test notification. Open Rallvo to confirm it arrived.';
+const QUESTION_BODY = 'Someone in your group has a question. Open Rallvo to reply.';
+const REMINDER_BODY = 'A question in your group is waiting for your reply.';
 
 self.addEventListener('push', (event) => {
   let payload = null;
@@ -9,14 +11,27 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = null;
   }
-  if (!payload || payload.kind !== 'test') return;
-  event.waitUntil(
-    self.registration.showNotification('Rallvo', {
-      body: TEST_BODY,
-      tag: 'rallvo-test',
+  if (!payload) return;
+  let options = null;
+  if (payload.kind === 'test') {
+    options = { body: TEST_BODY, tag: 'rallvo-test', data: { url: payload.url } };
+  } else if (payload.kind === 'question') {
+    options = {
+      body: QUESTION_BODY,
+      tag: 'rallvo-question',
+      renotify: true,
       data: { url: payload.url },
-    }),
-  );
+    };
+  } else if (payload.kind === 'reminder') {
+    options = {
+      body: REMINDER_BODY,
+      tag: 'rallvo-reminder',
+      renotify: true,
+      data: { url: payload.url },
+    };
+  }
+  if (!options) return;
+  event.waitUntil(self.registration.showNotification('Rallvo', options));
 });
 
 // Same-origin paths under /g/ or /outings only.
