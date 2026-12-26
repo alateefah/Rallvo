@@ -1,7 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NextFunction, Request, Response } from 'express';
-import { OriginCheckMiddleware, STRIPE_WEBHOOK_PATH } from './origin-check.middleware';
+import {
+  OriginCheckMiddleware,
+  PUSH_RECEIPT_PATH,
+  STRIPE_WEBHOOK_PATH,
+} from './origin-check.middleware';
 
 const FRONTEND = 'https://app.example.test';
 const middleware = new OriginCheckMiddleware({
@@ -48,5 +52,13 @@ describe('OriginCheckMiddleware', () => {
     expect(run('POST', `${STRIPE_WEBHOOK_PATH}?x=1`).next).toHaveBeenCalled();
     expect(run('POST', `${STRIPE_WEBHOOK_PATH}/extra`).error).toBeInstanceOf(ForbiddenException);
     expect(run('POST', '/v1/payments/checkout').error).toBeInstanceOf(ForbiddenException);
+  });
+
+  it('exempts the device receipt route only, ignoring the query string', () => {
+    expect(PUSH_RECEIPT_PATH).toBe('/v1/push/receipts');
+    expect(run('POST', PUSH_RECEIPT_PATH).next).toHaveBeenCalled();
+    expect(run('POST', `${PUSH_RECEIPT_PATH}?x=1`).next).toHaveBeenCalled();
+    expect(run('POST', `${PUSH_RECEIPT_PATH}/extra`).error).toBeInstanceOf(ForbiddenException);
+    expect(run('POST', '/v1/push/subscriptions').error).toBeInstanceOf(ForbiddenException);
   });
 });

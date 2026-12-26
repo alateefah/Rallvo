@@ -233,6 +233,63 @@ describe('NotificationsCard states', () => {
     expect(screen.getByRole('button', { name: 'Send another test' })).toBeVisible();
   });
 
+  describe('fold (coordination open)', () => {
+    const showFolded = (s: NotificationsSelf, extra?: string) =>
+      render(
+        <NotificationsCard
+          who="organizer"
+          outingId="out-1"
+          self={s}
+          onChanged={onChanged}
+          fold
+          foldSummaryExtra={extra}
+        />,
+      );
+
+    it('ready: folds to one row with the age and group counts; the delayed line stays visible', async () => {
+      mocks.currentEndpoint.mockResolvedValue(HERE);
+      showFolded(
+        self({
+          status: 'ready',
+          endpoint: HERE,
+          testSent: true,
+          confirmedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        }),
+        '1 ready · 1 not confirmed',
+      );
+      const row = await screen.findByRole('button', { name: /^Notifications/ });
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(row).toHaveTextContent(
+        'Notifications on · test arrived 2 h ago · 1 ready · 1 not confirmed',
+      );
+      expect(
+        screen.getByText(
+          'Notifications can still be delayed or missed, so keep checking the group.',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Send another test' })).toBeNull();
+      await userEvent.click(row);
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('button', { name: 'Send another test' })).toBeVisible();
+    });
+
+    it.each(['not_confirmed', 'unavailable'] as const)(
+      '%s is not folded: the full card shows',
+      async (status) => {
+        showFolded(self({ status }));
+        expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeVisible();
+        expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
+      },
+    );
+
+    it('without fold, ready shows the full card as before', async () => {
+      mocks.currentEndpoint.mockResolvedValue(HERE);
+      show(self({ status: 'ready', endpoint: HERE, confirmedAt: new Date().toISOString() }));
+      expect(await screen.findByRole('button', { name: 'Send another test' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
+    });
+  });
+
   it('ready on another device', async () => {
     show(
       self({

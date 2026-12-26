@@ -15,6 +15,8 @@ function resp(over: Partial<CoordinationResponse> & { tag?: string } = {}): Coor
     participants: [],
     children: [],
     questions: [],
+    alertsEnabled: false,
+    alerts: [],
     ...rest,
   };
 }
@@ -216,5 +218,158 @@ describe('useCoordination', () => {
     act(() => result.current.refresh());
     await flush();
     expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  describe('alert cadence', () => {
+    const open = [{ status: 'open' }] as unknown as CoordinationResponse['alerts'];
+    const closedAlert = [{ status: 'mistaken' }] as unknown as CoordinationResponse['alerts'];
+
+    it('polls every 2 s while an alert is open', async () => {
+      const call = jest.fn().mockResolvedValue(resp({ alerts: open }));
+      renderHook(() => useCoordination(call, 'o1'));
+      await flush();
+      expect(call).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(call).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(call).toHaveBeenCalledTimes(3);
+    });
+
+    it('polls every 5 s with no open alert, and goes back to 5 s once closed', async () => {
+      const call = jest
+        .fn()
+        .mockResolvedValueOnce(resp({ alerts: open }))
+        .mockResolvedValue(resp({ alerts: closedAlert }));
+      renderHook(() => useCoordination(call, 'o1'));
+      await flush();
+      await act(async () => {
+        jest.advanceTimersByTime(2000); // reads the closed state
+      });
+      expect(call).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        jest.advanceTimersByTime(4000);
+      });
+      expect(call).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(call).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('offline and online', () => {
+    const setOnLine = (value: boolean) =>
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
+    afterEach(() => setOnLine(true));
+
+    it('starts offline when the browser says so', async () => {
+      setOnLine(false);
+      const call = jest.fn().mockResolvedValue(resp());
+      const { result } = renderHook(() => useCoordination(call, 'o1'));
+      await flush();
+      expect(result.current.offline).toBe(true);
+    });
+
+    it('offline event: offline true, connected false; online event reads at once', async () => {
+      const call = jest.fn().mockResolvedValue(resp());
+      const { result } = renderHook(() => useCoordination(call, 'o1'));
+      await flush();
+      expect(result.current.offline).toBe(false);
+      act(() => {
+        window.dispatchEvent(new Event('offline'));
+      });
+      expect(result.current.offline).toBe(true);
+      expect(result.current.connected).toBe(false);
+      expect(call).toHaveBeenCalledTimes(1);
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      expect(result.current.offline).toBe(false);
+      expect(call).toHaveBeenCalledTimes(2);
+      await flush();
+      expect(result.current.connected).toBe(true);
+    });
+
+    it('removes its listeners on unmount', async () => {
+      const call = jest.fn().mockResolvedValue(resp());
+      const { unmount } = renderHook(() => useCoordination(call, 'o1'));
+      await flush();
+      unmount();
+      window.dispatchEvent(new Event('online'));
+      expect(call).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('onRead', () => {
+    it('runs after each successful read, not after a failed one, until unsubscribed', async () => {
+      const call = jest
+        .fn()
+        .mockResolvedValueOnce(resp({ tag: 'a' }))
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue(resp({ tag: 'b' }));
+      const { result } = renderHook(() => useCoordination(call, 'o1'));
+      const seen: string[] = [];
+      let off!: () => void;
+      act(() => {
+        off = result.current.onRead((r) => seen.push(r.viewer.participantId));
+      });
+      await flush();
+      expect(seen).toEqual(['a']);
+      await act(async () => {
+        jest.advanceTimersByTime(5000); // fails
+      });
+      expect(seen).toEqual(['a']);
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(seen).toEqual(['a', 'b']);
+      off();
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(seen).toEqual(['a', 'b']);
+    });
+
+    it('does not run for a read dropped as older than a write', async () => {
+      const first = deferred<CoordinationResponse>();
+      const call = jest
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(resp({ tag: 'later' }));
+      const { result } = renderHook(() => useCoordination(call, 'o1'));
+      const seen: string[] = [];
+      act(() => {
+        result.current.onRead((r) => seen.push(r.viewer.participantId));
+      });
+      await flush();
+      act(() => result.current.apply(resp({ tag: 'write' })));
+      await act(async () => {
+        first.resolve(resp({ tag: 'stale-read' }));
+      });
+      expect(seen).toEqual([]);
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(seen).toEqual(['later']);
+    });
+
+    it('a throwing listener does not disconnect the board or skip later listeners', async () => {
+      const call = jest.fn().mockResolvedValue(resp({ tag: 'a' }));
+      const { result } = renderHook(() => useCoordination(call, 'o1'));
+      const seen: string[] = [];
+      act(() => {
+        result.current.onRead(() => {
+          throw new Error('boom');
+        });
+        result.current.onRead((r) => seen.push(r.viewer.participantId));
+      });
+      await flush();
+      expect(seen).toEqual(['a']);
+      expect(result.current.connected).toBe(true);
+    });
   });
 });

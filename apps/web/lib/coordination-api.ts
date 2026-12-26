@@ -1,4 +1,8 @@
 import type {
+  AlertBody,
+  AlertCloseBody,
+  AlertOutcomeValue,
+  AlertResponseBody,
   CloseBody,
   CoordinationResponse,
   QuestionBody,
@@ -17,10 +21,12 @@ export interface Tap {
   clientRef: string;
   /** `performance.now()` when the button was pressed. */
   at: number;
+  /** `Date.now()` when the button was pressed; survives a stopped perf clock (a sleeping phone). */
+  wall: number;
 }
 
 export function newTap(): Tap {
-  return { clientRef: crypto.randomUUID(), at: performance.now() };
+  return { clientRef: crypto.randomUUID(), at: performance.now(), wall: Date.now() };
 }
 
 /**
@@ -61,7 +67,16 @@ function timed(call: ApiCall, path: string, init: RequestInit = {}): Promise<Coo
   ]).finally(() => clearTimeout(timer));
 }
 
-const elapsed = (tap: Tap) => Math.max(0, Math.round(performance.now() - tap.at));
+/**
+ * Milliseconds since the tap: the larger of the monotonic gap and the wall-clock gap, so a
+ * stopped perf clock (a sleeping phone) or a restored tap (`at` NaN) cannot understate it, and a
+ * wall clock set backwards cannot make it negative. Non-finite inputs are ignored.
+ */
+export function tapAgeMs(tap: Tap, nowPerf = performance.now(), nowWall = Date.now()): number {
+  const gaps = [nowPerf - tap.at, nowWall - tap.wall].filter(Number.isFinite);
+  return Math.round(Math.max(0, ...gaps));
+}
+
 const base = (outingId: string) => `/outings/${encodeURIComponent(outingId)}/coordination`;
 const post = (call: ApiCall, path: string, body: unknown) =>
   timed(call, path, { method: 'POST', body: JSON.stringify(body) });
@@ -76,7 +91,7 @@ export function postReport(
   body: Omit<ReportBody, 'elapsedMs' | 'clientRef'>,
   tap: Tap,
 ) {
-  const payload: ReportBody = { ...body, elapsedMs: elapsed(tap), clientRef: tap.clientRef };
+  const payload: ReportBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
   return post(call, `${base(outingId)}/reports`, payload);
 }
 
@@ -86,7 +101,7 @@ export function postQuestion(
   body: Omit<QuestionBody, 'elapsedMs' | 'clientRef'>,
   tap: Tap,
 ) {
-  const payload: QuestionBody = { ...body, elapsedMs: elapsed(tap), clientRef: tap.clientRef };
+  const payload: QuestionBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
   return post(call, `${base(outingId)}/questions`, payload);
 }
 
@@ -97,7 +112,7 @@ export function postReply(
   body: Omit<ReplyBody, 'elapsedMs' | 'clientRef'>,
   tap: Tap,
 ) {
-  const payload: ReplyBody = { ...body, elapsedMs: elapsed(tap), clientRef: tap.clientRef };
+  const payload: ReplyBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
   return post(
     call,
     `${base(outingId)}/questions/${encodeURIComponent(questionId)}/replies`,
@@ -123,4 +138,40 @@ export function postClose(
 ) {
   const payload: CloseBody = { outcome, clientRef: tap.clientRef };
   return post(call, `${base(outingId)}/questions/${encodeURIComponent(questionId)}/close`, payload);
+}
+
+export function postAlert(
+  call: ApiCall,
+  outingId: string,
+  body: Omit<AlertBody, 'elapsedMs' | 'clientRef'>,
+  tap: Tap,
+) {
+  const payload: AlertBody = { ...body, elapsedMs: tapAgeMs(tap), clientRef: tap.clientRef };
+  return post(call, `${base(outingId)}/alerts`, payload);
+}
+
+export function postAlertResponse(
+  call: ApiCall,
+  outingId: string,
+  alertId: string,
+  body: Omit<AlertResponseBody, 'elapsedMs' | 'clientRef'>,
+  tap: Tap,
+) {
+  const payload: AlertResponseBody = {
+    ...body,
+    elapsedMs: tapAgeMs(tap),
+    clientRef: tap.clientRef,
+  };
+  return post(call, `${base(outingId)}/alerts/${encodeURIComponent(alertId)}/responses`, payload);
+}
+
+export function postAlertClose(
+  call: ApiCall,
+  outingId: string,
+  alertId: string,
+  outcome: AlertOutcomeValue,
+  tap: Tap,
+) {
+  const payload: AlertCloseBody = { outcome, clientRef: tap.clientRef };
+  return post(call, `${base(outingId)}/alerts/${encodeURIComponent(alertId)}/close`, payload);
 }

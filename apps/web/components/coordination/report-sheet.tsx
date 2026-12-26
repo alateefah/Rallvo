@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { OBSERVED_MINUTES, PLACE_MAX, QUESTION_TEXT_MAX } from '@rallvo/shared';
+import { OBSERVED_MINUTES, PLACE_MAX, QUESTION_TEXT_MAX, STAFF_NOTE_MAX } from '@rallvo/shared';
 import { Field } from '@/components/organizer/gallery/field';
 import { GalleryButton } from '@/components/organizer/gallery/gallery-button';
 import { TextInput } from '@/components/organizer/gallery/text-input';
@@ -14,6 +14,8 @@ export interface SheetValues {
   place?: string;
   observedMinutesAgo?: Observed;
   text?: string;
+  /** "I told venue staff": who or where. */
+  note?: string;
 }
 
 const WHEN_LABELS: Record<Observed, string> = {
@@ -25,15 +27,29 @@ const WHEN_LABELS: Record<Observed, string> = {
 };
 
 interface ReportSheetProps {
-  /** `question` asks for optional text; the others ask for an optional place. */
-  variant: 'place' | 'saw_earlier' | 'question';
+  /**
+   * `question` asks for optional text; `staff` for an optional note (who or where); `plain` asks
+   * for nothing; the others ask for an optional place.
+   */
+  variant: 'place' | 'saw_earlier' | 'question' | 'staff' | 'plain';
   heading: string;
+  /** A muted line under the fields. */
+  note?: string;
+  /** The write is urgent (it is about a child with an open alert): failures show the guidance. */
+  urgent?: boolean;
   onSend: (values: SheetValues, tap: Tap) => Promise<void>;
   onCancel: () => void;
 }
 
 /** The small form behind "With me now", "I saw them earlier", "Where is …?" and replies. */
-export function ReportSheet({ variant, heading, onSend, onCancel }: ReportSheetProps) {
+export function ReportSheet({
+  variant,
+  heading,
+  note,
+  urgent,
+  onSend,
+  onCancel,
+}: ReportSheetProps) {
   const id = useId();
   const [text, setText] = useState('');
   const [when, setWhen] = useState<Observed | null>(null);
@@ -42,6 +58,7 @@ export function ReportSheet({ variant, heading, onSend, onCancel }: ReportSheetP
   const [kept, setKept] = useState<SheetValues | null>(null);
   const [attempt, setAttempt] = useState(0);
   const isQuestion = variant === 'question';
+  const isStaff = variant === 'staff';
   const locked = kept !== null;
 
   async function send(tap: Tap) {
@@ -49,7 +66,7 @@ export function ReportSheet({ variant, heading, onSend, onCancel }: ReportSheetP
     if (!values) {
       const value = text.trim();
       values = {};
-      if (value) values[isQuestion ? 'text' : 'place'] = value;
+      if (value) values[isQuestion ? 'text' : isStaff ? 'note' : 'place'] = value;
       if (variant === 'saw_earlier' && when !== null) values.observedMinutesAgo = when;
     }
     try {
@@ -68,22 +85,30 @@ export function ReportSheet({ variant, heading, onSend, onCancel }: ReportSheetP
   }
 
   return (
-    <div role="group" aria-label={heading} className="mt-2 flex flex-col gap-3 rounded bg-sand p-4">
-      <Field
-        id={`${id}-text`}
-        label={isQuestion ? 'Your question (optional)' : 'Where? (optional)'}
-      >
-        <TextInput
+    <div role="group" aria-label={heading} className="flex flex-col gap-3 px-3 pb-4 pt-1">
+      {variant !== 'plain' && (
+        <Field
           id={`${id}-text`}
-          value={text}
-          readOnly={locked}
-          maxLength={isQuestion ? QUESTION_TEXT_MAX : PLACE_MAX}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </Field>
+          label={
+            isQuestion
+              ? 'Your question (optional)'
+              : isStaff
+                ? 'Who or where? (optional)'
+                : 'Where? (optional)'
+          }
+        >
+          <TextInput
+            id={`${id}-text`}
+            value={text}
+            readOnly={locked}
+            maxLength={isQuestion ? QUESTION_TEXT_MAX : isStaff ? STAFF_NOTE_MAX : PLACE_MAX}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Field>
+      )}
       {variant === 'saw_earlier' && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="text-sm font-medium text-ink">About when?</legend>
+          <legend className="text-sm font-medium text-ink">Roughly when?</legend>
           {[...OBSERVED_MINUTES, null].map((m) => (
             <label key={m ?? 'unsure'} className="flex min-h-11 items-center gap-3 text-[15px]">
               <input
@@ -99,13 +124,20 @@ export function ReportSheet({ variant, heading, onSend, onCancel }: ReportSheetP
           ))}
         </fieldset>
       )}
+      {note && <p className="text-sm text-muted">{note}</p>}
       {locked && (
         <p className="text-sm text-muted">
           Sending again sends what you entered. To change it, tap Cancel first.
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        <ActionButton key={attempt} variant="primary" label="Send" onAct={send} />
+        <ActionButton
+          key={attempt}
+          variant="primary"
+          label={isQuestion ? 'Ask everyone' : 'Send'}
+          urgent={urgent}
+          onAct={send}
+        />
         <GalleryButton variant="quiet" className="min-h-11 px-4 text-sm" onClick={cancel}>
           Cancel
         </GalleryButton>

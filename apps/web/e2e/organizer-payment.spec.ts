@@ -21,6 +21,8 @@ test('an organizer signs in, creates an outing and pays for the Group Pass', asy
 
   await page.getByRole('link', { name: 'Go to my outing' }).click();
   await expect(page.getByText(/^Paid/).first()).toBeVisible();
+  // The payment history lives in the "Outing details" fold on a paid outing.
+  await page.getByRole('button', { name: /^Outing details/ }).click();
   await expect(page.getByText('Payment history')).toBeVisible();
 });
 

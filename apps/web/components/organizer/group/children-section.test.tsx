@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GroupChild, ManagedAdult } from '@rallvo/shared';
+import { ApiError } from '@/lib/api';
 import { makeGroup } from '@/testing/group';
 import { ChildrenSection } from './children-section';
 
@@ -157,6 +158,23 @@ describe('ChildrenSection', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Bayo' }));
     await user.click(within(screen.getByRole('group')).getByRole('button', { name: 'Remove' }));
     expect(call).toHaveBeenCalledWith('/outings/out-1/children/c2', { method: 'DELETE' });
+  });
+
+  it('says to close the alert first when removing a child with an open alert is refused', async () => {
+    const user = userEvent.setup();
+    call.mockRejectedValue(
+      new ApiError(
+        409,
+        'This child has an urgent alert open. Close the alert first.',
+        'child_has_open_alert',
+      ),
+    );
+    renderSection([{ id: 'c2', name: 'Bayo', ageRange: null, guardian: null }]);
+    await user.click(screen.getByRole('button', { name: 'Remove Bayo' }));
+    await user.click(within(screen.getByRole('group')).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This child has an urgent alert open. Close the alert first.',
+    );
   });
 
   it('is read-only when the group has ended', () => {

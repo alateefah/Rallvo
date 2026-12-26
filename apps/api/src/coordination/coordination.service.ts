@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@rallvo/database';
 import {
   ORGANIZER_PARTICIPANT_ID,
@@ -12,7 +13,9 @@ import { groupClosed, notAMember } from '../group/group-exceptions';
 import { GroupService } from '../group/group.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionLimiter } from './action-limiter';
+import { AlertLimiter } from './alert-limiter';
 import {
+  CLOSED_ALERT_VISIBLE_MS,
   CLOSED_QUESTION_VISIBLE_MS,
   QUESTION_LIMIT,
   QUESTION_WINDOW_MS,
@@ -27,6 +30,7 @@ import {
   tooManyActions,
   tooManyQuestions,
 } from './coordination-exceptions';
+import { alertOrder, alertView } from './domain/alert-view';
 import { childStatus, currentWithNow, newestFirst, participantRef } from './domain/child-status';
 import { isManager, participantId } from './domain/participant-id';
 import { isPlaceKind } from './domain/place-kind';
@@ -40,7 +44,7 @@ import type { CreateReminderDto } from './dto/create-reminder.dto';
 import type { CreateReplyDto } from './dto/create-reply.dto';
 import type { CreateReportDto } from './dto/create-report.dto';
 import type { Participant } from './dto/participant.dto';
-import type { WriteOutcome, WriteResult } from './dto/write-result.dto';
+import type { Limiter, WriteOptions, WriteOutcome, WriteResult } from './dto/write-result.dto';
 
 @Injectable()
 export class CoordinationService {
@@ -51,6 +55,8 @@ export class CoordinationService {
     private readonly group: GroupService,
     @Inject(CLOCK) private readonly now: () => Date,
     private readonly limiter: ActionLimiter,
+    private readonly alertLimiter: AlertLimiter,
+    private readonly config: ConfigService,
   ) {}
 
   /** Shared lock, then the same re-checks as every write, so a read cannot outlive a removal. */
@@ -64,30 +70,39 @@ export class CoordinationService {
   }
 
   report(p: Participant, dto: CreateReportDto): Promise<WriteResult> {
-    return this.writeTx(p, dto.clientRef, async (tx, now, me) => {
-      const child = await tx.child.findFirst({ where: { id: dto.childId, outingId: p.outingId } });
-      if (!child) throw notFound();
-      const who = me.kind === 'organizer' ? null : me.memberId;
-      if (dto.kind === 'no_longer') {
-        const current = await this.currentKind(tx, child.id, who);
-        if (current !== 'with_me') throw notWithChild();
-      }
-      const { tappedAt, late } = tapTiming(now, dto.elapsedMs);
-      await tx.childReport.create({
-        data: {
-          outingId: p.outingId,
-          childId: child.id,
-          memberId: who,
-          kind: dto.kind,
-          place: cleanText(dto.place, PLACE_MAX) as string | null,
-          observedAt: observedAt(tappedAt, dto.observedMinutesAgo),
-          tappedAt,
-          receivedAt: now,
-          late,
-        },
-      });
-      return { status: 201, log: { event: 'coordination.report', kind: dto.kind } };
-    });
+    return this.writeTx(
+      p,
+      dto.clientRef,
+      async (tx, now, me) => {
+        const child = await tx.child.findFirst({
+          where: { id: dto.childId, outingId: p.outingId },
+        });
+        if (!child) throw notFound();
+        const who = me.kind === 'organizer' ? null : me.memberId;
+        if (dto.kind === 'no_longer') {
+          const current = await this.currentKind(tx, child.id, who);
+          if (current !== 'with_me') throw notWithChild();
+        }
+        const { tappedAt, late } = tapTiming(now, dto.elapsedMs);
+        await tx.childReport.create({
+          data: {
+            outingId: p.outingId,
+            childId: child.id,
+            memberId: who,
+            kind: dto.kind,
+            place: cleanText(dto.place, PLACE_MAX) as string | null,
+            observedAt: observedAt(tappedAt, dto.observedMinutesAgo),
+            tappedAt,
+            receivedAt: now,
+            late,
+          },
+        });
+        return { status: 201, log: { event: 'coordination.report', kind: dto.kind } };
+      },
+      {
+        pickLimiter: async (tx, me) => this.urgentAware(tx, me.outingId, dto.childId),
+      },
+    );
   }
 
   ask(p: Participant, dto: CreateQuestionDto): Promise<WriteResult> {
@@ -132,45 +147,58 @@ export class CoordinationService {
   }
 
   reply(p: Participant, questionId: string, dto: CreateReplyDto): Promise<WriteResult> {
-    return this.writeTx(p, dto.clientRef, async (tx, now, me) => {
-      const question = await tx.whereaboutsQuestion.findFirst({
-        where: { id: questionId, outingId: p.outingId },
-      });
-      if (!question) throw notFound();
-      if (question.status !== 'open') throw questionClosed();
-      const who = me.kind === 'organizer' ? null : me.memberId;
-      const { tappedAt, late } = tapTiming(now, dto.elapsedMs);
-      let reportId: string | null = null;
-      if (isPlaceKind(dto.kind)) {
-        const report = await tx.childReport.create({
+    return this.writeTx(
+      p,
+      dto.clientRef,
+      async (tx, now, me) => {
+        const question = await tx.whereaboutsQuestion.findFirst({
+          where: { id: questionId, outingId: p.outingId },
+        });
+        if (!question) throw notFound();
+        if (question.status !== 'open') throw questionClosed();
+        const who = me.kind === 'organizer' ? null : me.memberId;
+        const { tappedAt, late } = tapTiming(now, dto.elapsedMs);
+        let reportId: string | null = null;
+        if (isPlaceKind(dto.kind)) {
+          const report = await tx.childReport.create({
+            data: {
+              outingId: p.outingId,
+              childId: question.childId,
+              memberId: who,
+              kind: dto.kind,
+              place: cleanText(dto.place, PLACE_MAX) as string | null,
+              observedAt: observedAt(tappedAt, dto.observedMinutesAgo),
+              tappedAt,
+              receivedAt: now,
+              late,
+              questionId: question.id,
+            },
+          });
+          reportId = report.id;
+        }
+        await tx.questionReply.create({
           data: {
-            outingId: p.outingId,
-            childId: question.childId,
+            questionId: question.id,
             memberId: who,
             kind: dto.kind,
-            place: cleanText(dto.place, PLACE_MAX) as string | null,
-            observedAt: observedAt(tappedAt, dto.observedMinutesAgo),
+            reportId,
             tappedAt,
             receivedAt: now,
             late,
-            questionId: question.id,
           },
         });
-        reportId = report.id;
-      }
-      await tx.questionReply.create({
-        data: {
-          questionId: question.id,
-          memberId: who,
-          kind: dto.kind,
-          reportId,
-          tappedAt,
-          receivedAt: now,
-          late,
+        return { status: 201, log: { event: 'coordination.reply', kind: dto.kind } };
+      },
+      {
+        pickLimiter: async (tx, me) => {
+          const question = await tx.whereaboutsQuestion.findFirst({
+            where: { id: questionId, outingId: me.outingId },
+            select: { childId: true },
+          });
+          return this.urgentAware(tx, me.outingId, question?.childId);
         },
-      });
-      return { status: 201, log: { event: 'coordination.reply', kind: dto.kind } };
-    });
+      },
+    );
   }
 
   remind(p: Participant, questionId: string, dto: CreateReminderDto): Promise<WriteResult> {
@@ -258,14 +286,15 @@ export class CoordinationService {
   }
 
   /**
-   * lock -> now -> re-check participant -> open check -> replay lookup -> limiter -> record the tap
-   * -> write -> state. A replay changes nothing and does not use the limiter. After the commit,
-   * a write that recorded something logs one line.
+   * lock -> now -> re-check participant -> open check -> replay lookup -> preCheck -> limiter ->
+   * record the tap -> write -> state. A replay (or a preCheck answer) changes nothing and does not
+   * use the limiter. After the commit, a write that recorded something logs one line.
    */
-  private async writeTx(
+  async writeTx(
     p: Participant,
     clientRef: string,
     fn: (tx: Prisma.TransactionClient, now: Date, me: Participant) => Promise<WriteOutcome>,
+    options: WriteOptions = {},
   ): Promise<WriteResult> {
     const { log, ...result } = await this.prisma.$transaction(async (tx) => {
       await this.group.lockOuting(tx, p.outingId);
@@ -280,14 +309,22 @@ export class CoordinationService {
         { outingStatus: outing.status, endsAt: outing.endsAt, entitlement: outing.entitlement },
         now,
       );
-      if (!state.open) throw groupClosed();
+      // Closing an alert may run after the outing has ended; every other write may not.
+      const endedOk = options.allowEnded === true && state.closedReason === 'ended';
+      if (!state.open && !endedOk) throw groupClosed();
 
       const seen = await tx.clientTap.findUnique({
         where: { outingId_clientRef: { outingId: p.outingId, clientRef } },
       });
       if (seen) return { status: 200 as const, body: await this.loadWithin(tx, me, now) };
 
-      if (!this.limiter.tryConsume(`${p.outingId}:${participantId(me)}`, now)) {
+      if (options.preCheck) {
+        const early = await options.preCheck(tx, now, me);
+        if (early) return { ...early, body: await this.loadWithin(tx, me, now) };
+      }
+
+      const limiter = options.pickLimiter ? await options.pickLimiter(tx, me) : this.limiter;
+      if (!limiter.tryConsume(`${p.outingId}:${participantId(me)}`, now)) {
         throw tooManyActions();
       }
       await tx.clientTap.create({ data: { outingId: p.outingId, clientRef, createdAt: now } });
@@ -300,6 +337,20 @@ export class CoordinationService {
       this.logger.log({ event: log.event, outingId: p.outingId, ...kind });
     }
     return result;
+  }
+
+  /**
+   * Reports and replies about a child with an open alert are urgent: they use the alert limiter.
+   * Only while urgent alerts are on; with the flag off the Phase 3 limiter applies.
+   */
+  private async urgentAware(
+    tx: Prisma.TransactionClient,
+    outingId: string,
+    childId: string | undefined,
+  ): Promise<Limiter> {
+    if (!childId || this.config.get<boolean>('urgentAlertsEnabled') !== true) return this.limiter;
+    const open = await tx.urgentAlert.count({ where: { outingId, childId, status: 'open' } });
+    return open > 0 ? this.alertLimiter : this.limiter;
   }
 
   /** The participant's newest statement kind about a child (reports and report-less replies). */
@@ -400,6 +451,20 @@ export class CoordinationService {
       where: { questionId: { in: questions.map((q) => q.id) } },
     });
 
+    const alertsEnabled = this.config.get<boolean>('urgentAlertsEnabled') === true;
+    const alertRows = alertsEnabled
+      ? await tx.urgentAlert.findMany({
+          where: {
+            outingId,
+            OR: [
+              { status: 'open' },
+              { closedAt: { gte: new Date(now.getTime() - CLOSED_ALERT_VISIBLE_MS) } },
+            ],
+          },
+          include: { responses: true, recipients: true, deliveries: true },
+        })
+      : [];
+
     const participants = participantMap(outing.organizer.name, members);
     const approved = members
       .filter((m) => m.status === 'approved')
@@ -472,6 +537,26 @@ export class CoordinationService {
         });
       });
 
+    const openAlertByChild = new Map<string, string>();
+    for (const a of alertRows) if (a.status === 'open') openAlertByChild.set(a.childId, a.id);
+    const alerts = [...alertRows].sort(alertOrder).map((a) =>
+      alertView(
+        {
+          alert: a,
+          childName: childName.get(a.childId) ?? '',
+          responses: a.responses,
+          recipients: a.recipients,
+          // Deliveries are written with the alert, so its receive time is their creation time.
+          deliveries: a.deliveries.map((d) => ({ ...d, createdAt: a.receivedAt })),
+          statements: statements.filter((s) => s.childId === a.childId),
+          participants,
+          viewerId,
+          viewerIsManager,
+        },
+        now,
+      ),
+    );
+
     return {
       serverNow: now.toISOString(),
       open: state.open,
@@ -492,10 +577,13 @@ export class CoordinationService {
           participants,
           viewerId,
           openQuestionId: openByChild.get(c.id) ?? null,
+          openAlertId: openAlertByChild.get(c.id) ?? null,
           now,
         }),
       ),
       questions: questionViews,
+      alertsEnabled,
+      alerts,
     };
   }
 }

@@ -367,6 +367,7 @@ export interface ChildStatus {
   othersMore: number;
   recent: StatementView[];
   openQuestionId: string | null;
+  openAlertId: string | null;
   viewerCanEndClaim: boolean;
 }
 export interface QuestionParticipant {
@@ -411,6 +412,8 @@ export interface CoordinationResponse {
   participants: { id: string; displayName: string; role: 'organizer' | MemberRoleValue }[];
   children: ChildStatus[];
   questions: QuestionView[];
+  alertsEnabled: boolean;
+  alerts: AlertView[];
 }
 
 export interface ReportBody {
@@ -440,4 +443,103 @@ export interface ReminderBody {
 export interface CloseBody {
   outcome: QuestionOutcomeValue;
   clientRef: string;
+}
+
+// ---- Phase 4: urgent alerts ----
+export const ALERT_LIMIT = 3;
+export const ALERT_WINDOW_MINUTES = 15;
+export const STAFF_NOTE_MAX = 60;
+export const PENDING_DELIVERY_MINUTES = 2;
+export const CLOSED_ALERT_VISIBLE_MINUTES = 60;
+
+export const ALERT_RESPONSE_KINDS = [
+  'acknowledge',
+  'checking',
+  'can_see',
+  'saw_earlier',
+  'with_child',
+  'staff_contacted',
+] as const;
+export type AlertResponseKindValue = (typeof ALERT_RESPONSE_KINDS)[number];
+export const ALERT_OUTCOMES = ['reunited', 'mistaken', 'unresolved'] as const;
+export type AlertOutcomeValue = (typeof ALERT_OUTCOMES)[number];
+export type AlertStatusValue = 'open' | AlertOutcomeValue;
+export type NotificationState = 'device' | 'sent' | 'pending' | 'failed' | 'not_set_up';
+
+export interface AlertResponseView {
+  id: string;
+  by: ParticipantRef;
+  kind: AlertResponseKindValue;
+  place: string | null;
+  observedAt: string | null;
+  note: string | null;
+  at: string;
+  receivedAt: string;
+  late: boolean;
+}
+export interface AlertPerson {
+  by: ParticipantRef;
+  latest: AlertResponseView | null;
+  notification: { state: NotificationState; at: string | null } | null;
+}
+export type AlertTimelineEntry =
+  | { kind: 'raised'; at: string; by: ParticipantRef; note: string | null }
+  | { kind: 'response'; at: string; by: ParticipantRef; response: AlertResponseView }
+  | {
+      kind: 'closed';
+      at: string;
+      by: ParticipantRef;
+      outcome: AlertOutcomeValue;
+      reunitedWith: string | null;
+    };
+export interface AlertLastSeen {
+  kind: 'with_me' | 'can_see' | 'saw_earlier';
+  place: string | null;
+  at: string;
+  by: ParticipantRef;
+}
+export interface AlertView {
+  id: string;
+  childId: string;
+  childName: string;
+  raisedBy: ParticipantRef;
+  note: string | null;
+  questionId: string | null;
+  status: AlertStatusValue;
+  at: string;
+  receivedAt: string;
+  late: boolean;
+  closedAt: string | null;
+  closedBy: ParticipantRef | null;
+  reunitedWith: string | null;
+  lastSeen: AlertLastSeen | null;
+  people: AlertPerson[];
+  respondedCount: number;
+  askedCount: number;
+  viewerCanClose: boolean;
+  canConfirmReunion: boolean;
+  timeline: AlertTimelineEntry[];
+}
+
+export interface AlertBody {
+  childId: string;
+  note?: string;
+  questionId?: string;
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface AlertResponseBody {
+  kind: AlertResponseKindValue;
+  place?: string;
+  observedMinutesAgo?: (typeof OBSERVED_MINUTES)[number];
+  note?: string;
+  elapsedMs: number;
+  clientRef: string;
+}
+export interface AlertCloseBody {
+  outcome: AlertOutcomeValue;
+  clientRef: string;
+}
+export interface PushReceiptBody {
+  token: string;
 }

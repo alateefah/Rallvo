@@ -66,7 +66,7 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
 
     const orgBoard = page.getByRole('region', { name: 'Right now' });
     const guestBoard = guest.getByRole('region', { name: 'Right now' });
-    await expect(orgBoard.getByText('No update yet')).toBeVisible(POLL_WAIT);
+    await expect(orgBoard.getByTestId(/^status-/)).toHaveText('No update yet', POLL_WAIT);
     await expectNoAxeViolations(page, 'organizer dashboard');
 
     // Guest taps With me now, place "By the steps".
@@ -75,18 +75,18 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
     await guestMia.getByRole('button', { name: 'With me now' }).click();
     await guestMia.getByLabel('Where? (optional)').fill('By the steps');
     await guestMia.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(guestMia.getByText('With you')).toBeVisible();
+    await expect(guestMia.getByTestId(/^status-/)).toHaveText('With you');
 
     // Organizer sees it within the poll interval.
-    await expect(orgBoard.getByText('With Sam', { exact: true })).toBeVisible({
+    await expect(orgBoard.getByTestId(/^status-/)).toHaveText('With Sam', {
       timeout: 10_000,
     });
 
     // Organizer asks "Where is Mia?" with some text.
     const orgChild = orgBoard.getByTestId(/^child-/).first();
-    await orgChild.getByRole('button', { name: 'Where is Mia?' }).click();
+    await orgChild.getByRole('button', { name: 'Ask: where is Mia?' }).click();
     await orgChild.getByLabel('Your question (optional)').fill('Is she at the pool?');
-    await orgChild.getByRole('button', { name: 'Send', exact: true }).click();
+    await orgChild.getByRole('button', { name: 'Ask everyone', exact: true }).click();
     const orgQuestion = orgBoard.getByTestId(/^question-/).first();
     await expect(orgQuestion.getByText('Is she at the pool?', { exact: true })).toBeVisible();
     await expect(orgQuestion.getByText(/0 of 1 replied/)).toBeVisible();
@@ -98,6 +98,8 @@ test('the Right now dashboard: report, ask, reply and mark sorted', async ({
       POLL_WAIT,
     );
     await expectNoAxeViolations(guest, 'guest dashboard with an open question at 390px');
+    // The question is a compact card: Reply opens its rows.
+    await guestQuestion.getByRole('button', { name: 'Reply', exact: true }).click();
     await guestQuestion.getByRole('button', { name: 'Checking' }).click();
 
     // Organizer: 1 of 1 replied; Mark as sorted is disabled until someone says they are with Mia.

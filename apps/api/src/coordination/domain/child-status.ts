@@ -77,6 +77,7 @@ export function childStatus(input: {
   participants: Map<string, ParticipantInfo>;
   viewerId: string;
   openQuestionId: string | null;
+  openAlertId: string | null;
   now: Date;
 }): ChildStatus {
   const { child, statements, participants, viewerId, now } = input;
@@ -143,6 +144,7 @@ export function childStatus(input: {
     othersMore: Math.max(0, otherRows.length - OTHERS_MAX),
     recent,
     openQuestionId: input.openQuestionId,
+    openAlertId: input.openAlertId,
     viewerCanEndClaim: viewerCurrent?.kind === 'with_me',
   };
 }

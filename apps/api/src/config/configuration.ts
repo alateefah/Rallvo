@@ -18,6 +18,11 @@ export default () => {
     databaseUrl: process.env.DATABASE_URL,
     appEnv: oneOf<'local' | 'staging' | 'production'>(process.env.APP_ENV, 'local'),
     organizerAppEnabled: flag(process.env.ORGANIZER_APP_ENABLED),
+    // On by default for local and staging, off for production (validateEnv refuses true there).
+    urgentAlertsEnabled:
+      process.env.URGENT_ALERTS_ENABLED !== undefined && process.env.URGENT_ALERTS_ENABLED !== ''
+        ? flag(process.env.URGENT_ALERTS_ENABLED)
+        : process.env.APP_ENV !== 'production',
     stripe: {
       secretKey: process.env.STRIPE_SECRET_KEY,
       webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,

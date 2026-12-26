@@ -3,11 +3,15 @@ import {
   REQUEST_TIMEOUT_MS,
   getCoordination,
   newTap,
+  postAlert,
+  postAlertClose,
+  postAlertResponse,
   postClose,
   postQuestion,
   postReminder,
   postReply,
   postReport,
+  tapAgeMs,
 } from './coordination-api';
 
 const response = { serverNow: 'x' };
@@ -143,5 +147,90 @@ describe('coordination-api', () => {
     };
     await expect(getCoordination(call, 'o1')).rejects.toMatchObject({ status: 401 });
     expect(replace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  describe('tapAgeMs', () => {
+    it('takes the larger of the perf gap and the wall gap', () => {
+      jest.spyOn(Date, 'now').mockReturnValue(50_000);
+      const tap = newTap(); // at 1000, wall 50000
+      expect(tap.wall).toBe(50_000);
+      // The perf clock stopped (phone asleep) while the wall clock moved on.
+      expect(tapAgeMs(tap, 1000, 80_000)).toBe(30_000);
+      // The wall clock moved back: the perf gap wins.
+      expect(tapAgeMs(tap, 4000, 10_000)).toBe(3000);
+      // Never negative.
+      expect(tapAgeMs(tap, 0, 0)).toBe(0);
+    });
+
+    it('a restored tap (at NaN) uses the wall gap', () => {
+      const tap = { clientRef: 'r', at: NaN, wall: 10_000 };
+      expect(tapAgeMs(tap, 5000, 14_000)).toBe(4000);
+      expect(tapAgeMs({ ...tap, wall: NaN }, 5000, 14_000)).toBe(0);
+    });
+
+    it('defaults to the live clocks', () => {
+      jest.spyOn(Date, 'now').mockReturnValue(1_000);
+      const tap = newTap();
+      now = 1500;
+      (Date.now as jest.Mock).mockReturnValue(1_200);
+      expect(tapAgeMs(tap)).toBe(500);
+    });
+
+    it('a post sends the wall gap when the perf clock stopped', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(50_000);
+      const tap = newTap();
+      (Date.now as jest.Mock).mockReturnValue(52_000);
+      const call = jest.fn().mockResolvedValue(response);
+      await postReport(call, 'o1', { childId: 'c1', kind: 'with_me' }, tap);
+      const body = JSON.parse((call.mock.calls[0] as [string, { body: string }])[1].body);
+      expect(body.elapsedMs).toBe(2000);
+    });
+  });
+
+  describe('alert posts', () => {
+    const sent = (call: jest.Mock) => {
+      const [path, init] = call.mock.calls[0] as [string, { method: string; body: string }];
+      return { path, method: init.method, body: JSON.parse(init.body) };
+    };
+
+    it('postAlert', async () => {
+      const call = jest.fn().mockResolvedValue(response);
+      const tap = newTap();
+      now = 3500;
+      await postAlert(call, 'o 1', { childId: 'c1', note: 'n', questionId: 'q1' }, tap);
+      expect(sent(call)).toEqual({
+        path: '/outings/o%201/coordination/alerts',
+        method: 'POST',
+        body: {
+          childId: 'c1',
+          note: 'n',
+          questionId: 'q1',
+          elapsedMs: 2500,
+          clientRef: tap.clientRef,
+        },
+      });
+    });
+
+    it('postAlertResponse', async () => {
+      const call = jest.fn().mockResolvedValue(response);
+      const tap = newTap();
+      await postAlertResponse(call, 'o1', 'a/1', { kind: 'can_see', place: 'gate' }, tap);
+      expect(sent(call)).toEqual({
+        path: '/outings/o1/coordination/alerts/a%2F1/responses',
+        method: 'POST',
+        body: { kind: 'can_see', place: 'gate', elapsedMs: 0, clientRef: tap.clientRef },
+      });
+    });
+
+    it('postAlertClose sends outcome and clientRef only', async () => {
+      const call = jest.fn().mockResolvedValue(response);
+      const tap = newTap();
+      await postAlertClose(call, 'o1', 'a1', 'reunited', tap);
+      expect(sent(call)).toEqual({
+        path: '/outings/o1/coordination/alerts/a1/close',
+        method: 'POST',
+        body: { outcome: 'reunited', clientRef: tap.clientRef },
+      });
+    });
   });
 });

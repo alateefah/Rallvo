@@ -294,6 +294,11 @@ test('axe: organizer screens have no violations at 390px and 1280px', async ({ b
   await expect(page.getByRole('heading', { name: 'Payment confirmed' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to my outing' }).click();
   await expect(page.getByText(/^Paid/).first()).toBeVisible();
-  await axeBoth('paid outing', () => page.goto(outingPath).then(() => undefined));
+  await axeBoth('paid outing', async () => {
+    await page.goto(outingPath);
+    // Check the "Outing details" fold open too (the Group fold is open until set-up is done).
+    await page.getByRole('button', { name: /^Outing details/ }).click();
+    await expect(page.getByRole('heading', { name: 'Payment history' })).toBeVisible();
+  });
   await page.context().close();
 });

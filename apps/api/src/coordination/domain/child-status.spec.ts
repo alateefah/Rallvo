@@ -50,10 +50,24 @@ const run = (
     participants: opts.participants ?? people(),
     viewerId: opts.viewerId ?? 'sam',
     openQuestionId: null,
+    openAlertId: null,
     now,
   });
 
 describe('childStatus', () => {
+  it('passes the open alert id through', () => {
+    const s = childStatus({
+      child,
+      statements: [],
+      participants: people(),
+      viewerId: 'sam',
+      openQuestionId: null,
+      openAlertId: 'alert-1',
+      now,
+    });
+    expect(s.openAlertId).toBe('alert-1');
+  });
+
   it('no statements → none', () => {
     const s = run([]);
     expect(s.state).toBe('none');

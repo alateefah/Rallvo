@@ -94,7 +94,10 @@ test('an organizer invites an adult, approves them, adds a child and removes the
     await expect(page.getByText('Guardian: Sam')).toBeVisible();
 
     // Guest sees Mia.
-    await expect(guest.getByText('Mia', { exact: true })).toBeVisible(POLL_WAIT);
+    // Mia also shows on the pill and panel, so look in the Group fold's list.
+    await expect(
+      guest.getByRole('region', { name: 'Group' }).getByText('Mia', { exact: true }),
+    ).toBeVisible(POLL_WAIT);
 
     // Organizer removes Sam; the guest is told, and Mia needs a new guardian.
     await page.getByRole('button', { name: 'Remove Sam', exact: true }).click();

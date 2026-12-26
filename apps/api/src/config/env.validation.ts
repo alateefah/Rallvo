@@ -112,6 +112,10 @@ function validateOrganizerApp(env: Record<string, unknown>, problems: string[]):
 
   validateContactAndEmail(env, problems);
 
+  if (isTrue(env.URGENT_ALERTS_ENABLED) && appEnv === 'production') {
+    problems.push('URGENT_ALERTS_ENABLED=true is not allowed in production');
+  }
+
   if (organizerOn && appEnv === 'production') {
     problems.push('ORGANIZER_APP_ENABLED=true is not allowed in production');
   }
